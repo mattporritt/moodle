@@ -32,6 +32,7 @@ global $CFG;
 require_once($CFG->dirroot . '/mod/lti/locallib.php');
 
 use stdClass;
+use core_ltix\oauth_helper;
 
 
 /**
