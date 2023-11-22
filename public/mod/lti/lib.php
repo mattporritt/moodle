@@ -538,7 +538,7 @@ function lti_grade_item_update($basiclti, $grades = null) {
     require_once($CFG->libdir.'/gradelib.php');
     require_once($CFG->dirroot.'/mod/lti/servicelib.php');
 
-    if (!lti_accepts_grades($basiclti)) {
+    if (!core_ltix\local\ltiservice\service_helper::accepts_grades($basiclti)) {
         return 0;
     }
 
@@ -576,7 +576,7 @@ function lti_update_grades($basiclti, $userid=0, $nullifnone=true) {
     global $CFG;
     require_once($CFG->dirroot.'/mod/lti/servicelib.php');
     // LTI doesn't have its own grade table so the only thing to do is update the grade item.
-    if (lti_accepts_grades($basiclti)) {
+    if (core_ltix\local\ltiservice\service_helper::accepts_grades($basiclti)) {
         lti_grade_item_update($basiclti);
     }
 }
@@ -666,7 +666,7 @@ function lti_check_updates_since(cm_info $cm, $from, $filter = array()) {
     }
 
     // Now, teachers should see other students updates.
-    if (has_capability('moodle/ltix:manage', $cm->context)) {
+    if (has_capability('mod/lti:manage', $cm->context)) {
         $select = 'ltiid = :id AND (datesubmitted > :since1 OR dateupdated > :since2)';
         $params = array('id' => $cm->instance, 'since1' => $from, 'since2' => $from);
 
