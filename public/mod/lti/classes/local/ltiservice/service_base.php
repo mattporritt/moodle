@@ -32,8 +32,6 @@ global $CFG;
 require_once($CFG->dirroot . '/mod/lti/locallib.php');
 require_once($CFG->dirroot . '/ltix/OAuthBody.php');
 
-// TODO: Switch to core oauthlib once implemented - MDL-30149.
-use moodle\ltix as lti;
 use stdClass;
 
 
