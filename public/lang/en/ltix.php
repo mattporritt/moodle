@@ -23,6 +23,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+$string['cleanaccesstokens'] = 'External tool removal of expired access tokens';
 $string['errorincorrectconsumerkey'] = 'Consumer key is incorrect.';
 $string['errortooltypenotfound'] = 'LTI tool type not found.';
 $string['ltix'] = 'LTIx';
