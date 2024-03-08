@@ -18,15 +18,14 @@ namespace mod_lti;
 
 use core_external\external_api;
 use mod_lti_external;
-use mod_lti_testcase;
+use core_ltix\lti_testcase;
 
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 
-require_once($CFG->dirroot . '/webservice/tests/helpers.php');
+require_once($CFG->dirroot . '/ltix/tests/lti_testcase.php');
 require_once($CFG->dirroot . '/mod/lti/lib.php');
-require_once($CFG->dirroot . '/mod/lti/tests/mod_lti_testcase.php');
 
 /**
  * External tool module external functions tests
@@ -37,7 +36,7 @@ require_once($CFG->dirroot . '/mod/lti/tests/mod_lti_testcase.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @since      Moodle 3.0
  */
-final class externallib_test extends mod_lti_testcase {
+final class externallib_test extends lti_testcase {
 
     /**
      * Set up for every test
@@ -98,6 +97,7 @@ final class externallib_test extends mod_lti_testcase {
 
         // Fetch all proxies.
         $proxies = mod_lti_external::get_tool_proxies(false);
+        $this->assertDebuggingCalled();
         $proxies = external_api::clean_returnvalue(mod_lti_external::get_tool_proxies_returns(), $proxies);
 
         $this->assertCount(2, $proxies);
@@ -116,6 +116,7 @@ final class externallib_test extends mod_lti_testcase {
 
         // Fetch all proxies.
         $proxies = mod_lti_external::get_tool_proxies(true);
+        $this->assertDebuggingCalled();
         $proxies = external_api::clean_returnvalue(mod_lti_external::get_tool_proxies_returns(), $proxies);
 
         $this->assertCount(1, $proxies);
@@ -386,6 +387,7 @@ final class externallib_test extends mod_lti_testcase {
         $this->setAdminUser();
         $capabilities = ['AA', 'BB'];
         $proxy = mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), $capabilities, []);
+        $this->assertDebuggingCalled();
         $proxy = (object) external_api::clean_returnvalue(mod_lti_external::create_tool_proxy_returns(), $proxy);
 
         $this->assertEquals('Test proxy', $proxy->name);
@@ -400,9 +402,14 @@ final class externallib_test extends mod_lti_testcase {
     public function test_mod_lti_create_tool_proxy_duplicateurl(): void {
         $this->setAdminUser();
         mod_lti_external::create_tool_proxy('Test proxy 1', $this->getExternalTestFileUrl('/test.html'), array(), array());
-
-        $this->expectException(\moodle_exception::class);
-        mod_lti_external::create_tool_proxy('Test proxy 2', $this->getExternalTestFileUrl('/test.html'), array(), array());
+        $this->assertDebuggingCalled();
+        try {
+            mod_lti_external::create_tool_proxy('Test proxy 2', $this->getExternalTestFileUrl('/test.html'), array(), array());
+        } catch (\Exception $e) {
+        } finally {
+            $this->assertInstanceOf(\moodle_exception::class, $e);
+        }
+        $this->assertDebuggingCalled();
     }
 
     /**
@@ -412,8 +419,13 @@ final class externallib_test extends mod_lti_testcase {
         $course = $this->getDataGenerator()->create_course();
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
         $this->setUser($teacher);
-        $this->expectException(\required_capability_exception::class);
-        mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), array(), array());
+        try {
+            mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), array(), array());
+        } catch (\Exception $e) {
+        } finally {
+            $this->assertInstanceOf(\required_capability_exception::class, $e);
+        }
+        $this->assertDebuggingCalled();
     }
 
     /**
@@ -422,18 +434,18 @@ final class externallib_test extends mod_lti_testcase {
     public function test_mod_lti_delete_tool_proxy(): void {
         $this->setAdminUser();
         $proxy = mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), array(), array());
-        $proxy = (object) external_api::clean_returnvalue(mod_lti_external::create_tool_proxy_returns(), $proxy);
-        $this->assertNotEmpty(lti_get_tool_proxy($proxy->id));
         $this->assertDebuggingCalled();
+        $proxy = (object) external_api::clean_returnvalue(mod_lti_external::create_tool_proxy_returns(), $proxy);
+        $this->assertNotEmpty(\core_ltix\helper::get_tool_proxy($proxy->id));
 
         $proxy = mod_lti_external::delete_tool_proxy($proxy->id);
+        $this->assertDebuggingCalled();
         $proxy = (object) external_api::clean_returnvalue(mod_lti_external::delete_tool_proxy_returns(), $proxy);
 
         $this->assertEquals('Test proxy', $proxy->name);
         $this->assertEquals($this->getExternalTestFileUrl('/test.html'), $proxy->regurl);
         $this->assertEquals(LTI_TOOL_PROXY_STATE_PENDING, $proxy->state);
-        $this->assertEmpty(lti_get_tool_proxy($proxy->id));
-        $this->assertDebuggingCalled();
+        $this->assertEmpty(\core_ltix\helper::get_tool_proxy($proxy->id));
     }
 
     /**
@@ -442,9 +454,11 @@ final class externallib_test extends mod_lti_testcase {
     public function test_mod_lti_get_tool_proxy_registration_request(): void {
         $this->setAdminUser();
         $proxy = mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), array(), array());
+        $this->assertDebuggingCalled();
         $proxy = (object) external_api::clean_returnvalue(mod_lti_external::create_tool_proxy_returns(), $proxy);
 
         $request = mod_lti_external::get_tool_proxy_registration_request($proxy->id);
+        $this->assertDebuggingCalled();
         $request = external_api::clean_returnvalue(mod_lti_external::get_tool_proxy_registration_request_returns(),
             $request);
 
@@ -458,6 +472,7 @@ final class externallib_test extends mod_lti_testcase {
     public function test_mod_lti_get_tool_types(): void {
         $this->setAdminUser();
         $proxy = mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), array(), array());
+        $this->assertDebuggingCalled();
         $proxy = (object) external_api::clean_returnvalue(mod_lti_external::create_tool_proxy_returns(), $proxy);
 
         // Create a tool type, associated with that proxy.
@@ -471,6 +486,7 @@ final class externallib_test extends mod_lti_testcase {
         \core_ltix\helper::add_type($type, $data);
 
         $types = mod_lti_external::get_tool_types($proxy->id);
+        $this->assertDebuggingCalled();
         $types = external_api::clean_returnvalue(mod_lti_external::get_tool_types_returns(), $types);
 
         $this->assertCount(1, $types);
@@ -485,6 +501,7 @@ final class externallib_test extends mod_lti_testcase {
     public function test_mod_lti_create_tool_type(): void {
         $this->setAdminUser();
         $type = mod_lti_external::create_tool_type($this->getExternalTestFileUrl('/ims_cartridge_basic_lti_link.xml'), '', '');
+        $this->assertDebuggingCalled();
         $type = external_api::clean_returnvalue(mod_lti_external::create_tool_type_returns(), $type);
 
         $this->assertEquals('Example tool', $type['name']);
@@ -503,16 +520,26 @@ final class externallib_test extends mod_lti_testcase {
      * Test create_tool_type failure from non existent file.
      */
     public function test_mod_lti_create_tool_type_nonexistant_file(): void {
-        $this->expectException(\moodle_exception::class);
-        mod_lti_external::create_tool_type($this->getExternalTestFileUrl('/doesntexist.xml'), '', '');
+        try {
+            mod_lti_external::create_tool_type($this->getExternalTestFileUrl('/doesntexist.xml'), '', '');
+        } catch (\Exception $e) {
+        } finally {
+            $this->assertInstanceOf(\moodle_exception::class, $e);
+        }
+        $this->assertDebuggingCalled();
     }
 
     /**
      * Test create_tool_type failure from xml that is not a cartridge.
      */
     public function test_mod_lti_create_tool_type_bad_file(): void {
-        $this->expectException(\moodle_exception::class);
-        mod_lti_external::create_tool_type($this->getExternalTestFileUrl('/rsstest.xml'), '', '');
+        try {
+            mod_lti_external::create_tool_type($this->getExternalTestFileUrl('/rsstest.xml'), '', '');
+        } catch (\Exception $e) {
+        } finally {
+            $this->assertInstanceOf(\moodle_exception::class, $e);
+        }
+        $this->assertDebuggingCalled();
     }
 
     /**
@@ -522,8 +549,13 @@ final class externallib_test extends mod_lti_testcase {
         $course = $this->getDataGenerator()->create_course();
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
         $this->setUser($teacher);
-        $this->expectException(\required_capability_exception::class);
-        mod_lti_external::create_tool_type($this->getExternalTestFileUrl('/ims_cartridge_basic_lti_link.xml'), '', '');
+        try {
+            mod_lti_external::create_tool_type($this->getExternalTestFileUrl('/ims_cartridge_basic_lti_link.xml'), '', '');
+        } catch (\Exception $e) {
+        } finally {
+            $this->assertInstanceOf(\required_capability_exception::class, $e);
+        }
+        $this->assertDebuggingCalled();
     }
 
     /**
@@ -532,9 +564,11 @@ final class externallib_test extends mod_lti_testcase {
     public function test_mod_lti_update_tool_type(): void {
         $this->setAdminUser();
         $type = mod_lti_external::create_tool_type($this->getExternalTestFileUrl('/ims_cartridge_basic_lti_link.xml'), '', '');
+        $this->assertDebuggingCalled();
         $type = external_api::clean_returnvalue(mod_lti_external::create_tool_type_returns(), $type);
 
         $type = mod_lti_external::update_tool_type($type['id'], 'New name', 'New description', LTI_TOOL_STATE_PENDING);
+        $this->assertDebuggingCalled();
         $type = external_api::clean_returnvalue(mod_lti_external::update_tool_type_returns(), $type);
 
         $this->assertEquals('New name', $type['name']);
@@ -548,10 +582,12 @@ final class externallib_test extends mod_lti_testcase {
     public function test_mod_lti_delete_tool_type(): void {
         $this->setAdminUser();
         $type = mod_lti_external::create_tool_type($this->getExternalTestFileUrl('/ims_cartridge_basic_lti_link.xml'), '', '');
+        $this->assertDebuggingCalled();
         $type = external_api::clean_returnvalue(mod_lti_external::create_tool_type_returns(), $type);
         $this->assertNotEmpty(\core_ltix\helper::get_type($type['id']));
 
         $type = mod_lti_external::delete_tool_type($type['id']);
+        $this->assertDebuggingCalled();
         $type = external_api::clean_returnvalue(mod_lti_external::delete_tool_type_returns(), $type);
         $this->assertEmpty(\core_ltix\helper::get_type($type['id']));
     }
@@ -562,14 +598,20 @@ final class externallib_test extends mod_lti_testcase {
     public function test_mod_lti_delete_tool_type_without_capability(): void {
         $this->setAdminUser();
         $type = mod_lti_external::create_tool_type($this->getExternalTestFileUrl('/ims_cartridge_basic_lti_link.xml'), '', '');
+        $this->assertDebuggingCalled();
         $type = external_api::clean_returnvalue(mod_lti_external::create_tool_type_returns(), $type);
         $this->assertNotEmpty(\core_ltix\helper::get_type($type['id']));
 
         $course = $this->getDataGenerator()->create_course();
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
         $this->setUser($teacher);
-        $this->expectException(\required_capability_exception::class);
-        mod_lti_external::delete_tool_type($type['id']);
+        try {
+            mod_lti_external::delete_tool_type($type['id']);
+        } catch (\Exception $e) {
+        } finally {
+            $this->assertInstanceOf(\required_capability_exception::class, $e);
+        }
+        $this->assertDebuggingCalled();
     }
 
     /**
@@ -578,10 +620,12 @@ final class externallib_test extends mod_lti_testcase {
     public function test_mod_lti_is_cartridge(): void {
         $this->setAdminUser();
         $result = mod_lti_external::is_cartridge($this->getExternalTestFileUrl('/ims_cartridge_basic_lti_link.xml'));
+        $this->assertDebuggingCalled();
         $result = external_api::clean_returnvalue(mod_lti_external::is_cartridge_returns(), $result);
         $this->assertTrue($result['iscartridge']);
 
         $result = mod_lti_external::is_cartridge($this->getExternalTestFileUrl('/test.html'));
+        $this->assertDebuggingCalled();
         $result = external_api::clean_returnvalue(mod_lti_external::is_cartridge_returns(), $result);
         $this->assertFalse($result['iscartridge']);
     }
