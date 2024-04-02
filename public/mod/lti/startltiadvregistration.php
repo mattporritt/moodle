@@ -25,8 +25,8 @@
 
 use Firebase\JWT\JWT;
 
-use mod_lti\local\ltiopenid\jwks_helper;
-use mod_lti\local\ltiopenid\registration_helper;
+use core_ltix\local\ltiopenid\jwks_helper;
+use core_ltix\local\ltiopenid\registration_helper;
 
 require_once(__DIR__ . '/../../config.php');
 require_once($CFG->libdir.'/weblib.php');
