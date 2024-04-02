@@ -24,7 +24,8 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-// Added definition for keyset cache.
+// Deprecated since Moodle 6.0: the key set cache moved to core (core/ltix_keyset), see MDL-90302.
+// This definition is kept, unused, so that existing sites and third-party code that name it keep working.
 $definitions = [
     'keyset' => [
         'mode' => cache_store::MODE_APPLICATION

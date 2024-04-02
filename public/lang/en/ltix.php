@@ -23,5 +23,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+$string['errorincorrectconsumerkey'] = 'Consumer key is incorrect.';
+$string['errortooltypenotfound'] = 'LTI tool type not found.';
 $string['ltix'] = 'LTIx';
 $string['privacy:metadata'] = 'The LTIx subsystem does not store any personal data.';
