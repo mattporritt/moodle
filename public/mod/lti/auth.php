@@ -69,7 +69,7 @@ if ($ok) {
     $launchid = $ltimessagehint->launchid;
     if (isset($SESSION->$launchid)) {
         [$courseid, $typeid, $id, $messagetype, $foruserid, $titleb64, $textb64] = explode(',', $SESSION->$launchid, 7);
-        $config = lti_get_type_type_config($typeid);
+        $config = \core_ltix\types_helper::get_type_type_config($typeid);
     } else {
         $ok = false;
         $error = 'invalid_request';

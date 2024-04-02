@@ -81,7 +81,8 @@ $redirecturl = null;
 $returndata = null;
 if (empty($errormsg) && !empty($items)) {
     try {
-        $returndata = lti_tool_configuration_from_content_item($id, $messagetype, $version, $consumerkey, $items);
+        $returndata = \core_ltix\tool_helper::tool_configuration_from_content_item($id, $messagetype, $version, $consumerkey,
+            $items);
     } catch (moodle_exception $e) {
         $errormsg = $e->getMessage();
     }
