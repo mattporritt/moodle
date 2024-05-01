@@ -73,16 +73,6 @@ class oauth_helper {
     }
 
     /**
-     * Loads the mod_lti functions this class still calls.
-     *
-     * Temporary: each call moves to a core_ltix helper in MDL-90303, together with the function it calls.
-     */
-    private static function load_mod_lti_functions(): void {
-        global $CFG;
-        require_once($CFG->dirroot . '/mod/lti/locallib.php');
-    }
-
-    /**
      * Verifies the OAuth signature of an incoming message.
      *
      * @param int $typeid The tool type ID.
@@ -92,16 +82,15 @@ class oauth_helper {
      * @throws lti\OAuthException
      */
     public static function verify_oauth_signature($typeid, $consumerkey) {
-        self::load_mod_lti_functions();
-        $tool = \lti_get_type($typeid);
+        $tool = helper::get_type($typeid);
         // Validate parameters.
         if (!$tool) {
             throw new moodle_exception('errortooltypenotfound', 'core_ltix');
         }
-        $typeconfig = \lti_get_type_config($typeid);
+        $typeconfig = helper::get_type_config($typeid);
 
         if (isset($tool->toolproxyid)) {
-            $toolproxy = \lti_get_tool_proxy($tool->toolproxyid);
+            $toolproxy = helper::get_tool_proxy($tool->toolproxyid);
             $key = $toolproxy->guid;
             $secret = $toolproxy->secret;
         } else {
@@ -157,9 +146,8 @@ class oauth_helper {
      * @return array
      */
     public static function get_jwt_claim_mapping() {
-        self::load_mod_lti_functions();
         $mapping = [];
-        $services = \lti_get_services();
+        $services = \core_ltix\helper::get_services();
         foreach ($services as $service) {
             $mapping = array_merge($mapping, $service->get_jwt_claim_mappings());
         }
@@ -641,8 +629,7 @@ class oauth_helper {
      * @throws ExpiredException             Provided JWT has since expired, as defined by the 'exp' claim
      */
     public static function verify_jwt_signature($typeid, $consumerkey, $jwtparam) {
-        self::load_mod_lti_functions();
-        $tool = \lti_get_type($typeid);
+        $tool = helper::get_type($typeid);
 
         // Validate parameters.
         if (!$tool) {
@@ -652,7 +639,7 @@ class oauth_helper {
             throw new moodle_exception('JWT security not supported with LTI 2');
         }
 
-        $typeconfig = \lti_get_type_config($typeid);
+        $typeconfig = helper::get_type_config($typeid);
 
         $key = $tool->clientid ?? '';
 
@@ -691,7 +678,6 @@ class oauth_helper {
      * @throws moodle_exception
      */
     public static function convert_from_jwt($typeid, $jwtparam) {
-        self::load_mod_lti_functions();
 
         $params = [];
         $parts = explode('.', $jwtparam);
@@ -761,7 +747,7 @@ class oauth_helper {
             }
         }
         if (isset($params['content_items'])) {
-            $params['content_items'] = tool_helper::convert_content_items($params['content_items']);
+            $params['content_items'] = helper::convert_content_items($params['content_items']);
         }
         $messagetypemapping = self::get_jwt_message_type_mapping();
         if (isset($params['lti_message_type']) && array_key_exists($params['lti_message_type'], $messagetypemapping)) {

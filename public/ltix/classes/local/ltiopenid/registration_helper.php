@@ -25,10 +25,7 @@ namespace core_ltix\local\ltiopenid;
 
 defined('MOODLE_INTERNAL') || die;
 
-global $CFG;
-// Temporary: the lti_get_*() functions used below move to core_ltix in MDL-90303.
-require_once($CFG->dirroot . '/mod/lti/locallib.php');
-
+use core_ltix\helper;
 use Firebase\JWT\JWK;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
@@ -136,8 +133,8 @@ class registration_helper {
 
         $targetlinkuri = $targetlinkuri ?: 'https://' . $domain;
         // Stripping www as this is ignored for domain matching.
-        $domain = lti_get_domain_from_url($domain);
-        if ($domain !== lti_get_domain_from_url($targetlinkuri)) {
+        $domain = helper::get_domain_from_url($domain);
+        if ($domain !== helper::get_domain_from_url($targetlinkuri)) {
             throw new registration_exception('domain_targetlinkuri_mismatch', 400);
         }
 
@@ -391,7 +388,7 @@ class registration_helper {
             }
             $response['clientid'] = $clientid;
         } else if ($registrationtoken->scope == self::REG_TOKEN_OP_UPDATE_REG) {
-            $tool = lti_get_type($registrationtoken->sub);
+            $tool = helper::get_type($registrationtoken->sub);
             if (!$tool) {
                 throw new registration_exception("Unknown client", 400);
             }
@@ -410,7 +407,7 @@ class registration_helper {
      */
     public function lti_get_service_scopes() {
 
-        $services = lti_get_services();
+        $services = helper::get_services();
         $scopes = [];
         foreach ($services as $service) {
             $servicescopes = $service->get_scopes();
@@ -450,6 +447,6 @@ class registration_helper {
      * @return mixed Tool Proxy details
      */
     public function get_tool_proxy(int $proxyid): array {
-        return lti_get_tool_proxy($proxyid);
+        return helper::get_tool_proxy($proxyid);
     }
 }
