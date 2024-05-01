@@ -2362,10 +2362,10 @@ class helper {
         }
 
         // Allow request params to be updated by sub-plugins.
-        $plugins = core_component::get_plugin_list('ltisource');
+        $plugins = core_component::get_plugin_list('ltixsource');
         foreach (array_keys($plugins) as $plugin) {
             $pluginparams = component_callback(
-                'ltisource_' . $plugin,
+                'ltixsource_' . $plugin,
                 'before_launch',
                 [$instance, $endpoint, $requestparams],
                 []
@@ -2903,10 +2903,10 @@ class helper {
         }
 
         // Allow request params to be updated by sub-plugins.
-        $plugins = core_component::get_plugin_list('ltisource');
+        $plugins = core_component::get_plugin_list('ltixsource');
         foreach (array_keys($plugins) as $plugin) {
             $pluginparams = component_callback(
-                'ltisource_' . $plugin,
+                'ltixsource_' . $plugin,
                 'before_launch',
                 [$instance, $toolurlout, $requestparams],
                 []
