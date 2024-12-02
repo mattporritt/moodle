@@ -98,7 +98,7 @@ final class request_tool_test extends \advanced_testcase {
         $this->assertCount(1, $types);
         $type = reset($types);
         $this->assertEquals('unmatched.example.com', $type->baseurl);
-        $this->assertEquals(LTI_TOOL_STATE_PENDING, $type->state);
+        $this->assertEquals(\core_ltix\constants::LTI_TOOL_STATE_PENDING, $type->state);
     }
 
     /**

@@ -77,13 +77,13 @@ final class lib_test extends \advanced_testcase {
         $lti->instance = $lti->id;
         $lti->cmidnumber = '';
         $lti->name = 'LTI B';
-        $lti->launchcontainer = LTI_LAUNCH_CONTAINER_WINDOW;
+        $lti->launchcontainer = \core_ltix\constants::LTI_LAUNCH_CONTAINER_WINDOW;
         $lti->instructorcustomparameters = 'a=1';
         lti_update_instance($lti, null);
         $link = \mod_lti\local\activity_resource_link::get($cm->id);
         $this->assertSame(1, $DB->count_records('lti_resource_link'));
         $this->assertSame('LTI B', $link->get('title'));
-        $this->assertEquals(LTI_LAUNCH_CONTAINER_WINDOW, $link->get('launchcontainer'));
+        $this->assertEquals(\core_ltix\constants::LTI_LAUNCH_CONTAINER_WINDOW, $link->get('launchcontainer'));
         $this->assertSame('a=1', $link->get('customparams'));
         $this->assertSame($lti->servicesalt, $link->get('servicesalt'));
 
@@ -147,7 +147,7 @@ final class lib_test extends \advanced_testcase {
         ]);
         $graded = $this->getDataGenerator()->create_module('lti', [
             'course' => $course->id,
-            'instructorchoiceacceptgrades' => LTI_SETTING_ALWAYS,
+            'instructorchoiceacceptgrades' => \core_ltix\constants::LTI_SETTING_ALWAYS,
             'grade' => 100,
         ]);
         $nogradecm = get_coursemodule_from_instance('lti', $nograde->id);
@@ -484,8 +484,8 @@ final class lib_test extends \advanced_testcase {
             'ltiversion' => 'LTI-1p0',
             'timecreated' => $time,
             'timemodified' => $time,
-            'state' => LTI_TOOL_STATE_CONFIGURED,
-            'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
         ];
         $sitetoolrecordnonchooser = (object) [
             'name' => 'Site level tool which is NOT available in the course activity chooser',
@@ -495,8 +495,8 @@ final class lib_test extends \advanced_testcase {
             'ltiversion' => 'LTI-1p0',
             'timecreated' => $time,
             'timemodified' => $time,
-            'state' => LTI_TOOL_STATE_CONFIGURED,
-            'coursevisible' => LTI_COURSEVISIBLE_PRECONFIGURED
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
         ];
         $course1toolrecord = (object) [
             'name' => 'Course created tool which is available in the activity chooser',
@@ -506,8 +506,8 @@ final class lib_test extends \advanced_testcase {
             'ltiversion' => 'LTI-1p0',
             'timecreated' => $time,
             'timemodified' => $time,
-            'state' => LTI_TOOL_STATE_CONFIGURED,
-            'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
         ];
         $course2toolrecord = (object) [
             'name' => 'Course created tool which is available in the activity chooser',
@@ -517,8 +517,8 @@ final class lib_test extends \advanced_testcase {
             'ltiversion' => 'LTI-1p0',
             'timecreated' => $time,
             'timemodified' => $time,
-            'state' => LTI_TOOL_STATE_CONFIGURED,
-            'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
         ];
         $tool1id = $DB->insert_record('lti_types', $sitetoolrecord);
         $tool2id = $DB->insert_record('lti_types', $sitetoolrecordnonchooser);

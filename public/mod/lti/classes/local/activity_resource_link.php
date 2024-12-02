@@ -58,8 +58,9 @@ class activity_resource_link {
             'text' => $lti->intro ?? null,
             'textformat' => $lti->introformat ?? FORMAT_MOODLE,
             // A link is gradable when its activity accepts grades back from the tool.
-            'gradable' => isset($lti->instructorchoiceacceptgrades) && $lti->instructorchoiceacceptgrades == LTI_SETTING_ALWAYS,
-            'launchcontainer' => $lti->launchcontainer ?? LTI_LAUNCH_CONTAINER_DEFAULT,
+            'gradable' => isset($lti->instructorchoiceacceptgrades) &&
+                $lti->instructorchoiceacceptgrades == \core_ltix\constants::LTI_SETTING_ALWAYS,
+            'launchcontainer' => $lti->launchcontainer ?? \core_ltix\constants::LTI_LAUNCH_CONTAINER_DEFAULT,
             'customparams' => !empty($lti->instructorcustomparameters) ? $lti->instructorcustomparameters : null,
             'icon' => !empty($lti->icon) ? $lti->icon : null,
             // The salt is generated when the activity is created and does not change. Form data does not carry it, so a

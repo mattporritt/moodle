@@ -49,7 +49,7 @@ final class profile_test extends \advanced_testcase {
         $guid = 'profile-test-guid';
         $DB->insert_record('lti_tool_proxies', (object) [
             'name' => 'Test proxy',
-            'state' => LTI_TOOL_PROXY_STATE_ACCEPTED,
+            'state' => \core_ltix\constants::LTI_TOOL_PROXY_STATE_ACCEPTED,
             'guid' => $guid,
             'capabilityoffered' => '',
             'serviceoffered' => '',

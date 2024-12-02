@@ -86,7 +86,7 @@ final class deprecated_oauth_test extends \advanced_testcase {
         $typeid = $this->getDataGenerator()->get_plugin_generator('mod_lti')->create_tool_types([
             'name' => 'Deprecated wrapper tool',
             'baseurl' => 'https://example.com/tool',
-            'ltiversion' => LTI_VERSION_1P3,
+            'ltiversion' => \core_ltix\constants::LTI_VERSION_1P3,
             'clientid' => 'clientid',
             'publickeyset' => 'https://example.com/keys',
             'initiatelogin' => 'https://example.com/login',

@@ -24,7 +24,6 @@
  */
 
 require_once(__DIR__ . '/../config.php');
-require_once(__DIR__ . '/constants.php');
 
 $instanceid = required_param('instanceid', PARAM_INT);
 
@@ -58,7 +57,7 @@ echo $OUTPUT->heading(format_string($lti->name, true, ['context' => $context]));
 if (empty($baseurl)) {
     // The activity does not specify a tool URL, so there is nothing to request a tool for.
     echo $OUTPUT->notification(get_string('lti_tool_request_nourl', 'core_ltix'), \core\output\notification::NOTIFY_ERROR);
-} else if (!\core_ltix\helper::get_tool_by_url_match($lti->toolurl, $lti->course, LTI_TOOL_STATE_ANY)) {
+} else if (!\core_ltix\helper::get_tool_by_url_match($lti->toolurl, $lti->course, \core_ltix\constants::LTI_TOOL_STATE_ANY)) {
     // There are no tools (active, pending, or rejected) for the launch URL. Create a new pending tool.
     $tooltype = new stdClass();
     $toolconfig = new stdClass();

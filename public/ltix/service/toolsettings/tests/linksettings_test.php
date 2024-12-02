@@ -124,7 +124,7 @@ final class linksettings_test extends \advanced_testcase {
 
         $course = $this->getDataGenerator()->create_course();
         $type = new \stdClass();
-        $type->state = LTI_TOOL_STATE_CONFIGURED;
+        $type->state = \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED;
         $type->name = 'Test tool';
         $type->description = 'Example description';
         $type->clientid = 'Test client ID';

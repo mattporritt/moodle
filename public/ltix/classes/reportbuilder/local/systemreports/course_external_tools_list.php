@@ -41,7 +41,6 @@ class course_external_tools_list extends system_report {
      */
     protected function initialise(): void {
         global $DB, $CFG;
-        require_once($CFG->dirroot . '/ltix/constants.php');
 
         $this->course = get_course($this->get_context()->instanceid);
 
@@ -84,9 +83,9 @@ class course_external_tools_list extends system_report {
         $params = array_merge(
             $params,
             [
-                $coursevisibleparam => LTI_COURSEVISIBLE_NO,
+                $coursevisibleparam => \core_ltix\constants::LTI_COURSEVISIBLE_NO,
                 $categoryparam => $this->course->category,
-                $toolstateparam => LTI_TOOL_STATE_CONFIGURED,
+                $toolstateparam => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
             ]
         );
         $this->add_base_condition_sql($wheresql, $params);
@@ -164,7 +163,7 @@ class course_external_tools_list extends system_report {
                     $coursevisible = $row->coursevisibleoverridden;
                 }
 
-                if ($coursevisible == LTI_COURSEVISIBLE_ACTIVITYCHOOSER) {
+                if ($coursevisible == \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER) {
                     $coursevisible = true;
                 } else {
                     $coursevisible = false;

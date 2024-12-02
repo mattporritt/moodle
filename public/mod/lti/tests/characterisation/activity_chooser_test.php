@@ -18,7 +18,6 @@ namespace mod_lti\characterisation;
 
 defined('MOODLE_INTERNAL') || die();
 
-global $CFG;
 require_once(__DIR__ . '/characterisation_trait.php');
 
 /**
@@ -71,9 +70,9 @@ final class activity_chooser_test extends \advanced_testcase {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
-        $typeid = $this->create_site_tool('Chooser tool', LTI_COURSEVISIBLE_ACTIVITYCHOOSER);
-        $this->create_site_tool('Preconfigured only tool', LTI_COURSEVISIBLE_PRECONFIGURED);
-        $this->create_site_tool('Hidden tool', LTI_COURSEVISIBLE_NO);
+        $typeid = $this->create_site_tool('Chooser tool', \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER);
+        $this->create_site_tool('Preconfigured only tool', \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED);
+        $this->create_site_tool('Hidden tool', \core_ltix\constants::LTI_COURSEVISIBLE_NO);
 
         $titles = $this->titles($teacher, $course);
 
@@ -96,7 +95,7 @@ final class activity_chooser_test extends \advanced_testcase {
         $other = $generator->create_course();
         $teacher = $generator->create_and_enrol($course, 'editingteacher');
         $generator->enrol_user($teacher->id, $other->id, 'editingteacher');
-        $typeid = $this->create_site_tool('Toggled tool', LTI_COURSEVISIBLE_ACTIVITYCHOOSER);
+        $typeid = $this->create_site_tool('Toggled tool', \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER);
 
         $this->setUser($teacher);
         $this->lti_set_chooser_visibility($typeid, (int) $course->id, false);
@@ -138,7 +137,11 @@ final class activity_chooser_test extends \advanced_testcase {
         $outside = $generator->create_course(['category' => $other->id]);
         $teacher = $generator->create_and_enrol($incategory, 'editingteacher');
         $generator->enrol_user($teacher->id, $outside->id, 'editingteacher');
-        $this->create_site_tool('Restricted tool', LTI_COURSEVISIBLE_ACTIVITYCHOOSER, ['lti_coursecategories' => $allowed->id]);
+        $this->create_site_tool(
+            'Restricted tool',
+            \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
+            ['lti_coursecategories' => $allowed->id]
+        );
 
         $this->assertContains('Restricted tool', $this->titles($teacher, $incategory));
         $this->assertNotContains('Restricted tool', $this->titles($teacher, $outside));
@@ -152,7 +155,7 @@ final class activity_chooser_test extends \advanced_testcase {
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
-        $this->create_site_tool('Permission tool', LTI_COURSEVISIBLE_ACTIVITYCHOOSER);
+        $this->create_site_tool('Permission tool', \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER);
         $this->assertContains('Permission tool', $this->titles($teacher, $course));
 
         $roleid = $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);

@@ -411,7 +411,7 @@ final class gradebookservices_test extends \advanced_testcase {
 
         $lti = ['course' => $course->id,
             'typeid' => $typeid,
-            'instructorchoiceacceptgrades' => LTI_SETTING_ALWAYS,
+            'instructorchoiceacceptgrades' => \core_ltix\constants::LTI_SETTING_ALWAYS,
             'grade' => 10,
             'lineitemresourceid' => $resourceid,
             'lineitemtag' => $tag,
@@ -433,7 +433,7 @@ final class gradebookservices_test extends \advanced_testcase {
 
         $lti = ['course' => $course->id,
             'typeid' => $typeid,
-            'instructorchoiceacceptgrades' => LTI_SETTING_NEVER];
+            'instructorchoiceacceptgrades' => \core_ltix\constants::LTI_SETTING_NEVER];
 
         return $this->getDataGenerator()->create_module('lti', $lti, []);
     }
@@ -474,7 +474,7 @@ final class gradebookservices_test extends \advanced_testcase {
      */
     private function create_type() {
         $type = new \stdClass();
-        $type->state = LTI_TOOL_STATE_CONFIGURED;
+        $type->state = \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED;
         $type->name = "Test tool";
         $type->description = "Example description";
         $type->clientid = "Test client ID";

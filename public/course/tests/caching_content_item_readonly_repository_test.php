@@ -102,8 +102,8 @@ final class caching_content_item_readonly_repository_test extends \advanced_test
         $type->name = 'Editing Teacher Only LTI Tool';
         $type->baseurl = 'https://example.com/lti/launch';
         $type->tooldomain = 'example.com';
-        $type->state = LTI_TOOL_STATE_CONFIGURED;
-        $type->coursevisible = LTI_COURSEVISIBLE_ACTIVITYCHOOSER;
+        $type->state = \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED;
+        $type->coursevisible = \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER;
         $type->createdby = $admin->id;
         $type->timecreated = time();
         $type->timemodified = time();

@@ -72,12 +72,17 @@ final class tool_settings_test extends \advanced_testcase {
             ]);
             $DB->update_record('lti_tool_proxies', [
                 'id' => $proxyid, 'guid' => 'proxy-guid', 'secret' => 'proxy-secret', 'vendorcode' => 'vendor',
-                'state' => LTI_TOOL_PROXY_STATE_ACCEPTED, 'toolproxy' => $this->tool_proxy_json(),
+                'state' => \core_ltix\constants::LTI_TOOL_PROXY_STATE_ACCEPTED, 'toolproxy' => $this->tool_proxy_json(),
             ]);
             $this->proxy = $DB->get_record('lti_tool_proxies', ['id' => $proxyid], '*', MUST_EXIST);
             $this->typeid = $this->lti_add_type(
-                (object) ['state' => LTI_TOOL_STATE_CONFIGURED, 'ltiversion' => LTI_VERSION_2, 'toolproxyid' => $proxyid,
-                    'enabledcapability' => '', 'parameter' => ''],
+                (object) [
+                    'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
+                    'ltiversion' => \core_ltix\constants::LTI_VERSION_2,
+                    'toolproxyid' => $proxyid,
+                    'enabledcapability' => '',
+                    'parameter' => '',
+                ],
                 (object) ['lti_toolurl' => 'https://tool.example.com/launch', 'lti_typename' => 'Proxy tool',
                     'lti_coursevisible' => 1, 'lti_forcessl' => 0]
             );

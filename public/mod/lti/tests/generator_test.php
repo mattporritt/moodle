@@ -79,37 +79,37 @@ final class generator_test extends \advanced_testcase {
         // Defaults.
         $typeid = $generator->create_tool_types(['baseurl' => 'https://example.com/tool']);
         $config = \core_ltix\helper::get_type_config($typeid);
-        $this->assertEquals(LTI_SETTING_ALWAYS, $config['sendname']);
-        $this->assertEquals(LTI_SETTING_ALWAYS, $config['sendemailaddr']);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_ALWAYS, $config['sendname']);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_ALWAYS, $config['sendemailaddr']);
 
         // Different values for each option are both kept.
         $typeid = $generator->create_tool_types([
             'baseurl' => 'https://example.com/tool',
-            'lti_sendname' => LTI_SETTING_NEVER,
-            'lti_sendemailaddr' => LTI_SETTING_ALWAYS,
+            'lti_sendname' => \core_ltix\constants::LTI_SETTING_NEVER,
+            'lti_sendemailaddr' => \core_ltix\constants::LTI_SETTING_ALWAYS,
         ]);
         $config = \core_ltix\helper::get_type_config($typeid);
-        $this->assertEquals(LTI_SETTING_NEVER, $config['sendname']);
-        $this->assertEquals(LTI_SETTING_ALWAYS, $config['sendemailaddr']);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_NEVER, $config['sendname']);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_ALWAYS, $config['sendemailaddr']);
 
         // Setting only the name leaves the email option at its default.
         $typeid = $generator->create_tool_types([
             'baseurl' => 'https://example.com/tool',
-            'lti_sendname' => LTI_SETTING_NEVER,
+            'lti_sendname' => \core_ltix\constants::LTI_SETTING_NEVER,
         ]);
         $config = \core_ltix\helper::get_type_config($typeid);
-        $this->assertEquals(LTI_SETTING_NEVER, $config['sendname']);
-        $this->assertEquals(LTI_SETTING_ALWAYS, $config['sendemailaddr']);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_NEVER, $config['sendname']);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_ALWAYS, $config['sendemailaddr']);
 
         // The mirror case: name always shared, email never shared.
         $typeid = $generator->create_tool_types([
             'baseurl' => 'https://example.com/tool',
-            'lti_sendname' => LTI_SETTING_ALWAYS,
-            'lti_sendemailaddr' => LTI_SETTING_NEVER,
+            'lti_sendname' => \core_ltix\constants::LTI_SETTING_ALWAYS,
+            'lti_sendemailaddr' => \core_ltix\constants::LTI_SETTING_NEVER,
         ]);
         $config = \core_ltix\helper::get_type_config($typeid);
-        $this->assertEquals(LTI_SETTING_ALWAYS, $config['sendname']);
-        $this->assertEquals(LTI_SETTING_NEVER, $config['sendemailaddr']);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_ALWAYS, $config['sendname']);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_NEVER, $config['sendemailaddr']);
     }
 
     /**
@@ -130,28 +130,28 @@ final class generator_test extends \advanced_testcase {
             'course' => $course->id,
         ]);
         $config = \core_ltix\helper::get_type_config($typeid);
-        $this->assertEquals(LTI_SETTING_ALWAYS, $config['sendname']);
-        $this->assertEquals(LTI_SETTING_ALWAYS, $config['sendemailaddr']);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_ALWAYS, $config['sendname']);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_ALWAYS, $config['sendemailaddr']);
 
         // Different values for each option are both kept, in either direction.
         $typeid = $generator->create_course_tool_types([
             'baseurl' => 'https://example.com/tool',
             'course' => $course->id,
-            'lti_sendname' => LTI_SETTING_NEVER,
-            'lti_sendemailaddr' => LTI_SETTING_ALWAYS,
+            'lti_sendname' => \core_ltix\constants::LTI_SETTING_NEVER,
+            'lti_sendemailaddr' => \core_ltix\constants::LTI_SETTING_ALWAYS,
         ]);
         $config = \core_ltix\helper::get_type_config($typeid);
-        $this->assertEquals(LTI_SETTING_NEVER, $config['sendname']);
-        $this->assertEquals(LTI_SETTING_ALWAYS, $config['sendemailaddr']);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_NEVER, $config['sendname']);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_ALWAYS, $config['sendemailaddr']);
 
         $typeid = $generator->create_course_tool_types([
             'baseurl' => 'https://example.com/tool',
             'course' => $course->id,
-            'lti_sendname' => LTI_SETTING_ALWAYS,
-            'lti_sendemailaddr' => LTI_SETTING_NEVER,
+            'lti_sendname' => \core_ltix\constants::LTI_SETTING_ALWAYS,
+            'lti_sendemailaddr' => \core_ltix\constants::LTI_SETTING_NEVER,
         ]);
         $config = \core_ltix\helper::get_type_config($typeid);
-        $this->assertEquals(LTI_SETTING_ALWAYS, $config['sendname']);
-        $this->assertEquals(LTI_SETTING_NEVER, $config['sendemailaddr']);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_ALWAYS, $config['sendname']);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_NEVER, $config['sendemailaddr']);
     }
 }

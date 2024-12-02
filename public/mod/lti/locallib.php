@@ -58,7 +58,6 @@ require_once($CFG->dirroot . '/ltix/OAuth.php');
 require_once($CFG->libdir.'/weblib.php');
 require_once($CFG->dirroot . '/course/modlib.php');
 require_once($CFG->dirroot . '/ltix/TrivialStore.php');
-require_once($CFG->dirroot . '/ltix/constants.php');
 require_once($CFG->dirroot . '/mod/lti/oauth_aliases.php');
 
 /**
@@ -286,9 +285,9 @@ function lti_build_request_lti2($tool, $params) {
  */
 function lti_build_standard_request($instance, $orgid, $islti2, $messagetype = 'basic-lti-launch-request') {
     if (!$islti2) {
-        $ltiversion = LTI_VERSION_1;
+        $ltiversion = \core_ltix\constants::LTI_VERSION_1;
     } else {
-        $ltiversion = LTI_VERSION_2;
+        $ltiversion = \core_ltix\constants::LTI_VERSION_2;
     }
     return \core_ltix\helper::build_standard_message($instance, $orgid, $ltiversion, $messagetype);
 }
@@ -903,8 +902,11 @@ function lti_get_types_for_add_instance() {
 function lti_get_configured_types($courseid, $sectionreturn = 0) {
     global $OUTPUT, $USER;
     $types = [];
-    $preconfiguredtypes = \mod_lti\local\types_helper::get_lti_types_by_course($courseid, $USER->id,
-        [LTI_COURSEVISIBLE_ACTIVITYCHOOSER]);
+    $preconfiguredtypes = \mod_lti\local\types_helper::get_lti_types_by_course(
+        $courseid,
+        $USER->id,
+        [\core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER]
+    );
 
     foreach ($preconfiguredtypes as $ltitype) {
         $type           = new stdClass();
@@ -974,7 +976,7 @@ function lti_get_domain_from_url($url) {
     reason: 'Use \\core_ltix\\helper::get_tool_by_url_match() instead',
     mdl: 'MDL-90303',
 )]
-function lti_get_tool_by_url_match($url, $courseid = null, $state = LTI_TOOL_STATE_CONFIGURED) {
+function lti_get_tool_by_url_match($url, $courseid = null, $state = \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
     return \core_ltix\helper::get_tool_by_url_match($url, $courseid, $state);
 }

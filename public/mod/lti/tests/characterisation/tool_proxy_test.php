@@ -171,15 +171,15 @@ final class tool_proxy_test extends \advanced_testcase {
         );
 
         $stored = $this->stored_registration();
-        $this->assertEquals(LTI_TOOL_PROXY_STATE_ACCEPTED, $stored->state);
+        $this->assertEquals(\core_ltix\constants::LTI_TOOL_PROXY_STATE_ACCEPTED, $stored->state);
         $this->assertSame('secret-for-later', $stored->secret);
         $this->assertSame('vendor-1', $stored->vendorcode);
         $tools = $this->tools_of_registration();
         $this->assertCount(1, $tools);
         $this->assertSame('Registered activity', $tools[0]->name);
         $this->assertSame('https://tool.example.com/launch', $tools[0]->baseurl);
-        $this->assertSame(LTI_VERSION_2, $tools[0]->ltiversion);
-        $this->assertEquals(LTI_TOOL_STATE_PENDING, $tools[0]->state);
+        $this->assertSame(\core_ltix\constants::LTI_VERSION_2, $tools[0]->ltiversion);
+        $this->assertEquals(\core_ltix\constants::LTI_TOOL_STATE_PENDING, $tools[0]->state);
         $this->assertSame('https://tool.example.com/icon.png', $tools[0]->icon);
     }
 
@@ -206,7 +206,7 @@ final class tool_proxy_test extends \advanced_testcase {
         $response = $this->post($this->tool_proxy());
 
         $this->assertSame(201, $response->get_code());
-        $this->assertSame(LTI_TOOL_PROXY_STATE_ACCEPTED, (int) $this->stored_registration()->state);
+        $this->assertSame(\core_ltix\constants::LTI_TOOL_PROXY_STATE_ACCEPTED, (int) $this->stored_registration()->state);
         $this->assertCount(1, $this->tools_of_registration());
     }
 
@@ -241,7 +241,7 @@ final class tool_proxy_test extends \advanced_testcase {
         $this->assertSame(400, $response->get_code());
         $this->assertEmpty($response->get_body());
         $stored = $this->stored_registration();
-        $this->assertEquals(LTI_TOOL_PROXY_STATE_CONFIGURED, $stored->state);
+        $this->assertEquals(\core_ltix\constants::LTI_TOOL_PROXY_STATE_CONFIGURED, $stored->state);
         $this->assertSame($this->registration->secret, $stored->secret);
         $this->assertEmpty($this->tools_of_registration());
     }
@@ -260,7 +260,7 @@ final class tool_proxy_test extends \advanced_testcase {
         $this->assertDebuggingCalled();
         $this->assertSame(400, $response->get_code());
         $this->assertEmpty($response->get_body());
-        $this->assertEquals(LTI_TOOL_PROXY_STATE_REJECTED, $this->stored_registration()->state);
+        $this->assertEquals(\core_ltix\constants::LTI_TOOL_PROXY_STATE_REJECTED, $this->stored_registration()->state);
         $this->assertEmpty($this->tools_of_registration());
     }
 
@@ -275,7 +275,7 @@ final class tool_proxy_test extends \advanced_testcase {
 
         $this->assertDebuggingCalled();
         $this->assertSame(400, $response->get_code());
-        $this->assertEquals(LTI_TOOL_PROXY_STATE_REJECTED, $this->stored_registration()->state);
+        $this->assertEquals(\core_ltix\constants::LTI_TOOL_PROXY_STATE_REJECTED, $this->stored_registration()->state);
         $this->assertEmpty($this->tools_of_registration());
     }
 
@@ -292,7 +292,7 @@ final class tool_proxy_test extends \advanced_testcase {
 
         $this->assertDebuggingCalled();
         $this->assertSame(400, $response->get_code());
-        $this->assertEquals(LTI_TOOL_PROXY_STATE_REJECTED, $this->stored_registration()->state);
+        $this->assertEquals(\core_ltix\constants::LTI_TOOL_PROXY_STATE_REJECTED, $this->stored_registration()->state);
         $this->assertEmpty($this->tools_of_registration());
     }
 }

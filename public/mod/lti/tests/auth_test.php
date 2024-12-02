@@ -38,10 +38,11 @@ final class auth_test extends \advanced_testcase {
 
         $course = $this->getDataGenerator()->create_course();
         $typeid = $this->getDataGenerator()->get_plugin_generator('mod_lti')->create_tool_types([
-            'name' => 'Auth tool', 'baseurl' => 'https://tool.example.com/launch', 'state' => LTI_TOOL_STATE_CONFIGURED,
-            'lti_ltiversion' => LTI_VERSION_1P3, 'lti_clientid' => 'auth-client',
+            'name' => 'Auth tool', 'baseurl' => 'https://tool.example.com/launch',
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
+            'lti_ltiversion' => \core_ltix\constants::LTI_VERSION_1P3, 'lti_clientid' => 'auth-client',
             'lti_initiatelogin' => 'https://tool.example.com/login',
-            'lti_redirectionuris' => 'https://tool.example.com/redirect', 'lti_keytype' => LTI_JWK_KEYSET,
+            'lti_redirectionuris' => 'https://tool.example.com/redirect', 'lti_keytype' => \core_ltix\constants::LTI_JWK_KEYSET,
             'lti_publickeyset' => 'https://tool.example.com/jwks',
         ]);
         $this->setAdminUser();

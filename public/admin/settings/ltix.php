@@ -59,16 +59,13 @@ foreach (core_plugin_manager::instance()->get_plugins_of_type('ltisource') as $p
 }
 
 if ($ADMIN->fulltree) {
-    global $CFG;
-    require_once($CFG->dirroot . '/ltix/constants.php');
-
     $types = \core_ltix\helper::filter_get_types(get_site()->id);
 
     $tab = optional_param('tab', '', PARAM_ALPHAEXT);
     $tabstates = [
-        'lti_configured' => [get_string('active', 'core_ltix'), LTI_TOOL_STATE_CONFIGURED],
-        'lti_pending' => [get_string('pending', 'core_ltix'), LTI_TOOL_STATE_PENDING],
-        'lti_rejected' => [get_string('rejected', 'core_ltix'), LTI_TOOL_STATE_REJECTED],
+        'lti_configured' => [get_string('active', 'core_ltix'), \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED],
+        'lti_pending' => [get_string('pending', 'core_ltix'), \core_ltix\constants::LTI_TOOL_STATE_PENDING],
+        'lti_rejected' => [get_string('rejected', 'core_ltix'), \core_ltix\constants::LTI_TOOL_STATE_REJECTED],
     ];
     if (!array_key_exists($tab, $tabstates)) {
         $tab = 'lti_configured';

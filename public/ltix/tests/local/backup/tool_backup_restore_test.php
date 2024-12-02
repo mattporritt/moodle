@@ -79,7 +79,7 @@ final class tool_backup_restore_test extends \advanced_testcase {
         return $this->generator->create_tool_types([
             'name' => 'Site tool',
             'baseurl' => 'https://tool.example.com/site',
-            'state' => LTI_TOOL_STATE_CONFIGURED,
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
             'lti_ltiversion' => 'LTI-1p0',
             'lti_resourcekey' => 'sitekey',
             'lti_password' => 'sitesecret',
@@ -220,7 +220,7 @@ final class tool_backup_restore_test extends \advanced_testcase {
         $DB->insert_record('lti_coursevisible', [
             'typeid' => $typeid,
             'courseid' => $course->id,
-            'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
         ]);
         $typecount = $DB->count_records('lti_types');
 
@@ -231,7 +231,7 @@ final class tool_backup_restore_test extends \advanced_testcase {
         $this->assertSame($typecount, $DB->count_records('lti_types'), 'No tool is created for a site tool');
         $this->assertEquals($typeid, $this->get_activities($newcourseid)['Site A']->typeid);
         $this->assertEquals(
-            LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
+            \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
             $DB->get_field('lti_coursevisible', 'coursevisible', ['typeid' => $typeid, 'courseid' => $newcourseid])
         );
 
@@ -297,7 +297,7 @@ final class tool_backup_restore_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $typeid = $this->create_course_tool($course->id, 'Course tool');
         $lti = $this->create_activity($course->id, 'Course A', $typeid, [
-            'launchcontainer' => LTI_LAUNCH_CONTAINER_WINDOW,
+            'launchcontainer' => \core_ltix\constants::LTI_LAUNCH_CONTAINER_WINDOW,
             'instructorcustomparameters' => "a=1\nb=2",
             'intro' => 'Intro text',
         ]);
@@ -321,7 +321,7 @@ final class tool_backup_restore_test extends \advanced_testcase {
         foreach ($fields as $field) {
             $this->assertEquals($original->get($field), $link->get($field), "The $field of the link is restored");
         }
-        $this->assertEquals(LTI_LAUNCH_CONTAINER_WINDOW, $link->get('launchcontainer'));
+        $this->assertEquals(\core_ltix\constants::LTI_LAUNCH_CONTAINER_WINDOW, $link->get('launchcontainer'));
         $this->assertSame("a=1\nb=2", $link->get('customparams'));
     }
 
@@ -445,7 +445,7 @@ final class tool_backup_restore_test extends \advanced_testcase {
         $DB->insert_record('lti_coursevisible', [
             'typeid' => $typeid,
             'courseid' => $course->id,
-            'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
         ]);
 
         $backupid = $this->backup(\backup::TYPE_1COURSE, $course->id);

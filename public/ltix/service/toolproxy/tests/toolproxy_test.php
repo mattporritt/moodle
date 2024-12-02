@@ -73,7 +73,7 @@ final class toolproxy_test extends \advanced_testcase {
         $toolproxyid = $DB->insert_record('lti_tool_proxies', (object) [
             'name' => 'Test tool proxy',
             'regurl' => 'https://example.com/register',
-            'state' => LTI_TOOL_PROXY_STATE_PENDING,
+            'state' => \core_ltix\constants::LTI_TOOL_PROXY_STATE_PENDING,
             'guid' => 'testguid',
             'secret' => 'testsecret',
             'vendorcode' => 'testvendor',
@@ -134,7 +134,9 @@ final class toolproxy_test extends \advanced_testcase {
             $this->assertdebuggingcalled($expecteddebugging);
         }
         $this->assertEquals($expectedcode, $response->get_code());
-        $expectedstate = $expectedcode === 201 ? LTI_TOOL_PROXY_STATE_ACCEPTED : LTI_TOOL_PROXY_STATE_REJECTED;
+        $expectedstate = $expectedcode === 201
+            ? \core_ltix\constants::LTI_TOOL_PROXY_STATE_ACCEPTED
+            : \core_ltix\constants::LTI_TOOL_PROXY_STATE_REJECTED;
         $this->assertEquals($expectedstate, $DB->get_field('lti_tool_proxies', 'state', ['id' => $toolproxyid]));
     }
 

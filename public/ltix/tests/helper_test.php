@@ -37,7 +37,6 @@ namespace core_ltix;
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
-require_once($CFG->dirroot . '/ltix/constants.php');
 require_once($CFG->dirroot . '/ltix/tests/lti_testcase.php');
 
 /**
@@ -295,7 +294,7 @@ final class helper_test extends lti_testcase {
         $type->name = "Test tool";
         $type->baseurl = "http://example.com";
         $config = new \stdClass();
-        $config->lti_acceptgrades = LTI_SETTING_DELEGATE;
+        $config->lti_acceptgrades = \core_ltix\constants::LTI_SETTING_DELEGATE;
         $typeid = helper::add_type($type, $config);
 
         $contentitems = [];
@@ -322,7 +321,7 @@ final class helper_test extends lti_testcase {
         );
 
         $this->assertEquals($contentitems[0]['url'], $config->toolurl);
-        $this->assertEquals(LTI_SETTING_ALWAYS, $config->instructorchoiceacceptgrades);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_ALWAYS, $config->instructorchoiceacceptgrades);
         $this->assertEquals($contentitems[0]['lineItem']['tag'], $config->lineitemtag);
         $this->assertEquals($contentitems[0]['lineItem']['resourceId'], $config->lineitemresourceid);
         $this->assertEquals($contentitems[0]['lineItem']['scoreMaximum'], $config->grade_modgrade_point);
@@ -341,7 +340,7 @@ final class helper_test extends lti_testcase {
         $type->name = "Test tool";
         $type->baseurl = "http://example.com";
         $config = new \stdClass();
-        $config->lti_acceptgrades = LTI_SETTING_DELEGATE;
+        $config->lti_acceptgrades = \core_ltix\constants::LTI_SETTING_DELEGATE;
         $typeid = helper::add_type($type, $config);
 
         $contentitems = [];
@@ -385,7 +384,7 @@ final class helper_test extends lti_testcase {
         $type->name = "Test tool";
         $type->baseurl = "http://example.com";
         $config = new \stdClass();
-        $config->lti_acceptgrades = LTI_SETTING_DELEGATE;
+        $config->lti_acceptgrades = \core_ltix\constants::LTI_SETTING_DELEGATE;
         $typeid = helper::add_type($type, $config);
 
         $contentitems = [];
@@ -413,7 +412,7 @@ final class helper_test extends lti_testcase {
         );
 
         $this->assertEquals($contentitems[0]['url'], $config->toolurl);
-        $this->assertEquals(LTI_SETTING_ALWAYS, $config->instructorchoiceacceptgrades);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_ALWAYS, $config->instructorchoiceacceptgrades);
         $this->assertEquals($contentitems[0]['lineItem']['tag'], $config->lineitemtag);
         $this->assertEquals($contentitems[0]['lineItem']['resourceId'], $config->lineitemresourceid);
         $this->assertEquals($contentitems[0]['lineItem']['scoreMaximum'], $config->grade_modgrade_point);
@@ -433,7 +432,7 @@ final class helper_test extends lti_testcase {
         $type->name = "Test tool";
         $type->baseurl = "http://example.com";
         $config = new \stdClass();
-        $config->lti_acceptgrades = LTI_SETTING_DELEGATE;
+        $config->lti_acceptgrades = \core_ltix\constants::LTI_SETTING_DELEGATE;
         $typeid = helper::add_type($type, $config);
 
         $contentitems = [];
@@ -477,9 +476,9 @@ final class helper_test extends lti_testcase {
         $this->assertEquals(2, count($config->multiple));
         $this->assertEquals($contentitems[0]['title'], $config->multiple[0]->name);
         $this->assertEquals($contentitems[0]['url'], $config->multiple[0]->toolurl);
-        $this->assertEquals(LTI_SETTING_NEVER, $config->multiple[0]->instructorchoiceacceptgrades);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_NEVER, $config->multiple[0]->instructorchoiceacceptgrades);
         $this->assertEquals($contentitems[1]['url'], $config->multiple[1]->toolurl);
-        $this->assertEquals(LTI_SETTING_ALWAYS, $config->multiple[1]->instructorchoiceacceptgrades);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_ALWAYS, $config->multiple[1]->instructorchoiceacceptgrades);
         $this->assertEquals($contentitems[1]['lineItem']['tag'], $config->multiple[1]->lineitemtag);
         $this->assertEquals($contentitems[1]['lineItem']['resourceId'], $config->multiple[1]->lineitemresourceid);
         $this->assertEquals($contentitems[1]['lineItem']['scoreMaximum'], $config->multiple[1]->grade_modgrade_point);
@@ -526,7 +525,7 @@ final class helper_test extends lti_testcase {
         $this->assertEquals($contentitems[0]['text'], $config->introeditor['text']);
         $this->assertEquals($contentitems[0]['url'], $config->toolurl);
         $this->assertEquals($contentitems[0]['icon']['url'], $config->icon);
-        $this->assertEquals(LTI_SETTING_NEVER, $config->instructorchoiceacceptgrades);
+        $this->assertEquals(\core_ltix\constants::LTI_SETTING_NEVER, $config->instructorchoiceacceptgrades);
     }
 
     /**
@@ -565,42 +564,42 @@ final class helper_test extends lti_testcase {
                 'name' => 'Here',
                 'baseurl' => 'https://example.com/i/am/?where=here',
                 'tooldomain' => 'example.com',
-                'state' => LTI_TOOL_STATE_CONFIGURED,
+                'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
                 'course' => SITEID,
             ],
             (object) [
                 'name' => 'There',
                 'baseurl' => 'https://example.com/i/am/?where=there',
                 'tooldomain' => 'example.com',
-                'state' => LTI_TOOL_STATE_CONFIGURED,
+                'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
                 'course' => SITEID,
             ],
             (object) [
                 'name' => 'Not here',
                 'baseurl' => 'https://example.com/i/am/?where=not/here',
                 'tooldomain' => 'example.com',
-                'state' => LTI_TOOL_STATE_CONFIGURED,
+                'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
                 'course' => SITEID,
             ],
             (object) [
                 'name' => 'Here',
                 'baseurl' => 'https://example.com/i/am/',
                 'tooldomain' => 'example.com',
-                'state' => LTI_TOOL_STATE_CONFIGURED,
+                'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
                 'course' => SITEID,
             ],
             (object) [
                 'name' => 'Here',
                 'baseurl' => 'https://example.com/i/was',
                 'tooldomain' => 'example.com',
-                'state' => LTI_TOOL_STATE_CONFIGURED,
+                'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
                 'course' => SITEID,
             ],
             (object) [
                 'name' => 'Here',
                 'baseurl' => 'https://badexample.com/i/am/?where=here',
                 'tooldomain' => 'badexample.com',
-                'state' => LTI_TOOL_STATE_CONFIGURED,
+                'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
                 'course' => SITEID,
             ],
         ];
@@ -680,7 +679,7 @@ final class helper_test extends lti_testcase {
             'description' => 'Good example description',
             'tooldomain' => 'example.com',
             'baseurl' => 'https://example.com/i/am/?where=here',
-            'state' => LTI_TOOL_STATE_CONFIGURED,
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
         ]);
 
         // Create a tool type with bad domain.
@@ -689,10 +688,10 @@ final class helper_test extends lti_testcase {
             'description' => 'Bad example description',
             'tooldomain' => 'badexample.com',
             'baseurl' => 'https://badexample.com/i/am/?where=here',
-            'state' => LTI_TOOL_STATE_CONFIGURED,
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
         ]);
 
-        $records = helper::get_tools_by_domain('example.com', LTI_TOOL_STATE_CONFIGURED);
+        $records = helper::get_tools_by_domain('example.com', \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED);
         $this->assertCount(1, $records);
         $this->assertEmpty(array_diff(
             ['https://example.com/i/am/?where=here'],
@@ -721,7 +720,7 @@ final class helper_test extends lti_testcase {
             'description' => 'Good example description',
             'tooldomain' => 'exampleone.com',
             'baseurl' => 'https://exampleone.com/tool/1',
-            'state' => LTI_TOOL_STATE_CONFIGURED,
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
             'lti_coursecategories' => $coursecat1->id,
         ]);
 
@@ -731,7 +730,7 @@ final class helper_test extends lti_testcase {
             'description' => 'Good example description',
             'tooldomain' => 'exampleone.com',
             'baseurl' => 'https://exampleone.com/tool/2',
-            'state' => LTI_TOOL_STATE_CONFIGURED,
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
             'lti_coursecategories' => $coursecat2->id,
         ]);
 
@@ -741,12 +740,12 @@ final class helper_test extends lti_testcase {
             'description' => 'Good example description',
             'tooldomain' => 'exampletwo.com',
             'baseurl' => 'https://exampletwo.com/tool/3',
-            'state' => LTI_TOOL_STATE_CONFIGURED,
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
             'lti_coursecategories' => $coursecat2->id,
         ]);
 
         // Get tool types for domain 'exampleone' in course 1 and verify only the one result under course category 1 is included.
-        $records = helper::get_tools_by_domain('exampleone.com', LTI_TOOL_STATE_CONFIGURED, $course1->id);
+        $records = helper::get_tools_by_domain('exampleone.com', \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED, $course1->id);
         $this->assertCount(1, $records);
         $this->assertEmpty(array_diff(
             ['https://exampleone.com/tool/1'],
@@ -754,7 +753,7 @@ final class helper_test extends lti_testcase {
         ));
 
         // Get tool types for domain 'exampleone' in course 2 and verify only the one result under course category 2 is included.
-        $records = helper::get_tools_by_domain('exampleone.com', LTI_TOOL_STATE_CONFIGURED, $course2->id);
+        $records = helper::get_tools_by_domain('exampleone.com', \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED, $course2->id);
         $this->assertCount(1, $records);
         $this->assertEmpty(array_diff(
             ['https://exampleone.com/tool/2'],
@@ -762,7 +761,7 @@ final class helper_test extends lti_testcase {
         ));
 
         // Get tool types for domain 'exampletwo' in course 1 and verify that no results are found.
-        $records = helper::get_tools_by_domain('exampletwo.com', LTI_TOOL_STATE_CONFIGURED, $course1->id);
+        $records = helper::get_tools_by_domain('exampletwo.com', \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED, $course1->id);
         $this->assertCount(0, $records);
     }
 
@@ -834,14 +833,14 @@ final class helper_test extends lti_testcase {
         $tool1id = $ltigenerator->create_tool_types([
             'name' => 'site tool do not show',
             'baseurl' => 'http://example.com/tool/1',
-            'coursevisible' => LTI_COURSEVISIBLE_NO,
-            'state' => LTI_TOOL_STATE_CONFIGURED,
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_NO,
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
         ]);
         $tool2id = $ltigenerator->create_tool_types([
             'name' => 'site tool preconfigured only',
             'baseurl' => 'http://example.com/tool/2',
-            'coursevisible' => LTI_COURSEVISIBLE_PRECONFIGURED,
-            'state' => LTI_TOOL_STATE_CONFIGURED,
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
         ]);
         $tool3id = $ltigenerator->create_course_tool_types([
             'name' => 'course tool preconfigured and activity chooser',
@@ -851,15 +850,15 @@ final class helper_test extends lti_testcase {
         $tool4id = $ltigenerator->create_tool_types([
             'name' => 'site tool preconfigured and activity chooser, restricted to category 2',
             'baseurl' => 'http://example.com/tool/4',
-            'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
-            'state' => LTI_TOOL_STATE_CONFIGURED,
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
             'lti_coursecategories' => $coursecat2->id,
         ]);
         $tool5id = $ltigenerator->create_tool_types([
             'name' => 'site tool preconfigured and activity chooser, restricted to category 1',
             'baseurl' => 'http://example.com/tool/5',
-            'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
-            'state' => LTI_TOOL_STATE_CONFIGURED,
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
             'lti_coursecategories' => $coursecat1->id,
         ]);
 
@@ -878,12 +877,12 @@ final class helper_test extends lti_testcase {
             'coursevisible',
             ['typeid' => $tool2id, 'courseid' => $course->id]
         );
-        $this->assertEquals(LTI_COURSEVISIBLE_ACTIVITYCHOOSER, $coursevisibleoverriden);
+        $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER, $coursevisibleoverriden);
 
         $result = helper::override_type_showinactivitychooser($tool3id, $course->id, $context, false);
         $this->assertTrue($result);
         $coursevisible = $DB->get_field('lti_types', 'coursevisible', ['id' => $tool3id]);
-        $this->assertEquals(LTI_COURSEVISIBLE_PRECONFIGURED, $coursevisible);
+        $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED, $coursevisible);
 
         // Restricted category no allowed.
         $this->expectException('moodle_exception');
@@ -898,7 +897,7 @@ final class helper_test extends lti_testcase {
             'coursevisible',
             ['typeid' => $tool5id, 'courseid' => $course->id]
         );
-        $this->assertEquals(LTI_COURSEVISIBLE_PRECONFIGURED, $coursevisibleoverriden);
+        $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED, $coursevisibleoverriden);
 
         $this->setUser($teacher2);
         $this->expectException(\required_capability_exception::class);
@@ -1172,7 +1171,7 @@ final class helper_test extends lti_testcase {
         $type = new \stdClass();
         $data = new \stdClass();
         $data->lti_contentitem = true;
-        $type->state = LTI_TOOL_STATE_CONFIGURED;
+        $type->state = \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED;
         $type->name = "Test tool";
         $type->description = "Example description";
         $type->baseurl = $this->getExternalTestFileUrl('/test.html');
@@ -1199,7 +1198,7 @@ final class helper_test extends lti_testcase {
         $type = new \stdClass();
         $data = new \stdClass();
         $data->lti_contentitem = true;
-        $type->state = LTI_TOOL_STATE_CONFIGURED;
+        $type->state = \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED;
         $type->name = "Test tool";
         $type->description = "Example description";
         $type->baseurl = $this->getExternalTestFileUrl('/test.html');
@@ -1233,11 +1232,11 @@ final class helper_test extends lti_testcase {
             ]
         );
 
-        $message = helper::build_standard_message($instance, '2', LTI_VERSION_1);
+        $message = helper::build_standard_message($instance, '2', \core_ltix\constants::LTI_VERSION_1);
 
         $this->assertEquals('moodle-2', $message['ext_lms']);
         $this->assertEquals('moodle', $message['tool_consumer_info_product_family_code']);
-        $this->assertEquals(LTI_VERSION_1, $message['lti_version']);
+        $this->assertEquals(\core_ltix\constants::LTI_VERSION_1, $message['lti_version']);
         $this->assertEquals('basic-lti-launch-request', $message['lti_message_type']);
         $this->assertEquals('2', $message['tool_consumer_instance_guid']);
         $this->assertEquals('some institution name lols', $message['tool_consumer_instance_name']);
@@ -1258,11 +1257,11 @@ final class helper_test extends lti_testcase {
             ]
         );
 
-        $message = helper::build_standard_message($instance, '2', LTI_VERSION_2);
+        $message = helper::build_standard_message($instance, '2', \core_ltix\constants::LTI_VERSION_2);
 
         $this->assertEquals('moodle-2', $message['ext_lms']);
         $this->assertEquals('moodle', $message['tool_consumer_info_product_family_code']);
-        $this->assertEquals(LTI_VERSION_2, $message['lti_version']);
+        $this->assertEquals(\core_ltix\constants::LTI_VERSION_2, $message['lti_version']);
         $this->assertEquals('basic-lti-launch-request', $message['lti_message_type']);
         $this->assertEquals('2', $message['tool_consumer_instance_guid']);
         $this->assertEquals('phpunit', $message['tool_consumer_instance_name']);
@@ -1283,13 +1282,13 @@ final class helper_test extends lti_testcase {
         // Both set: the new name wins and there is no deprecation notice.
         $CFG->mod_lti_institution_name = 'old institution';
         $CFG->ltix_institution_name = 'new institution';
-        $message = helper::build_standard_message($instance, '2', LTI_VERSION_1);
+        $message = helper::build_standard_message($instance, '2', \core_ltix\constants::LTI_VERSION_1);
         $this->assertEquals('new institution', $message['tool_consumer_instance_name']);
         $this->assertDebuggingNotCalled();
 
         // Only the old name set: it is used, with a deprecation notice.
         unset($CFG->ltix_institution_name);
-        $message = helper::build_standard_message($instance, '2', LTI_VERSION_1);
+        $message = helper::build_standard_message($instance, '2', \core_ltix\constants::LTI_VERSION_1);
         $this->assertEquals('old institution', $message['tool_consumer_instance_name']);
         $this->assertDebuggingCalled(
             'mod_lti_institution_name is deprecated. Please use ltix_institution_name instead.',
@@ -1346,7 +1345,7 @@ final class helper_test extends lti_testcase {
 
         // Create a tool type, associated with that proxy.
         $type = new \stdClass();
-        $type->state = LTI_TOOL_STATE_CONFIGURED;
+        $type->state = \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED;
         $type->name = "Test tool";
         $type->description = "Example description";
         $type->baseurl = $this->getExternalTestFileUrl('/test.html');
@@ -1506,11 +1505,11 @@ final class helper_test extends lti_testcase {
         $tool->enabledcapability = '';
         $tool->parameter = '';
 
-        $tool->ltiversion = LTI_VERSION_1P3;
+        $tool->ltiversion = \core_ltix\constants::LTI_VERSION_1P3;
         $actual = helper::split_custom_parameters(null, $tool, [], "my-key=test", false);
         $this->assertEquals(['custom_my_key' => 'test', 'custom_my-key' => 'test'], $actual);
 
-        $tool->ltiversion = LTI_VERSION_1;
+        $tool->ltiversion = \core_ltix\constants::LTI_VERSION_1;
         $actual = helper::split_custom_parameters(null, $tool, [], "my-key=test", false);
         $this->assertEquals(['custom_my_key' => 'test'], $actual);
 
@@ -1558,7 +1557,7 @@ final class helper_test extends lti_testcase {
             $typeid = $generator->create_tool_types([
                 'name' => "Tool $i",
                 'baseurl' => "https://example.com/tool/$i",
-                'state' => LTI_TOOL_STATE_CONFIGURED,
+                'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
             ]);
             $DB->insert_record('lti_coursevisible', ['typeid' => $typeid, 'courseid' => $course->id, 'coursevisible' => 1]);
             $DB->insert_record('lti_access_tokens', [
@@ -1609,7 +1608,7 @@ final class helper_test extends lti_testcase {
 
         $proxyid = $DB->insert_record('lti_tool_proxies', (object) [
             'name' => 'Proxy',
-            'state' => LTI_TOOL_PROXY_STATE_ACCEPTED,
+            'state' => \core_ltix\constants::LTI_TOOL_PROXY_STATE_ACCEPTED,
             'capabilityoffered' => '',
             'serviceoffered' => '',
             'createdby' => 2,
@@ -1622,7 +1621,7 @@ final class helper_test extends lti_testcase {
             $typeid = $generator->create_tool_types([
                 'name' => "Tool $i",
                 'baseurl' => "https://example.com/tool/$i",
-                'state' => LTI_TOOL_STATE_CONFIGURED,
+                'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
             ]);
             // Only the first tool belongs to the proxy that is deleted.
             $DB->set_field('lti_types', 'toolproxyid', $i === 1 ? $proxyid : 0, ['id' => $typeid]);
@@ -1686,12 +1685,12 @@ final class helper_test extends lti_testcase {
         $typeid = $generator->create_tool_types([
             'name' => 'Tool',
             'baseurl' => 'https://example.com/tool',
-            'state' => LTI_TOOL_STATE_CONFIGURED,
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
         ]);
         $lti = $this->getDataGenerator()->create_module('lti', [
             'course' => $course->id,
             'typeid' => $typeid,
-            'instructorchoiceacceptgrades' => LTI_SETTING_ALWAYS,
+            'instructorchoiceacceptgrades' => \core_ltix\constants::LTI_SETTING_ALWAYS,
             'grade' => 10,
         ]);
 

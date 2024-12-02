@@ -18,7 +18,6 @@ namespace mod_lti\characterisation;
 
 defined('MOODLE_INTERNAL') || die();
 
-global $CFG;
 require_once(__DIR__ . '/characterisation_trait.php');
 require_once(__DIR__ . '/service_calls_trait.php');
 
@@ -294,7 +293,7 @@ final class capability_matrix_test extends \advanced_testcase {
         $this->assertStringContainsString($this->lti_string('lti_tool_request_added'), $output);
         $this->assertSame($before + 1, $DB->count_records('lti_types'));
         $this->assertEquals(
-            LTI_TOOL_STATE_PENDING,
+            \core_ltix\constants::LTI_TOOL_STATE_PENDING,
             $DB->get_field_select('lti_types', 'state', $DB->sql_compare_text('baseurl') . ' = ?', ['unknown.example.org'])
         );
     }
