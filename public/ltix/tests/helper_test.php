@@ -49,7 +49,7 @@ require_once($CFG->dirroot . '/ltix/tests/lti_testcase.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @coversDefaultClass \core_ltix\tool_helper
  */
-class helper_test extends lti_testcase {
+final class helper_test extends lti_testcase {
 
     /**
      * @covers ::lti_split_parameters()
