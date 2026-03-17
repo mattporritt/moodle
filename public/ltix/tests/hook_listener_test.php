@@ -16,8 +16,10 @@
 
 namespace core_ltix;
 
+use core_ltix\local\lticore\message\type\message_type_factory;
 use core_ltix\local\placement\placement_status;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for the core_ltix hook listener.
@@ -54,5 +56,32 @@ final class hook_listener_test extends \advanced_testcase {
         $this->assertEquals([$contextids[1]], array_values($DB->get_fieldset('lti_placement_status', 'contextid')));
         $this->assertTrue($DB->record_exists('lti_placement', ['id' => $placement->id]));
         $this->assertTrue($DB->record_exists('lti_placement_config', ['placementid' => $placement->id]));
+    }
+
+    /**
+     * Data provider for test_injected_message_types().
+     *
+     * @return array
+     */
+    public static function message_type_provider(): array {
+        return [
+            'LTI 1.1 and 2.0 name' => ['basic-lti-launch-request', 'LtiResourceLinkRequest'],
+            'LTI 1.3 name' => ['LtiResourceLinkRequest', 'LtiResourceLinkRequest'],
+            'Unknown type' => ['SomeOtherRequest', 'SomeOtherRequest'],
+        ];
+    }
+
+    /**
+     * The message type factory from the container knows the core message types.
+     *
+     * @param string $value The message type as received.
+     * @param string $canonical The expected canonical form.
+     */
+    #[DataProvider('message_type_provider')]
+    public function test_injected_message_types(string $value, string $canonical): void {
+        $messagetype = \core\di::get(message_type_factory::class)->from_string($value);
+
+        $this->assertSame($value, $messagetype->value());
+        $this->assertSame($canonical, $messagetype->canonical());
     }
 }

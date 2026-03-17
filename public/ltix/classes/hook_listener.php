@@ -16,7 +16,10 @@
 
 namespace core_ltix;
 
+use core\hook\di_configuration;
 use core_course\hook\before_course_deleted;
+use core_ltix\local\lticore\message\type\message_type_definition;
+use core_ltix\local\lticore\message\type\message_type_registry;
 use core_ltix\local\placement\placement_repository;
 
 /**
@@ -27,6 +30,27 @@ use core_ltix\local\placement\placement_repository;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class hook_listener {
+    /**
+     * Register the core_ltix definitions in the dependency injection container.
+     *
+     * @param di_configuration $hook
+     */
+    public static function inject_dependencies(di_configuration $hook): void {
+        $hook->add_definition(
+            id: message_type_registry::class,
+            definition: function (): message_type_registry {
+                return new message_type_registry([
+                    new message_type_definition(
+                        'LtiResourceLinkRequest', // Canonical value is v1p3.
+                        [
+                            'basic-lti-launch-request', // Version 1.1/2.0.
+                        ],
+                    ),
+                ]);
+            },
+        );
+    }
+
     /**
      * Delete the placement status overrides of a course which is being deleted.
      *
