@@ -301,4 +301,12 @@ final class resource_link_test extends \advanced_testcase {
         $this->expectException(\dml_write_exception::class);
         (new resource_link(0, $data))->create();
     }
+
+    /**
+     * A link is gradable only when its gradable property is set.
+     */
+    public function test_is_gradable(): void {
+        $this->assertFalse((new resource_link())->is_gradable());
+        $this->assertTrue((new resource_link(0, (object) ['gradable' => true]))->is_gradable());
+    }
 }

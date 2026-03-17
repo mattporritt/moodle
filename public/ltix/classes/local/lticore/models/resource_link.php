@@ -113,6 +113,15 @@ final class resource_link extends persistent {
     }
 
     /**
+     * Whether the link accepts grades from the tool.
+     *
+     * @return bool
+     */
+    public function is_gradable(): bool {
+        return $this->get('gradable');
+    }
+
+    /**
      * Validate the itemtype.
      *
      * Item types are identifiers, such as 'mod_lti:activityplacement', stored in a char(100) column.
