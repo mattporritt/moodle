@@ -1,0 +1,10 @@
+issueNumber: MDL-89060
+notes:
+  core_comment:
+    - message: >-
+        The `M.core_comment.init` YUI2 entry point in `comment/comment.js` has
+        been replaced by the `@moodle/lms/core_comment/comment` ESM module. The
+        comment list is now loaded with the `core_get_fragment` web service
+        and comments are added and deleted through the `core_comment` web
+        services.
+      type: changed

@@ -1,0 +1,10 @@
+issueNumber: MDL-89060
+notes:
+  core_comment:
+    - message: >-
+        The `M.core_comment` YUI2 module (`comment/comment.js`) is deprecated.
+        Third-party code calling `M.core_comment.init` via `js_init_call`
+        should load the `@moodle/lms/core_comment/comment` ESM module and call
+        its `init()` function instead. The options must include `contextlevel`
+        and `instanceid` in addition to the existing fields.
+      type: deprecated
