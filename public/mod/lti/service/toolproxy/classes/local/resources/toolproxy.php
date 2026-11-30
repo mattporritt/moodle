@@ -138,9 +138,13 @@ class toolproxy extends \mod_lti\local\ltiservice\resource_base {
                 } else {
                     $id = explode('#', $fqid, 2);
                     $aservice = lti_get_service_by_resource_id($services, $id[1]);
-                    $classname = explode('\\', get_class($aservice));
-                    if (empty($aservice) || !in_array($classname[count($classname) - 1], $offeredservices)) {
+                    if (empty($aservice)) {
                         $errors[] = $service->service;
+                    } else {
+                        $classname = explode('\\', get_class($aservice));
+                        if (!in_array($classname[count($classname) - 1], $offeredservices)) {
+                            $errors[] = $service->service;
+                        }
                     }
                 }
             }
