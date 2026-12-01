@@ -40,6 +40,10 @@ final class request_tool_test extends \advanced_testcase {
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
         $this->setUser($teacher);
 
+        // Start each run with a fresh page so the script can be run more than once in a test.
+        $PAGE = new \moodle_page();
+        $OUTPUT = new \bootstrap_renderer();
+
         $_GET['instanceid'] = $lti->id;
         $_GET['sesskey'] = sesskey();
         // The script includes config.php with a path relative to its own directory.
@@ -72,6 +76,22 @@ final class request_tool_test extends \advanced_testcase {
     }
 
     /**
+     * A request for an activity with a whitespace-only tool URL is refused and adds no tool type.
+     *
+     * @covers \request_tool.php
+     */
+    public function test_request_for_activity_with_whitespace_tool_url_is_refused(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $before = $DB->count_records('lti_types');
+        $output = $this->request_tool("  \t ");
+
+        $this->assertStringContainsString(get_string('lti_tool_request_nourl', 'lti'), $output);
+        $this->assertSame($before, $DB->count_records('lti_types'));
+    }
+
+    /**
      * A request for a URL that matches no tool adds a pending tool type.
      *
      * @covers \request_tool.php
@@ -88,5 +108,21 @@ final class request_tool_test extends \advanced_testcase {
         $type = reset($types);
         $this->assertEquals('unmatched.example.com', $type->baseurl);
         $this->assertEquals(LTI_TOOL_STATE_PENDING, $type->state);
+    }
+
+    /**
+     * A second request for the same unmatched URL reports it was already submitted and adds no second tool type.
+     *
+     * @covers \request_tool.php
+     */
+    public function test_repeated_request_for_unmatched_tool_url_adds_one_pending_tool(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $this->request_tool('https://unmatched.example.com/launch');
+        $output = $this->request_tool('https://unmatched.example.com/other');
+
+        $this->assertStringContainsString(get_string('lti_tool_request_existing', 'lti'), $output);
+        $this->assertEquals(1, $DB->count_records('lti_types'));
     }
 }
