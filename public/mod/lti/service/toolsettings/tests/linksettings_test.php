@@ -30,16 +30,41 @@ use ltiservice_toolsettings\local\service\toolsettings;
 #[\PHPUnit\Framework\Attributes\CoversClass(linksettings::class)]
 final class linksettings_test extends \advanced_testcase {
     /**
-     * Test that a request for a link id that does not exist returns a 404.
+     * Test requests for an unknown link, and for a real link, without an access token get a 401.
+     *
+     * The response must not reveal whether the link exists to an unauthenticated caller.
      *
      * @param string $method The HTTP request method.
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('unknown_link_provider')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('method_provider')]
+    public function test_execute_unauthenticated(string $method): void {
+        $this->resetAfterTest();
+        [$typeid, $lti] = $this->create_link();
+
+        foreach ([999999, $lti->id] as $linkid) {
+            $this->set_server($method, $linkid);
+            unset($_SERVER['HTTP_Authorization']);
+
+            $response = new \mod_lti\local\ltiservice\response();
+            (new linksettings(new toolsettings()))->execute($response);
+
+            $this->assertEquals(401, $response->get_code());
+        }
+    }
+
+    /**
+     * Test that an authenticated request for a link id that does not exist returns a 404.
+     *
+     * @param string $method The HTTP request method.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('method_provider')]
     public function test_execute_unknown_link(string $method): void {
         $this->resetAfterTest();
+        [$typeid] = $this->create_link();
 
-        $_SERVER['REQUEST_METHOD'] = $method;
-        $_SERVER['PATH_INFO'] = '/links/999999/custom';
+        $this->set_server($method, 999999);
+        $token = lti_new_access_token($typeid, [toolsettings::SCOPE_TOOL_SETTINGS]);
+        $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
 
         $response = new \mod_lti\local\ltiservice\response();
         (new linksettings(new toolsettings()))->execute($response);
@@ -48,14 +73,67 @@ final class linksettings_test extends \advanced_testcase {
     }
 
     /**
-     * Data provider for test_execute_unknown_link.
+     * Test that an authenticated GET for an existing link still returns 200.
+     */
+    public function test_execute_valid_link(): void {
+        $this->resetAfterTest();
+        [$typeid, $lti] = $this->create_link();
+
+        $this->set_server('GET', $lti->id);
+        $token = lti_new_access_token($typeid, [toolsettings::SCOPE_TOOL_SETTINGS]);
+        $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
+
+        $response = new \mod_lti\local\ltiservice\response();
+        $response->set_accept('application/vnd.ims.lti.v2.toolsettings+json');
+        (new linksettings(new toolsettings()))->execute($response);
+
+        $this->assertEquals(200, $response->get_code());
+    }
+
+    /**
+     * Data provider for the method based tests.
      *
      * @return array
      */
-    public static function unknown_link_provider(): array {
+    public static function method_provider(): array {
         return [
             'GET' => ['GET'],
             'PUT' => ['PUT'],
         ];
+    }
+
+    /**
+     * Set the server variables for a request to the link settings endpoint.
+     *
+     * @param string $method The HTTP request method.
+     * @param int $linkid The link id in the request path.
+     */
+    private function set_server(string $method, int $linkid): void {
+        $_SERVER['REQUEST_METHOD'] = $method;
+        $_SERVER['PATH_INFO'] = "/links/{$linkid}/custom";
+    }
+
+    /**
+     * Create a configured tool type and an LTI link that uses it.
+     *
+     * @return array The type id and the lti record.
+     */
+    private function create_link(): array {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/lti/locallib.php');
+
+        $course = $this->getDataGenerator()->create_course();
+        $type = new \stdClass();
+        $type->state = LTI_TOOL_STATE_CONFIGURED;
+        $type->name = 'Test tool';
+        $type->description = 'Example description';
+        $type->clientid = 'Test client ID';
+        $type->baseurl = 'https://example.com/tool';
+        $config = new \stdClass();
+        $config->ltiservice_toolsettings = \mod_lti\local\ltiservice\service_base::SERVICE_ENABLED;
+        $typeid = lti_add_type($type, $config);
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $typeid]);
+
+        return [$typeid, $lti];
     }
 }

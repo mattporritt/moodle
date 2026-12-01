@@ -646,16 +646,16 @@ class gradebookservices extends service_base {
      * @param string $linkid             The lti id
      * @param string  $course            The course
      * @param string  $toolproxy         The tool proxy id
+     * @param \stdClass|null $ltiactivity The LTI activity record, if already fetched with get_lti_link().
      *
      * @return boolean
      */
-    public static function check_lti_id($linkid, $course, $toolproxy) {
+    public static function check_lti_id($linkid, $course, $toolproxy, ?\stdClass $ltiactivity = null) {
         global $DB;
         // Check if lti type is zero or not (comes from a backup).
-        $sqlparams1 = array();
-        $sqlparams1['linkid'] = $linkid;
-        $sqlparams1['course'] = $course;
-        $ltiactivity = $DB->get_record('lti', array('id' => $linkid, 'course' => $course));
+        if ($ltiactivity === null) {
+            $ltiactivity = self::get_lti_link($linkid, $course);
+        }
         if (!$ltiactivity) {
             return false;
         }
@@ -681,15 +681,19 @@ class gradebookservices extends service_base {
     }
 
     /**
-     * Check whether an LTI link (activity) exists in a course.
+     * Get an LTI link (activity) record from a course.
      *
-     * @param int $linkid The LTI link (lti activity) id.
+     * This only checks that the link exists in the course. It does NOT check that the calling tool owns the link,
+     * so it must not be used in place of {@see self::check_lti_id()} or {@see self::check_lti_1x_id()}.
+     *
+     * @param mixed $linkid The LTI link (lti activity) id.
      * @param int $course The course id.
-     * @return bool True if the link exists in the course.
+     * @return \stdClass|null The lti record, or null if the link does not exist in the course.
      */
-    public static function lti_link_exists($linkid, $course) {
+    public static function get_lti_link($linkid, $course): ?\stdClass {
         global $DB;
-        return $DB->record_exists('lti', ['id' => $linkid, 'course' => $course]);
+        $record = $DB->get_record('lti', ['id' => $linkid, 'course' => $course]);
+        return $record ?: null;
     }
 
     /**
@@ -698,16 +702,16 @@ class gradebookservices extends service_base {
      * @param string $linkid             The lti id
      * @param string  $course            The course
      * @param string  $typeid            The lti type id
+     * @param \stdClass|null $ltiactivity The LTI activity record, if already fetched with get_lti_link().
      *
      * @return boolean
      */
-    public static function check_lti_1x_id($linkid, $course, $typeid) {
+    public static function check_lti_1x_id($linkid, $course, $typeid, ?\stdClass $ltiactivity = null) {
         global $DB;
         // Check if lti type is zero or not (comes from a backup).
-        $sqlparams1 = array();
-        $sqlparams1['linkid'] = $linkid;
-        $sqlparams1['course'] = $course;
-        $ltiactivity = $DB->get_record('lti', array('id' => $linkid, 'course' => $course));
+        if ($ltiactivity === null) {
+            $ltiactivity = self::get_lti_link($linkid, $course);
+        }
         if ($ltiactivity) {
             if ($ltiactivity->typeid == 0) {
                 $tool = lti_get_tool_by_url_match($ltiactivity->toolurl, $course);

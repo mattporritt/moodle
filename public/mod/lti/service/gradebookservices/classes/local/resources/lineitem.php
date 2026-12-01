@@ -229,18 +229,18 @@ class lineitem extends resource_base {
             }
         }
         if ($ltilinkid != null) {
-            if (!gradebookservices::lti_link_exists($ltilinkid, $item->courseid)) {
+            $ltiactivity = gradebookservices::get_lti_link($ltilinkid, $item->courseid);
+            if (!$ltiactivity) {
                 throw new \Exception('Not Found: LTI link does not exist', 404);
             }
             if (is_null($typeid)) {
-                if (!gradebookservices::check_lti_id($ltilinkid, $item->courseid,
-                        $this->get_service()->get_tool_proxy()->id)) {
-                            throw new \Exception(null, 403);
+                $toolproxyid = $this->get_service()->get_tool_proxy()->id;
+                if (!gradebookservices::check_lti_id($ltilinkid, $item->courseid, $toolproxyid, $ltiactivity)) {
+                    throw new \Exception(null, 403);
                 }
             } else {
-                if (!gradebookservices::check_lti_1x_id($ltilinkid, $item->courseid,
-                        $typeid)) {
-                            throw new \Exception(null, 403);
+                if (!gradebookservices::check_lti_1x_id($ltilinkid, $item->courseid, $typeid, $ltiactivity)) {
+                    throw new \Exception(null, 403);
                 }
             }
         }
