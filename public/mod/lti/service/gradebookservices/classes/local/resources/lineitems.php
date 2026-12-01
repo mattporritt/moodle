@@ -248,6 +248,9 @@ class lineitems extends resource_base {
             $ltilinkid = (isset($json->ltiLinkId)) ? $json->ltiLinkId : null;
         }
         if ($ltilinkid != null) {
+            if (!gradebookservices::lti_link_exists($ltilinkid, $contextid)) {
+                throw new \Exception('Not Found: LTI link does not exist', 404);
+            }
             if (is_null($typeid)) {
                 if (!gradebookservices::check_lti_id($ltilinkid, $contextid, $this->get_service()->get_tool_proxy()->id)) {
                     throw new \Exception(null, 403);

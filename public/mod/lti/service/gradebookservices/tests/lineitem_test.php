@@ -17,6 +17,7 @@
 namespace ltiservice_gradebookservices;
 
 use ltiservice_gradebookservices\local\resources\lineitem;
+use ltiservice_gradebookservices\local\resources\lineitems;
 use ltiservice_gradebookservices\local\resources\results;
 use ltiservice_gradebookservices\local\resources\scores;
 use ltiservice_gradebookservices\local\service\gradebookservices;
@@ -31,6 +32,67 @@ use ltiservice_gradebookservices\local\service\gradebookservices;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\mod_lti\service\gradebookservices\local\resources\lineitem::class)]
 final class lineitem_test extends \advanced_testcase {
+
+    /**
+     * Test updating a line item with an LTI link id that does not exist returns a 404.
+     */
+    public function test_execute_put_unknown_link(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/lti/locallib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $typeid = $this->create_type();
+
+        $gbservice = new gradebookservices();
+        $gbservice->set_type(lti_get_type($typeid));
+        $this->create_graded_lti($typeid, $course, 'test-resource-id', 'tag');
+        $gradeitems = $gbservice->get_lineitems($course->id, null, null, null, null, null, $typeid);
+        $lineitem = gradebookservices::item_for_json($gradeitems[1][0], '', $typeid);
+
+        $this->set_server_for_put($course, $typeid, $lineitem);
+
+        $response = new \mod_lti\local\ltiservice\response();
+        $lineitem->resourceLinkId = '999999';
+        $response->set_request_data(json_encode($lineitem));
+
+        (new lineitem($gbservice))->execute($response);
+
+        $this->assertEquals(404, $response->get_code());
+    }
+
+    /**
+     * Test creating a line item with an LTI link id that does not exist returns a 404.
+     */
+    public function test_execute_post_unknown_link(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/lti/locallib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $typeid = $this->create_type();
+
+        $gbservice = new gradebookservices();
+        $gbservice->set_type(lti_get_type($typeid));
+
+        $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_POST;
+        $_SERVER['PATH_INFO'] = "/{$course->id}/lineitems";
+        $token = lti_new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/lineitem']);
+        $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
+        $_GET['type_id'] = (string)$typeid;
+
+        $response = new \mod_lti\local\ltiservice\response();
+        $response->set_content_type('application/vnd.ims.lis.v2.lineitem+json');
+        $response->set_request_data(json_encode([
+            'scoreMaximum' => 10,
+            'label' => 'Test line item',
+            'resourceLinkId' => '999999',
+        ]));
+
+        (new lineitems($gbservice))->execute($response);
+
+        $this->assertEquals(404, $response->get_code());
+    }
 
     /**
      * Test updating the line item with submission review.
