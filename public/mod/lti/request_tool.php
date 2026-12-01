@@ -54,13 +54,15 @@ $PAGE->set_pagelayout('incourse');
 echo $OUTPUT->header();
 echo $OUTPUT->heading(format_string($lti->name, true, array('context' => $context)));
 
-// Add a tool type if one does not exist already.
-if (!lti_get_tool_by_url_match($lti->toolurl, $lti->course, LTI_TOOL_STATE_ANY)) {
+if (empty($baseurl)) {
+    // There is no tool URL to request a tool for.
+    echo $OUTPUT->notification(get_string('lti_tool_request_nourl', 'lti'), \core\output\notification::NOTIFY_ERROR);
+} else if (!lti_get_tool_by_url_match($lti->toolurl, $lti->course, LTI_TOOL_STATE_ANY)) {
     // There are no tools (active, pending, or rejected) for the launch URL. Create a new pending tool.
     $tooltype = new stdClass();
     $toolconfig = new stdClass();
 
-    $toolconfig->lti_toolurl = lti_get_domain_from_url($lti->toolurl);
+    $toolconfig->lti_toolurl = $baseurl;
     $toolconfig->lti_typename = $toolconfig->lti_toolurl;
 
     lti_add_type($tooltype, $toolconfig);
