@@ -325,6 +325,27 @@ final class gradebookservices_test extends \advanced_testcase {
     }
 
     /**
+     * Test the link checks handle an LTI link that does not exist.
+     *
+     * @covers ::check_lti_id
+     */
+    public function test_check_lti_id_unknown_link(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $typeid = $this->create_type();
+        $lti = $this->create_graded_lti($typeid, $course, null, null);
+
+        $this->assertTrue(gradebookservices::lti_link_exists($lti->id, $course->id));
+        $this->assertFalse(gradebookservices::lti_link_exists(999999, $course->id));
+        $this->assertFalse(gradebookservices::lti_link_exists($lti->id, $course->id + 1));
+
+        $this->assertTrue(gradebookservices::check_lti_1x_id($lti->id, $course->id, $typeid));
+        $this->assertFalse(gradebookservices::check_lti_1x_id(999999, $course->id, $typeid));
+
+        $this->assertFalse(gradebookservices::check_lti_id(999999, $course->id, 1));
+    }
+
+    /**
      * Inserts a graded lti instance, which should create a grade_item and gradebookservices record.
      *
      * @param int $typeid Type ID of the LTI Tool.

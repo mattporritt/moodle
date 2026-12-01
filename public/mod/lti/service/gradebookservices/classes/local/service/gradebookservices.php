@@ -656,6 +656,9 @@ class gradebookservices extends service_base {
         $sqlparams1['linkid'] = $linkid;
         $sqlparams1['course'] = $course;
         $ltiactivity = $DB->get_record('lti', array('id' => $linkid, 'course' => $course));
+        if (!$ltiactivity) {
+            return false;
+        }
         if ($ltiactivity->typeid == 0) {
             $tool = lti_get_tool_by_url_match($ltiactivity->toolurl, $course);
             if (!$tool) {
@@ -675,6 +678,18 @@ class gradebookservices extends service_base {
                            AND typ.toolproxyid = ?';
             return $DB->record_exists_sql($sql, $sqlparams2);
         }
+    }
+
+    /**
+     * Check whether an LTI link (activity) exists in a course.
+     *
+     * @param int $linkid The LTI link (lti activity) id.
+     * @param int $course The course id.
+     * @return bool True if the link exists in the course.
+     */
+    public static function lti_link_exists($linkid, $course) {
+        global $DB;
+        return $DB->record_exists('lti', ['id' => $linkid, 'course' => $course]);
     }
 
     /**

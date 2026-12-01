@@ -83,7 +83,11 @@ class linksettings extends \mod_lti\local\ltiservice\resource_base {
         if ($ok) {
             $ok = !empty($linkid);
             if ($ok) {
-                $lti = $DB->get_record('lti', array('id' => $linkid), 'course,typeid', MUST_EXIST);
+                $lti = $DB->get_record('lti', ['id' => $linkid], 'course,typeid', IGNORE_MISSING);
+                if (!$lti) {
+                    $response->set_code(404);
+                    return;
+                }
                 $ok = $this->check_tool($lti->typeid, $response->get_request_data(),
                     array(toolsettings::SCOPE_TOOL_SETTINGS));
             }

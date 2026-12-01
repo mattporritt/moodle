@@ -229,6 +229,9 @@ class lineitem extends resource_base {
             }
         }
         if ($ltilinkid != null) {
+            if (!gradebookservices::lti_link_exists($ltilinkid, $item->courseid)) {
+                throw new \Exception('Not Found: LTI link does not exist', 404);
+            }
             if (is_null($typeid)) {
                 if (!gradebookservices::check_lti_id($ltilinkid, $item->courseid,
                         $this->get_service()->get_tool_proxy()->id)) {
