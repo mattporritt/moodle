@@ -30,14 +30,40 @@ use mod_lti\local\ltiservice\response;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(toolproxy::class)]
 final class toolproxy_test extends \advanced_testcase {
+    /** @var string|null The original REQUEST_METHOD value, restored after each test. */
+    private ?string $originalrequestmethod = null;
+
+    #[\Override]
+    protected function setUp(): void {
+        parent::setUp();
+        $this->originalrequestmethod = $_SERVER['REQUEST_METHOD'] ?? null;
+    }
+
+    #[\Override]
+    protected function tearDown(): void {
+        if ($this->originalrequestmethod === null) {
+            unset($_SERVER['REQUEST_METHOD']);
+        } else {
+            $_SERVER['REQUEST_METHOD'] = $this->originalrequestmethod;
+        }
+        parent::tearDown();
+    }
+
     /**
-     * A requested service which is unknown or not offered rejects the tool proxy.
+     * Test the tool proxy registration request for the requested services.
      *
-     * @param string $service The service id requested by the tool proxy.
+     * @param array $services The service ids requested by the tool proxy.
      * @param string $serviceoffered The services offered by the platform.
+     * @param int $expectedcode The expected response code, 201 if accepted or 400 if rejected.
+     * @param string|null $expecteddebugging The expected debugging message, or null if none.
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('rejected_service_provider')]
-    public function test_execute_rejects_unavailable_service(string $service, string $serviceoffered): void {
+    #[\PHPUnit\Framework\Attributes\DataProvider('service_provider')]
+    public function test_execute_services(
+        array $services,
+        string $serviceoffered,
+        int $expectedcode,
+        ?string $expecteddebugging,
+    ): void {
         global $CFG, $DB;
         require_once($CFG->dirroot . '/mod/lti/locallib.php');
         $this->resetAfterTest();
@@ -51,7 +77,7 @@ final class toolproxy_test extends \advanced_testcase {
             'guid' => 'testguid',
             'secret' => 'testsecret',
             'vendorcode' => 'testvendor',
-            'capabilityoffered' => '',
+            'capabilityoffered' => 'basic-lti-launch-request',
             'serviceoffered' => $serviceoffered,
             'toolproxy' => null,
             'createdby' => get_admin()->id,
@@ -79,11 +105,24 @@ final class toolproxy_test extends \advanced_testcase {
             '@context' => ['http://purl.imsglobal.org/ctx/lti/v2/ToolProxy', ['tcp' => $context]],
             'tool_profile' => [
                 'product_instance' => ['product_info' => ['product_family' => ['vendor' => ['code' => 'testvendor']]]],
-                'resource_handler' => [],
+                'base_url_choice' => [['default_base_url' => 'https://example.com']],
+                'resource_handler' => [[
+                    'resource_name' => ['default_value' => 'Test tool'],
+                    'icon_info' => ['default_location' => ['path' => '/icon.png']],
+                    'message' => [[
+                        'message_type' => 'basic-lti-launch-request',
+                        'path' => '/launch',
+                        'enabled_capability' => [],
+                        'parameter' => [],
+                    ]],
+                ]],
             ],
             'security_contract' => [
                 'shared_secret' => 'newsecret',
-                'tool_service' => [['@type' => 'RestServiceProfile', 'service' => $service]],
+                'tool_service' => array_map(
+                    fn(string $service): array => ['@type' => 'RestServiceProfile', 'service' => $service],
+                    $services,
+                ),
             ],
         ]);
         $response = new response();
@@ -91,23 +130,45 @@ final class toolproxy_test extends \advanced_testcase {
 
         $resource->execute($response);
 
-        $this->assertdebuggingcalled('Tool proxy contains services which were not offered: ' . $service);
-        $this->assertEquals(400, $response->get_code());
-        $this->assertEquals(
-            LTI_TOOL_PROXY_STATE_REJECTED,
-            $DB->get_field('lti_tool_proxies', 'state', ['id' => $toolproxyid])
-        );
+        if ($expecteddebugging !== null) {
+            $this->assertdebuggingcalled($expecteddebugging);
+        }
+        $this->assertEquals($expectedcode, $response->get_code());
+        $expectedstate = $expectedcode === 201 ? LTI_TOOL_PROXY_STATE_ACCEPTED : LTI_TOOL_PROXY_STATE_REJECTED;
+        $this->assertEquals($expectedstate, $DB->get_field('lti_tool_proxies', 'state', ['id' => $toolproxyid]));
     }
 
     /**
-     * Data provider for test_execute_rejects_unavailable_service.
+     * Data provider for test_execute_services.
      *
      * @return array
      */
-    public static function rejected_service_provider(): array {
+    public static function service_provider(): array {
         return [
-            'Unknown service' => ['tcp:NoSuchService', 'toolproxy'],
-            'Known service not offered' => ['tcp:ToolProxy.collection', ''],
+            'Unknown service' => [
+                ['tcp:NoSuchService'],
+                'toolproxy',
+                400,
+                'Tool proxy contains services which were not offered: tcp:NoSuchService',
+            ],
+            'Known service not offered' => [
+                ['tcp:ToolProxy.collection'],
+                '',
+                400,
+                'Tool proxy contains services which were not offered: tcp:ToolProxy.collection',
+            ],
+            'Known service offered' => [
+                ['tcp:ToolProxy.collection'],
+                'toolproxy',
+                201,
+                null,
+            ],
+            'Offered and unknown services' => [
+                ['tcp:ToolProxy.collection', 'tcp:NoSuchService'],
+                'toolproxy',
+                400,
+                'Tool proxy contains services which were not offered: tcp:NoSuchService',
+            ],
         ];
     }
 }
