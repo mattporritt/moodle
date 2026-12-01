@@ -2408,4 +2408,57 @@ MwIDAQAB
         $this->assertEquals(['key' => 'updated'], lti_get_tool_settings(-$typeid));
         $this->assertEquals(2, $DB->count_records('lti_tool_settings', ['typeid' => $typeid]));
     }
+
+    /**
+     * Test saving instance-level (course module) tool settings for an LTI 1.x tool, which has no tool proxy.
+     *
+     * @covers ::lti_set_tool_settings
+     * @covers ::lti_get_tool_settings
+     */
+    public function test_lti_set_tool_settings_instance_without_tool_proxy(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
+        $typeid = $ltigenerator->create_tool_types(['baseurl' => 'http://example.com/tool']);
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $typeid]);
+
+        lti_set_tool_settings(['instkey' => 'one'], -$typeid, $course->id, $lti->cmid);
+
+        $record = $DB->get_record('lti_tool_settings', [
+            'typeid' => $typeid,
+            'course' => $course->id,
+            'coursemoduleid' => $lti->cmid,
+        ], '*', MUST_EXIST);
+        $this->assertNull($record->toolproxyid);
+        $this->assertEquals(['instkey' => 'one'], lti_get_tool_settings(-$typeid, $course->id, $lti->cmid));
+
+        // Instance settings are independent of the system and course settings.
+        $this->assertEquals([], lti_get_tool_settings(-$typeid));
+        $this->assertEquals([], lti_get_tool_settings(-$typeid, $course->id));
+
+        // Saving again updates the existing record.
+        lti_set_tool_settings(['instkey' => 'two'], -$typeid, $course->id, $lti->cmid);
+        $this->assertEquals(['instkey' => 'two'], lti_get_tool_settings(-$typeid, $course->id, $lti->cmid));
+        $this->assertEquals(1, $DB->count_records('lti_tool_settings', ['typeid' => $typeid]));
+    }
+
+    /**
+     * Test that tool settings cannot be saved against id 0, which is neither a tool proxy nor a tool type.
+     *
+     * @covers ::lti_set_tool_settings
+     */
+    public function test_lti_set_tool_settings_rejects_zero_id(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        try {
+            lti_set_tool_settings(['a' => 1], 0);
+            $this->fail('Expected a coding_exception for an id of 0');
+        } catch (\coding_exception $e) {
+            $this->assertStringContainsString('tool proxy id', $e->getMessage());
+        }
+        $this->assertEquals(0, $DB->count_records('lti_tool_settings'));
+    }
 }
