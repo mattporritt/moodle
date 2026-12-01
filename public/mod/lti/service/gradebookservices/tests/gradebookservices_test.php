@@ -335,14 +335,16 @@ final class gradebookservices_test extends \advanced_testcase {
         $typeid = $this->create_type();
         $lti = $this->create_graded_lti($typeid, $course, null, null);
 
-        $this->assertTrue(gradebookservices::lti_link_exists($lti->id, $course->id));
-        $this->assertFalse(gradebookservices::lti_link_exists(999999, $course->id));
-        $this->assertFalse(gradebookservices::lti_link_exists($lti->id, $course->id + 1));
+        $this->assertEquals($lti->id, gradebookservices::get_lti_link($lti->id, $course->id)->id);
+        $this->assertNull(gradebookservices::get_lti_link(999999, $course->id));
+        $this->assertNull(gradebookservices::get_lti_link($lti->id, $course->id + 1));
 
         $this->assertTrue(gradebookservices::check_lti_1x_id($lti->id, $course->id, $typeid));
         $this->assertFalse(gradebookservices::check_lti_1x_id(999999, $course->id, $typeid));
 
+        // Tool proxy (LTI 2) check: a missing link and a link without a tool proxy are both refused.
         $this->assertFalse(gradebookservices::check_lti_id(999999, $course->id, 1));
+        $this->assertFalse(gradebookservices::check_lti_id($lti->id, $course->id, 1));
     }
 
     /**

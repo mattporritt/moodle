@@ -248,15 +248,20 @@ class lineitems extends resource_base {
             $ltilinkid = (isset($json->ltiLinkId)) ? $json->ltiLinkId : null;
         }
         if ($ltilinkid != null) {
-            if (!gradebookservices::lti_link_exists($ltilinkid, $contextid)) {
+            if (!is_numeric($ltilinkid)) {
+                throw new \Exception('Invalid LTI link id', 400);
+            }
+            $ltiactivity = gradebookservices::get_lti_link($ltilinkid, $contextid);
+            if (!$ltiactivity) {
                 throw new \Exception('Not Found: LTI link does not exist', 404);
             }
             if (is_null($typeid)) {
-                if (!gradebookservices::check_lti_id($ltilinkid, $contextid, $this->get_service()->get_tool_proxy()->id)) {
+                $toolproxyid = $this->get_service()->get_tool_proxy()->id;
+                if (!gradebookservices::check_lti_id($ltilinkid, $contextid, $toolproxyid, $ltiactivity)) {
                     throw new \Exception(null, 403);
                 }
             } else {
-                if (!gradebookservices::check_lti_1x_id($ltilinkid, $contextid, $typeid)) {
+                if (!gradebookservices::check_lti_1x_id($ltilinkid, $contextid, $typeid, $ltiactivity)) {
                     throw new \Exception(null, 403);
                 }
             }
