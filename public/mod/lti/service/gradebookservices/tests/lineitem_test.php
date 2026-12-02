@@ -17,6 +17,7 @@
 namespace ltiservice_gradebookservices;
 
 use ltiservice_gradebookservices\local\resources\lineitem;
+use ltiservice_gradebookservices\local\resources\lineitems;
 use ltiservice_gradebookservices\local\resources\results;
 use ltiservice_gradebookservices\local\resources\scores;
 use ltiservice_gradebookservices\local\service\gradebookservices;
@@ -31,6 +32,175 @@ use ltiservice_gradebookservices\local\service\gradebookservices;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\mod_lti\service\gradebookservices\local\resources\lineitem::class)]
 final class lineitem_test extends \advanced_testcase {
+
+    /**
+     * Test updating a line item with an LTI link id that is unknown or in another course.
+     *
+     * @param string $linkfield The JSON field used to carry the link id.
+     * @param string $linkid The link id to send, or 'othercourse' to use a link from another course.
+     * @param int $expectedcode The expected response code.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('link_id_provider')]
+    public function test_execute_put_link_id(string $linkfield, string $linkid, int $expectedcode): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/lti/locallib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $othercourse = $this->getDataGenerator()->create_course();
+        $typeid = $this->create_type();
+
+        $gbservice = new gradebookservices();
+        $gbservice->set_type(lti_get_type($typeid));
+        $this->create_graded_lti($typeid, $course, 'test-resource-id', 'tag');
+        $other = $this->create_graded_lti($typeid, $othercourse, null, null);
+        $gradeitems = $gbservice->get_lineitems($course->id, null, null, null, null, null, $typeid);
+        $lineitem = gradebookservices::item_for_json($gradeitems[1][0], '', $typeid);
+
+        $this->set_server_for_put($course, $typeid, $lineitem);
+
+        $response = new \mod_lti\local\ltiservice\response();
+        $linkid = $linkid === 'othercourse' ? (string)$other->id : $linkid;
+        unset($lineitem->resourceLinkId, $lineitem->ltiLinkId);
+        $lineitem->{$linkfield} = $linkid;
+        $response->set_request_data(json_encode($lineitem));
+
+        (new lineitem($gbservice))->execute($response);
+
+        $this->assertEquals($expectedcode, $response->get_code());
+    }
+
+    /**
+     * Creating a line item with an LTI link id that is unknown, in another course, or invalid.
+     *
+     * @param string $linkfield The JSON field used to carry the link id.
+     * @param string $linkid The link id to send, or 'othercourse' to use a link from another course.
+     * @param int $expectedcode The expected response code.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('post_link_id_provider')]
+    public function test_execute_post_link_id(string $linkfield, string $linkid, int $expectedcode): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/lti/locallib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $othercourse = $this->getDataGenerator()->create_course();
+        $typeid = $this->create_type();
+        $other = $this->create_graded_lti($typeid, $othercourse, null, null);
+        $linkid = $linkid === 'othercourse' ? (string)$other->id : $linkid;
+
+        $gbservice = new gradebookservices();
+        $gbservice->set_type(lti_get_type($typeid));
+
+        $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_POST;
+        $_SERVER['PATH_INFO'] = "/{$course->id}/lineitems";
+        $token = lti_new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/lineitem']);
+        $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
+        $_GET['type_id'] = (string)$typeid;
+
+        $response = new \mod_lti\local\ltiservice\response();
+        $response->set_content_type('application/vnd.ims.lis.v2.lineitem+json');
+        $response->set_request_data(json_encode([
+            'scoreMaximum' => 10,
+            'label' => 'Test line item',
+            $linkfield => $linkid,
+        ]));
+
+        (new lineitems($gbservice))->execute($response);
+
+        $this->assertEquals($expectedcode, $response->get_code());
+    }
+
+    /**
+     * Data provider for the link id tests.
+     *
+     * The valid link cases are 201 for POST and 200 for PUT, so they have their own tests below.
+     *
+     * @return array
+     */
+    public static function link_id_provider(): array {
+        return [
+            'resourceLinkId unknown' => ['resourceLinkId', '999999', 404],
+            'ltiLinkId unknown' => ['ltiLinkId', '999999', 404],
+            'resourceLinkId in another course' => ['resourceLinkId', 'othercourse', 404],
+            'ltiLinkId in another course' => ['ltiLinkId', 'othercourse', 404],
+        ];
+    }
+
+    /**
+     * Data provider for the POST link id test: the shared cases plus non-numeric ids, which are a 400.
+     *
+     * @return array
+     */
+    public static function post_link_id_provider(): array {
+        return self::link_id_provider() + [
+            'resourceLinkId not numeric' => ['resourceLinkId', 'abc', 400],
+            'ltiLinkId not numeric' => ['ltiLinkId', 'abc', 400],
+        ];
+    }
+
+    /**
+     * Test updating a line item with a valid LTI link id in the course still succeeds.
+     */
+    public function test_execute_put_valid_link(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/lti/locallib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $typeid = $this->create_type();
+
+        $gbservice = new gradebookservices();
+        $gbservice->set_type(lti_get_type($typeid));
+        $this->create_graded_lti($typeid, $course, 'test-resource-id', 'tag');
+        $valid = $this->create_graded_lti($typeid, $course, null, null);
+        $gradeitems = $gbservice->get_lineitems($course->id, null, null, null, null, null, $typeid);
+        $lineitem = gradebookservices::item_for_json($gradeitems[1][0], '', $typeid);
+
+        $this->set_server_for_put($course, $typeid, $lineitem);
+
+        $response = new \mod_lti\local\ltiservice\response();
+        $lineitem->resourceLinkId = (string)$valid->id;
+        $response->set_request_data(json_encode($lineitem));
+
+        (new lineitem($gbservice))->execute($response);
+
+        $this->assertEquals(200, $response->get_code());
+    }
+
+    /**
+     * Test creating a line item with a valid LTI link id in the course still succeeds.
+     */
+    public function test_execute_post_valid_link(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/lti/locallib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $typeid = $this->create_type();
+        $valid = $this->create_graded_lti($typeid, $course, null, null);
+
+        $gbservice = new gradebookservices();
+        $gbservice->set_type(lti_get_type($typeid));
+
+        $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_POST;
+        $_SERVER['PATH_INFO'] = "/{$course->id}/lineitems";
+        $token = lti_new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/lineitem']);
+        $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
+        $_GET['type_id'] = (string)$typeid;
+
+        $response = new \mod_lti\local\ltiservice\response();
+        $response->set_content_type('application/vnd.ims.lis.v2.lineitem+json');
+        $response->set_request_data(json_encode([
+            'scoreMaximum' => 10,
+            'label' => 'Test line item',
+            'resourceLinkId' => (string)$valid->id,
+        ]));
+
+        (new lineitems($gbservice))->execute($response);
+
+        $this->assertEquals(201, $response->get_code());
+    }
 
     /**
      * Test updating the line item with submission review.

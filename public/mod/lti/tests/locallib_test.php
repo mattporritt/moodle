@@ -66,12 +66,17 @@ require_once($CFG->dirroot . '/mod/lti/tests/mod_lti_testcase.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversFunction('lti_split_parameters')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_split_custom_parameters')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_tools_by_domain')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('lti_tool_configuration_from_content_item')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_launch_data')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_ims_role')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('lti_load_cartridge')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_lti_types_by_course')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_delete_type')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_delete_tool_proxy')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_set_tool_settings')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_tool_settings')]
 final class locallib_test extends mod_lti_testcase {
     /**
      * Test the split parameters function
@@ -116,6 +121,66 @@ final class locallib_test extends mod_lti_testcase {
         $this->setUser($user);
         $this->assertEquals(array('custom_x' => '1', 'custom_y' => 'SOMETHING'),
             lti_split_custom_parameters(null, $tool, array(), "x=1\ny=\$Person.name.middle", false));
+    }
+
+    /**
+     * Custom parameters can be split for a manual instance with no tool type (null tool) without a warning.
+     */
+    public function test_split_custom_parameters_without_tool(): void {
+        $this->resetAfterTest();
+
+        $actual = lti_split_custom_parameters(null, null, [], "param=test\nparam2=test2", false);
+        $this->assertEquals(['custom_param' => 'test', 'custom_param2' => 'test2'], $actual);
+
+        // A key changed by lti_map_keyname() only gets the mapped name, as for any non LTI 1.3 launch.
+        $actual = lti_split_custom_parameters(null, null, [], "my-key=test", false);
+        $this->assertEquals(['custom_my_key' => 'test'], $actual);
+    }
+
+    /**
+     * An LTI 1.3 tool, or any LTI 2 launch, also gets the original key when it differs from the mapped key.
+     */
+    public function test_split_custom_parameters_original_key_by_ltiversion(): void {
+        $this->resetAfterTest();
+
+        $tool = new \stdClass();
+        $tool->enabledcapability = '';
+        $tool->parameter = '';
+
+        $tool->ltiversion = LTI_VERSION_1P3;
+        $actual = lti_split_custom_parameters(null, $tool, [], "my-key=test", false);
+        $this->assertEquals(['custom_my_key' => 'test', 'custom_my-key' => 'test'], $actual);
+
+        $tool->ltiversion = LTI_VERSION_1;
+        $actual = lti_split_custom_parameters(null, $tool, [], "my-key=test", false);
+        $this->assertEquals(['custom_my_key' => 'test'], $actual);
+
+        $actual = lti_split_custom_parameters(null, null, [], "my-key=test", true);
+        $this->assertEquals(['custom_my_key' => 'test', 'custom_my-key' => 'test'], $actual);
+    }
+
+    /**
+     * Service custom parameter variables resolve for a manual instance with no tool type (null tool) without an error.
+     */
+    public function test_split_custom_parameters_service_variables_without_tool(): void {
+        global $COURSE, $USER;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $COURSE = $this->getDataGenerator()->create_course();
+
+        $params = ['lis_person_name_full' => fullname($USER)];
+        $custom = "svc=\$ToolProxyBinding.memberships.url\n" .
+            "settings=\$ToolProxyBinding.custom.url\n" .
+            "plain=\$Person.name.full";
+        $values = lti_split_custom_parameters(null, null, $params, $custom, false);
+
+        $this->assertStringContainsString('/mod/lti/services.php/', $values['custom_svc']);
+        $this->assertStringContainsString('/memberships', $values['custom_svc']);
+        $this->assertStringNotContainsString('$ToolProxyBinding', $values['custom_svc']);
+        $this->assertStringContainsString('/mod/lti/services.php/', $values['custom_settings']);
+        $this->assertStringNotContainsString('$ToolProxyBinding', $values['custom_settings']);
+        $this->assertSame(fullname($USER), $values['custom_plain']);
     }
 
     /**
@@ -2361,5 +2426,241 @@ MwIDAQAB
         $this->assertCount(0, $coursetooltypes);
         $this->unassignUserCapability('mod/lti:addpreconfiguredinstance', (\core\context\course::instance($course->id))->id,
             $teacherrole->id);
+    }
+
+    /**
+     * Test that deleting a tool type removes the rows that reference it, and only those.
+     */
+    public function test_lti_delete_type_removes_referencing_rows(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
+        $tables = ['lti_coursevisible', 'lti_access_tokens', 'lti_tool_settings', 'ltiservice_gradebookservices'];
+
+        $typeids = [];
+        foreach ([1, 2] as $i) {
+            $typeid = $generator->create_tool_types([
+                'name' => "Tool $i",
+                'baseurl' => "https://example.com/tool/$i",
+                'state' => LTI_TOOL_STATE_CONFIGURED,
+            ]);
+            $DB->insert_record('lti_coursevisible', ['typeid' => $typeid, 'courseid' => $course->id, 'coursevisible' => 1]);
+            $DB->insert_record('lti_access_tokens', [
+                'typeid' => $typeid,
+                'scope' => '[]',
+                'token' => "token$i",
+                'validuntil' => time() + HOURSECS,
+                'timecreated' => time(),
+                'lastaccess' => null,
+            ]);
+            $DB->insert_record('lti_tool_settings', [
+                'toolproxyid' => 0,
+                'typeid' => $typeid,
+                'course' => $course->id,
+                'coursemoduleid' => null,
+                'settings' => '{}',
+                'timecreated' => time(),
+                'timemodified' => time(),
+            ]);
+            $DB->insert_record('ltiservice_gradebookservices', [
+                'gradeitemid' => $i,
+                'courseid' => $course->id,
+                'typeid' => $typeid,
+            ]);
+            $typeids[$i] = $typeid;
+        }
+
+        lti_delete_type($typeids[1]);
+
+        foreach ($tables as $table) {
+            $this->assertEquals(0, $DB->count_records($table, ['typeid' => $typeids[1]]), "Rows left in $table");
+            $this->assertEquals(1, $DB->count_records($table, ['typeid' => $typeids[2]]), "Other tool's row removed from $table");
+        }
+        $this->assertFalse($DB->record_exists('lti_types', ['id' => $typeids[1]]));
+        $this->assertTrue($DB->record_exists('lti_types', ['id' => $typeids[2]]));
+    }
+
+    /**
+     * Test that deleting a tool proxy removes the rows of the tool types it owns, and leaves other tools alone.
+     */
+    public function test_lti_delete_tool_proxy_removes_referencing_rows(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
+        $tables = ['lti_coursevisible', 'lti_access_tokens', 'lti_tool_settings', 'ltiservice_gradebookservices'];
+
+        $proxyid = $DB->insert_record('lti_tool_proxies', (object) [
+            'name' => 'Proxy',
+            'state' => LTI_TOOL_PROXY_STATE_ACCEPTED,
+            'capabilityoffered' => '',
+            'serviceoffered' => '',
+            'createdby' => 2,
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+
+        $typeids = [];
+        foreach ([1, 2] as $i) {
+            $typeid = $generator->create_tool_types([
+                'name' => "Tool $i",
+                'baseurl' => "https://example.com/tool/$i",
+                'state' => LTI_TOOL_STATE_CONFIGURED,
+            ]);
+            // Only the first tool belongs to the proxy that is deleted.
+            $DB->set_field('lti_types', 'toolproxyid', $i === 1 ? $proxyid : 0, ['id' => $typeid]);
+            $DB->insert_record('lti_coursevisible', ['typeid' => $typeid, 'courseid' => $course->id, 'coursevisible' => 1]);
+            $DB->insert_record('lti_access_tokens', [
+                'typeid' => $typeid,
+                'scope' => '[]',
+                'token' => "token$i",
+                'validuntil' => time() + HOURSECS,
+                'timecreated' => time(),
+                'lastaccess' => null,
+            ]);
+            $DB->insert_record('lti_tool_settings', [
+                'toolproxyid' => 0,
+                'typeid' => $typeid,
+                'course' => $course->id,
+                'coursemoduleid' => null,
+                'settings' => '{}',
+                'timecreated' => time(),
+                'timemodified' => time(),
+            ]);
+            $DB->insert_record('ltiservice_gradebookservices', [
+                'gradeitemid' => $i,
+                'courseid' => $course->id,
+                'typeid' => $typeid,
+            ]);
+            $typeids[$i] = $typeid;
+        }
+        // Settings stored against the proxy itself, rather than a tool type.
+        $DB->insert_record('lti_tool_settings', [
+            'toolproxyid' => $proxyid,
+            'typeid' => null,
+            'course' => $course->id,
+            'coursemoduleid' => null,
+            'settings' => '{}',
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+
+        lti_delete_tool_proxy($proxyid);
+
+        foreach ($tables as $table) {
+            $this->assertEquals(0, $DB->count_records($table, ['typeid' => $typeids[1]]), "Rows left in $table");
+            $this->assertEquals(1, $DB->count_records($table, ['typeid' => $typeids[2]]), "Other tool's row removed from $table");
+        }
+        $this->assertEquals(0, $DB->count_records('lti_tool_settings', ['toolproxyid' => $proxyid]));
+        $this->assertFalse($DB->record_exists('lti_tool_proxies', ['id' => $proxyid]));
+        $this->assertTrue($DB->record_exists('lti_types', ['id' => $typeids[2]]));
+    }
+
+    /**
+     * Test that deleting a tool type leaves the lti activity and its grade item in place.
+     */
+    public function test_lti_delete_type_keeps_activity_and_grade_item(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
+        $typeid = $generator->create_tool_types([
+            'name' => 'Tool',
+            'baseurl' => 'https://example.com/tool',
+            'state' => LTI_TOOL_STATE_CONFIGURED,
+        ]);
+        $lti = $this->getDataGenerator()->create_module('lti', [
+            'course' => $course->id,
+            'typeid' => $typeid,
+            'instructorchoiceacceptgrades' => LTI_SETTING_ALWAYS,
+            'grade' => 10,
+        ]);
+
+        lti_delete_type($typeid);
+
+        $this->assertEquals($typeid, $DB->get_field('lti', 'typeid', ['id' => $lti->id]));
+        $this->assertTrue($DB->record_exists('grade_items', ['itemmodule' => 'lti', 'iteminstance' => $lti->id]));
+        $this->assertFalse($DB->record_exists('lti_types', ['id' => $typeid]));
+    }
+
+
+    /**
+     * Test saving tool settings for an LTI 1.x tool, which has no tool proxy.
+     */
+    public function test_lti_set_tool_settings_without_tool_proxy(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        /** @var \mod_lti_generator $ltigenerator */
+        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
+        $typeid = $ltigenerator->create_tool_types(['baseurl' => 'http://example.com/tool']);
+
+        // A negative id identifies a tool type rather than a tool proxy.
+        lti_set_tool_settings(['key' => 'value'], -$typeid);
+        lti_set_tool_settings(['coursekey' => 'coursevalue'], -$typeid, $course->id);
+
+        $record = $DB->get_record('lti_tool_settings', ['typeid' => $typeid, 'course' => null], '*', MUST_EXIST);
+        $this->assertNull($record->toolproxyid);
+        $this->assertEquals(['key' => 'value'], lti_get_tool_settings(-$typeid));
+        $this->assertEquals(['coursekey' => 'coursevalue'], lti_get_tool_settings(-$typeid, $course->id));
+
+        // Saving again updates the existing record.
+        lti_set_tool_settings(['key' => 'updated'], -$typeid);
+        $this->assertEquals(['key' => 'updated'], lti_get_tool_settings(-$typeid));
+        $this->assertEquals(2, $DB->count_records('lti_tool_settings', ['typeid' => $typeid]));
+    }
+
+    /**
+     * Test saving instance-level (course module) tool settings for an LTI 1.x tool, which has no tool proxy.
+     */
+    public function test_lti_set_tool_settings_instance_without_tool_proxy(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
+        $typeid = $ltigenerator->create_tool_types(['baseurl' => 'http://example.com/tool']);
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $typeid]);
+
+        lti_set_tool_settings(['instkey' => 'one'], -$typeid, $course->id, $lti->cmid);
+
+        $record = $DB->get_record('lti_tool_settings', [
+            'typeid' => $typeid,
+            'course' => $course->id,
+            'coursemoduleid' => $lti->cmid,
+        ], '*', MUST_EXIST);
+        $this->assertNull($record->toolproxyid);
+        $this->assertEquals(['instkey' => 'one'], lti_get_tool_settings(-$typeid, $course->id, $lti->cmid));
+
+        // Instance settings are independent of the system and course settings.
+        $this->assertEquals([], lti_get_tool_settings(-$typeid));
+        $this->assertEquals([], lti_get_tool_settings(-$typeid, $course->id));
+
+        // Saving again updates the existing record.
+        lti_set_tool_settings(['instkey' => 'two'], -$typeid, $course->id, $lti->cmid);
+        $this->assertEquals(['instkey' => 'two'], lti_get_tool_settings(-$typeid, $course->id, $lti->cmid));
+        $this->assertEquals(1, $DB->count_records('lti_tool_settings', ['typeid' => $typeid]));
+    }
+
+    /**
+     * Test that tool settings cannot be saved against id 0, which is neither a tool proxy nor a tool type.
+     */
+    public function test_lti_set_tool_settings_rejects_zero_id(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        try {
+            lti_set_tool_settings(['a' => 1], 0);
+            $this->fail('Expected a coding_exception for an id of 0');
+        } catch (\coding_exception $e) {
+            $this->assertStringContainsString('tool proxy id', $e->getMessage());
+        }
+        $this->assertEquals(0, $DB->count_records('lti_tool_settings'));
     }
 }

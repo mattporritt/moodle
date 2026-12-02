@@ -500,7 +500,7 @@ class gradebookservices extends service_base {
         global $DB, $CFG;
         $source = 'mod' . $this->get_component_id();
         if ($DB->get_record('user', array('id' => $userid)) === false) {
-            throw new \Exception(null, 400);
+            throw new \Exception('', 400);
         }
         require_once($CFG->libdir . '/gradelib.php');
         $finalgrade = null;
@@ -550,7 +550,7 @@ class gradebookservices extends service_base {
         }
         if (!$result) {
             debugging("failed to save score for item ".$gradeitem->id." and user ".$grade->userid);
-            throw new \Exception(null, 500);
+            throw new \Exception('', 500);
         }
 
     }
@@ -646,16 +646,19 @@ class gradebookservices extends service_base {
      * @param string $linkid             The lti id
      * @param string  $course            The course
      * @param string  $toolproxy         The tool proxy id
+     * @param \stdClass|null $ltiactivity The LTI activity record, if already fetched with get_lti_link().
      *
      * @return boolean
      */
-    public static function check_lti_id($linkid, $course, $toolproxy) {
+    public static function check_lti_id($linkid, $course, $toolproxy, ?\stdClass $ltiactivity = null) {
         global $DB;
         // Check if lti type is zero or not (comes from a backup).
-        $sqlparams1 = array();
-        $sqlparams1['linkid'] = $linkid;
-        $sqlparams1['course'] = $course;
-        $ltiactivity = $DB->get_record('lti', array('id' => $linkid, 'course' => $course));
+        if ($ltiactivity === null) {
+            $ltiactivity = self::get_lti_link($linkid, $course);
+        }
+        if (!$ltiactivity) {
+            return false;
+        }
         if ($ltiactivity->typeid == 0) {
             $tool = lti_get_tool_by_url_match($ltiactivity->toolurl, $course);
             if (!$tool) {
@@ -678,21 +681,37 @@ class gradebookservices extends service_base {
     }
 
     /**
+     * Get an LTI link (activity) record from a course.
+     *
+     * This only checks that the link exists in the course. It does NOT check that the calling tool owns the link,
+     * so it must not be used in place of {@see self::check_lti_id()} or {@see self::check_lti_1x_id()}.
+     *
+     * @param mixed $linkid The LTI link (lti activity) id.
+     * @param int $course The course id.
+     * @return \stdClass|null The lti record, or null if the link does not exist in the course.
+     */
+    public static function get_lti_link($linkid, $course): ?\stdClass {
+        global $DB;
+        $record = $DB->get_record('lti', ['id' => $linkid, 'course' => $course]);
+        return $record ?: null;
+    }
+
+    /**
      * Check if an LTI id is valid when we are in a LTI 1.x case
      *
      * @param string $linkid             The lti id
      * @param string  $course            The course
      * @param string  $typeid            The lti type id
+     * @param \stdClass|null $ltiactivity The LTI activity record, if already fetched with get_lti_link().
      *
      * @return boolean
      */
-    public static function check_lti_1x_id($linkid, $course, $typeid) {
+    public static function check_lti_1x_id($linkid, $course, $typeid, ?\stdClass $ltiactivity = null) {
         global $DB;
         // Check if lti type is zero or not (comes from a backup).
-        $sqlparams1 = array();
-        $sqlparams1['linkid'] = $linkid;
-        $sqlparams1['course'] = $course;
-        $ltiactivity = $DB->get_record('lti', array('id' => $linkid, 'course' => $course));
+        if ($ltiactivity === null) {
+            $ltiactivity = self::get_lti_link($linkid, $course);
+        }
         if ($ltiactivity) {
             if ($ltiactivity->typeid == 0) {
                 $tool = lti_get_tool_by_url_match($ltiactivity->toolurl, $course);
@@ -745,7 +764,9 @@ class gradebookservices extends service_base {
                     $gbs->subreviewurl = $subreviewurlstr;
                     $gbs->subreviewparams = $subreviewparams;
                     $DB->update_record('ltiservice_gradebookservices', $gbs);
-                } else {
+                } else if ($DB->record_exists('lti_types', ['id' => $ltiinstance->typeid])) {
+                    // Only create the row while the tool still exists. Deleting a tool removes its rows, and an
+                    // activity left behind must not recreate one that points at the deleted tool.
                     $baseurl = lti_get_type_type_config($ltiinstance->typeid)->lti_toolurl;
                     $DB->insert_record('ltiservice_gradebookservices', (object)array(
                         'gradeitemid' => $gradeitem->id,

@@ -1986,7 +1986,7 @@ function lti_split_custom_parameters($toolproxy, $tool, $params, $customstr, $is
         $val = lti_parse_custom_parameter($toolproxy, $tool, $params, $val, $islti2);
         $key2 = lti_map_keyname($key);
         $retval['custom_'.$key2] = $val;
-        if (($islti2 || ($tool->ltiversion === LTI_VERSION_1P3)) && ($key != $key2)) {
+        if (($islti2 || (($tool->ltiversion ?? null) === LTI_VERSION_1P3)) && ($key != $key2)) {
             $retval['custom_'.$key] = $val;
         }
     }
@@ -2540,9 +2540,19 @@ function lti_delete_type($id) {
         $DB->update_record('lti', $instance);
     }*/
 
+    // Delete the type and everything that references it together, so a failure cannot leave a half-deleted tool behind.
+    // The lti activity table and grade items are deliberately left alone. That includes the per-activity line item
+    // settings (resource id, tag, submission review) which gradebookservices holds against the type id: the tool can
+    // no longer be launched or called, so nothing can reach those rows, and keeping them would only leave orphans.
+    $transaction = $DB->start_delegated_transaction();
     $DB->delete_records('lti_types', array('id' => $id));
     $DB->delete_records('lti_types_config', array('typeid' => $id));
     $DB->delete_records('lti_types_categories', array('typeid' => $id));
+    $DB->delete_records('lti_coursevisible', ['typeid' => $id]);
+    $DB->delete_records('lti_access_tokens', ['typeid' => $id]);
+    $DB->delete_records('lti_tool_settings', ['typeid' => $id]);
+    $DB->delete_records('ltiservice_gradebookservices', ['typeid' => $id]);
+    $transaction->allow_commit();
 }
 
 function lti_set_state_for_type($id, $state) {
@@ -3275,12 +3285,17 @@ function lti_get_tool_settings($toolproxyid, $courseid = null, $instanceid = nul
  * @param int    $toolproxyid   Id of tool proxy record (or tool ID if negative)
  * @param int    $courseid      Id of course (null if system settings)
  * @param int    $instanceid    Id of course module (null if system or context settings)
+ * @throws \coding_exception If the tool proxy id is 0, which identifies neither a tool proxy nor a tool type.
  */
 function lti_set_tool_settings($settings, $toolproxyid, $courseid = null, $instanceid = null) {
     global $DB;
 
+    if (empty($toolproxyid)) {
+        throw new \coding_exception('A tool proxy id (positive) or a tool type id (negative) is required.');
+    }
+
     $json = json_encode($settings);
-    if ($toolproxyid >= 0) {
+    if ($toolproxyid > 0) {
         $record = $DB->get_record('lti_tool_settings', array('toolproxyid' => $toolproxyid,
             'course' => $courseid, 'coursemoduleid' => $instanceid));
     } else {

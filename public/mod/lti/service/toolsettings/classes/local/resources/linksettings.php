@@ -83,12 +83,17 @@ class linksettings extends \mod_lti\local\ltiservice\resource_base {
         if ($ok) {
             $ok = !empty($linkid);
             if ($ok) {
-                $lti = $DB->get_record('lti', array('id' => $linkid), 'course,typeid', MUST_EXIST);
-                $ok = $this->check_tool($lti->typeid, $response->get_request_data(),
-                    array(toolsettings::SCOPE_TOOL_SETTINGS));
+                $lti = $DB->get_record('lti', ['id' => $linkid], 'course,typeid', IGNORE_MISSING);
+                // Always authenticate the caller before revealing whether the link exists. When the link is
+                // unknown there is no type to check against, so the type is derived from the access token.
+                $typeid = $lti ? $lti->typeid : 0;
+                $ok = $this->check_tool($typeid, $response->get_request_data(), [toolsettings::SCOPE_TOOL_SETTINGS]);
             }
             if (!$ok) {
                 $response->set_code(401);
+            } else if (!$lti) {
+                $response->set_code(404);
+                return;
             }
         }
         if ($ok) {

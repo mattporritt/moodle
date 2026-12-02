@@ -38,6 +38,28 @@ final class gradebookservices_test extends \advanced_testcase {
     }
 
     /**
+     * Test that saving an LTI activity whose tool has been deleted does not recreate a gradebookservices row
+     * that points at the deleted tool.
+     */
+    public function test_update_coupled_gradebookservices_after_tool_deleted(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $typeid = $this->create_type();
+        $course = $this->getDataGenerator()->create_course();
+        $ltiinstance = $this->create_graded_lti($typeid, $course, 'resource', 'tag');
+        $this->assertEquals(1, $DB->count_records('ltiservice_gradebookservices', ['typeid' => $typeid]));
+
+        lti_delete_type($typeid);
+        $this->assertEquals(0, $DB->count_records('ltiservice_gradebookservices', ['typeid' => $typeid]));
+
+        gradebookservices::update_coupled_gradebookservices($ltiinstance, 'resource2', 'tag2', null, null);
+
+        $this->assertEquals(0, $DB->count_records('ltiservice_gradebookservices', ['typeid' => $typeid]));
+    }
+
+    /**
      * Test saving a graded LTI with resource and tag info (as a result of
      * content item selection) creates a gradebookservices record
      * that can be retrieved using the gradebook service API.
@@ -306,6 +328,27 @@ final class gradebookservices_test extends \advanced_testcase {
 
         $gradeitems = $gbservice->get_lineitems($course->id, null, null, 'an unknown tag', null, null, $typeid);
         $this->assertEquals(0, $gradeitems[0]);
+    }
+
+    /**
+     * Test the link checks handle an LTI link that does not exist.
+     */
+    public function test_check_lti_id_unknown_link(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $typeid = $this->create_type();
+        $lti = $this->create_graded_lti($typeid, $course, null, null);
+
+        $this->assertEquals($lti->id, gradebookservices::get_lti_link($lti->id, $course->id)->id);
+        $this->assertNull(gradebookservices::get_lti_link(999999, $course->id));
+        $this->assertNull(gradebookservices::get_lti_link($lti->id, $course->id + 1));
+
+        $this->assertTrue(gradebookservices::check_lti_1x_id($lti->id, $course->id, $typeid));
+        $this->assertFalse(gradebookservices::check_lti_1x_id(999999, $course->id, $typeid));
+
+        // Tool proxy (LTI 2) check: a missing link and a link without a tool proxy are both refused.
+        $this->assertFalse(gradebookservices::check_lti_id(999999, $course->id, 1));
+        $this->assertFalse(gradebookservices::check_lti_id($lti->id, $course->id, 1));
     }
 
     /**
