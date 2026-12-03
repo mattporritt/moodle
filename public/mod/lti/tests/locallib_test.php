@@ -72,6 +72,8 @@ require_once($CFG->dirroot . '/mod/lti/tests/mod_lti_testcase.php');
 #[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_ims_role')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('lti_load_cartridge')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_lti_types_by_course')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_set_tool_settings')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_tool_settings')]
 final class locallib_test extends mod_lti_testcase {
     /**
      * Test the split parameters function
@@ -2365,9 +2367,6 @@ MwIDAQAB
 
     /**
      * Test saving tool settings for an LTI 1.x tool, which has no tool proxy.
-     *
-     * @covers ::lti_set_tool_settings
-     * @covers ::lti_get_tool_settings
      */
     public function test_lti_set_tool_settings_without_tool_proxy(): void {
         global $DB;
@@ -2395,9 +2394,6 @@ MwIDAQAB
 
     /**
      * Test saving instance-level (course module) tool settings for an LTI 1.x tool, which has no tool proxy.
-     *
-     * @covers ::lti_set_tool_settings
-     * @covers ::lti_get_tool_settings
      */
     public function test_lti_set_tool_settings_instance_without_tool_proxy(): void {
         global $DB;
@@ -2430,8 +2426,6 @@ MwIDAQAB
 
     /**
      * Test that tool settings cannot be saved against id 0, which is neither a tool proxy nor a tool type.
-     *
-     * @covers ::lti_set_tool_settings
      */
     public function test_lti_set_tool_settings_rejects_zero_id(): void {
         global $DB;

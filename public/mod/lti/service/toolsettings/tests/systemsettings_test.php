@@ -27,8 +27,8 @@ use mod_lti\local\ltiservice\response;
  * @category   test
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers     \ltiservice_toolsettings\local\resources\systemsettings
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\ltiservice_toolsettings\local\resources\systemsettings::class)]
 final class systemsettings_test extends \advanced_testcase {
     /** @var string|null Original request method, restored after each test. */
     private ?string $requestmethod = null;
