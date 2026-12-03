@@ -204,9 +204,13 @@ final class deep_linking_return_test extends \advanced_testcase {
      * A student cannot add content: the return is refused.
      */
     public function test_student_cannot_return_content(): void {
+        global $PAGE;
         $returnurl = $this->start_deep_linking_launch();
         $response = $this->tool_signs_link('Student pick');
         $student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        // Enrolling sends the course welcome message, and sending an email sets up the page theme, which then stops the
+        // script from setting the course. Whether it is sent depends on the site's email settings, so start from a clean page.
+        $PAGE->reset_theme_and_output();
         $this->setUser($student);
         $returnurl = preg_replace('/sesskey=[^&]*/', 'sesskey=' . sesskey(), $returnurl);
 
