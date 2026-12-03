@@ -24,6 +24,7 @@ namespace mod_lti;
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversNothing]
 final class request_tool_test extends \advanced_testcase {
     /**
      * Run request_tool.php as a teacher for an LTI activity and return its output.
@@ -61,8 +62,6 @@ final class request_tool_test extends \advanced_testcase {
 
     /**
      * A request for an activity with no tool URL is refused and adds no tool type.
-     *
-     * @covers \request_tool.php
      */
     public function test_request_for_activity_with_no_tool_url_is_refused(): void {
         global $DB;
@@ -77,8 +76,6 @@ final class request_tool_test extends \advanced_testcase {
 
     /**
      * A request for an activity with a whitespace-only tool URL is refused and adds no tool type.
-     *
-     * @covers \request_tool.php
      */
     public function test_request_for_activity_with_whitespace_tool_url_is_refused(): void {
         global $DB;
@@ -93,8 +90,6 @@ final class request_tool_test extends \advanced_testcase {
 
     /**
      * A request for a URL that matches no tool adds a pending tool type.
-     *
-     * @covers \request_tool.php
      */
     public function test_request_for_unmatched_tool_url_adds_pending_tool(): void {
         global $DB;
@@ -112,8 +107,6 @@ final class request_tool_test extends \advanced_testcase {
 
     /**
      * A second request for the same unmatched URL reports it was already submitted and adds no second tool type.
-     *
-     * @covers \request_tool.php
      */
     public function test_repeated_request_for_unmatched_tool_url_adds_one_pending_tool(): void {
         global $DB;
