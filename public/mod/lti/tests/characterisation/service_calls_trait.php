@@ -34,11 +34,24 @@ require_once($CFG->dirroot . '/mod/lti/servicelib.php');
  * The service classes and the response class are named by helpers in characterisation_trait.php, which maps the other names
  * to the step that changes each. Adapt per slice alongside it.
  *
+ * Two things hold for every class that uses this trait (today basic_outcomes_test, capability_matrix_test, tool_proxy_test
+ * and tool_settings_test):
+ *  - it must also use {@see characterisation_trait}, which provides lti_new_service_response();
+ *  - it loads servicelib.php, required above, so the step that replaces that file (step 6, MDL-90827) must account for all
+ *    four classes, not only basic_outcomes_test.
+ *
  * @package    mod_lti
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 trait service_calls_trait {
+    /**
+     * A new, empty response object of the services, provided by {@see characterisation_trait}.
+     *
+     * @return object
+     */
+    abstract protected function lti_new_service_response(): object;
+
     /**
      * The path of the Basic Outcomes endpoint.
      *

@@ -28,27 +28,42 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  * to core_ltix. Everything that names a mod_lti function, class, capability or path lives in this trait. When a migration
  * slice moves one of them, this is the only file that changes, and the assertions in the tests stay as they are.
  *
- * These tests are written ahead of a planned move of the LTI code out of mod_lti into core_ltix, so the names below are
- * those the code is expected to have after that move. They do not exist yet.
+ * Every helper returns the name the code has today. The list below maps each name to what it becomes when the LTI code
+ * moves from mod_lti to core_ltix, and to the slice 1 step (see MDL-90284) that changes the helper in the same commit as
+ * the move. The right-hand names are the planned ones and do not exist yet. The steps are those of the epic table in
+ * MDL-90284, with the issue key of each:
+ *  - step 3 MDL-90301, step 4 MDL-90302, step 5 MDL-90303, step 6 MDL-90827, step 7 MDL-90828, step 8 MDL-90829
+ *  - step 9 MDL-90830, step 10 MDL-90831, step 11 MDL-90832
  *
- * Names used here and where they move to, with the slice 1 step that changes the helper (see MDL-90284):
+ * A test class that uses {@see service_calls_trait} must also use this trait, because that trait calls
+ * lti_new_service_response() below. It declares the method abstract, so a class that uses only service_calls_trait fails
+ * when it is loaded.
+ *
+ * Names used here and where they move to:
  *  - lti_get_launch_data()      => \core_ltix\helper::get_launch_data() (step 5, MDL-90303)
  *  - lti_add_tool_proxy(), lti_add_type() => \core_ltix\helper::add_tool_proxy(), add_type() (step 5, MDL-90303)
- *  - lti_get_service_by_name()  => \core_ltix\local\ltiservice\service_helper::get_service_by_name() (step 5 or 6)
+ *  - lti_get_service_by_name()  => \core_ltix\local\ltiservice\service_helper::get_service_by_name() (step 5, MDL-90303)
  *  - lti_delete_type()          => \core_ltix\helper::delete_type() (step 5, MDL-90303)
  *  - mod_lti_external (WS)      => core_ltix external functions, the mod_lti ones stay as deprecated wrappers (step 5)
  *  - lti_initiate_login()       => \core_ltix\helper::initiate_login() (step 5, MDL-90303)
  *  - jwks_helper (mod_lti)      => \core_ltix\local\ltiopenid\jwks_helper (step 4, MDL-90302)
- *  - mod_lti generator          => core_ltix generator, create_tool_types (step 3 or 5)
- *  - ltiservice_* classes, tool settings and tables => ltixservice_* (step 6, MDL-90827; gradebookservices step 7, MDL-90828)
+ *  - mod_lti generator          => core_ltix generator, create_tool_types (step 5, MDL-90303)
+ *  - ltiservice_* classes and tool settings => ltixservice_* (step 6, MDL-90827; gradebookservices step 7, MDL-90828)
+ *    The lti_* tables and the LTI_* constants keep their names and have no helper.
  *  - \mod_lti\local\ltiservice\response => its core_ltix class (step 6, MDL-90827); typed as object so signatures stay
  *  - the deep linking return URL's course parameter => contextid
  *  - the course of a tool restricted to a category, which has to be inside the category once the restriction is applied
  *  - resource links, which keep a deleted tool's activities launchable until the activity is deleted
  *  - mod/lti/auth.php           => stays as a thin wrapper, then /ltix/auth.php (step 9, MDL-90830)
  *  - mod/lti/coursetooledit.php, coursetools.php, request_tool.php => /ltix/ (step 11, MDL-90832); contentitem.php stays
+ *    in mod_lti
  *  - the mod_lti string component of those pages' strings => core_ltix (steps 10 and 11, with the page that shows them)
- *  - mod/lti:* tool capabilities => moodle/ltix:* (step set by the commit map, MDL-90826); mod/lti:view is unchanged
+ *  - mod/lti:* tool capabilities => moodle/ltix:* (step 11, MDL-90832); mod/lti:view is unchanged
+ *
+ * Not behind a helper, and out of scope of MDL-90824: deep_linking_return_test accepts either name for the
+ * contentitem_return JavaScript module, in a pattern that names both mod_lti/contentitem_return and
+ * ltix/contentitem_return. Step 9 (MDL-90830) moves contentitem_return.php, so check there whether the module moves with
+ * it and tighten the pattern in the step that moves it.
  *
  * @package    mod_lti
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
