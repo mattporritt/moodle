@@ -1,0 +1,114 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace core_ltix\local;
+
+/**
+ * Upgrade code for the LTI tables that moved from mod_lti to core_ltix.
+ *
+ * Sites where mod_lti was uninstalled before upgrading do not have the tables, so they are created first.
+ *
+ * The same changes exist as mod_lti upgrade steps (2026110500 and 2026110700). Core upgrades run before plugin upgrades, so
+ * the core step calls this first and every site ends in the same state whichever steps it has already run. Each method checks
+ * the current state, so it is safe to run more than once.
+ *
+ * @package    core_ltix
+ * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class upgrade_helper {
+    /** @var string[] The tables owned by core_ltix, defined in lib/db/install.xml. */
+    public const TABLES = [
+        'lti_tool_proxies',
+        'lti_types',
+        'lti_types_config',
+        'lti_tool_settings',
+        'lti_submission',
+        'lti_access_tokens',
+        'lti_types_categories',
+        'lti_coursevisible',
+    ];
+
+    /** @var string[] Tables that hold rows for a tool type (lti_types). */
+    private const TOOL_TYPE_TABLES = ['lti_coursevisible', 'lti_access_tokens', 'lti_tool_settings'];
+
+    /**
+     * Create any of the core_ltix tables that do not exist.
+     *
+     * The tables used to belong to mod_lti, so a site where mod_lti was uninstalled before upgrading does not have them.
+     * They are created from lib/db/install.xml, so the subsystem works whether or not mod_lti is installed.
+     */
+    public static function create_missing_tables(): void {
+        global $CFG, $DB;
+
+        $dbman = $DB->get_manager();
+        $xmldbfile = new \xmldb_file($CFG->libdir . '/db/install.xml');
+        $xmldbfile->loadXMLStructure();
+
+        foreach (self::TABLES as $name) {
+            $table = $xmldbfile->getStructure()->getTable($name);
+            if ($table && !$dbman->table_exists($table)) {
+                $dbman->create_table($table);
+            }
+        }
+    }
+
+    /**
+     * Delete rows whose tool type no longer exists.
+     *
+     * Deleting a tool used to leave its rows behind in these tables.
+     */
+    public static function delete_orphan_tool_rows(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        foreach (self::TOOL_TYPE_TABLES as $table) {
+            if (!$dbman->table_exists($table)) {
+                continue;
+            }
+            $DB->execute("DELETE FROM {{$table}}
+                                WHERE typeid > 0
+                                  AND NOT EXISTS (SELECT 1 FROM {lti_types} t WHERE t.id = {{$table}}.typeid)");
+        }
+    }
+
+    /**
+     * Allow lti_tool_settings.toolproxyid to be null, as settings for LTI 1 tools have no tool proxy.
+     */
+    public static function make_toolproxyid_nullable(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $columns = $dbman->table_exists('lti_tool_settings') ? $DB->get_columns('lti_tool_settings') : [];
+        if (!isset($columns['toolproxyid']) || !$columns['toolproxyid']->not_null) {
+            return;
+        }
+
+        $table = new \xmldb_table('lti_tool_settings');
+        $key = new \xmldb_key('toolproxy', XMLDB_KEY_FOREIGN, ['toolproxyid'], 'lti_tool_proxies', ['id']);
+        $field = new \xmldb_field('toolproxyid', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'id');
+
+        // The foreign key index must be dropped before the field can be changed, then restored.
+        $index = new \xmldb_index('toolproxy', XMLDB_INDEX_NOTUNIQUE, ['toolproxyid']);
+        if ($dbman->index_exists($table, $index)) {
+            $dbman->drop_key($table, $key);
+        }
+        $dbman->change_field_notnull($table, $field);
+        if (!$dbman->index_exists($table, $index)) {
+            $dbman->add_key($table, $key);
+        }
+    }
+}

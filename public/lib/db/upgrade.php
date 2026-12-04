@@ -2452,5 +2452,16 @@ function xmldb_main_upgrade($oldversion) {
         upgrade_main_savepoint(true, 2026102600.00);
     }
 
+    if ($oldversion < 2026120300.01) {
+        // The LTI tables moved from mod_lti to core. Bring every site to the same state, whether or not it has run the
+        // mod_lti steps that make the same changes, and whether or not mod_lti is still installed.
+        \core_ltix\local\upgrade_helper::create_missing_tables();
+        \core_ltix\local\upgrade_helper::delete_orphan_tool_rows();
+        \core_ltix\local\upgrade_helper::make_toolproxyid_nullable();
+
+        // Main savepoint reached.
+        upgrade_main_savepoint(true, 2026120300.01);
+    }
+
     return true;
 }
