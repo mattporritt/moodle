@@ -1,0 +1,16 @@
+issueNumber: MDL-90301
+notes:
+  core_ltix:
+    - message: >-
+        The new core_ltix subsystem owns the LTI tables previously defined by
+        mod_lti: lti_tool_proxies, lti_types, lti_types_config,
+        lti_tool_settings, lti_submission, lti_access_tokens,
+        lti_types_categories and lti_coursevisible. Table names and columns are
+        unchanged. They are now defined in lib/db/install.xml and owned by core, so they
+        stay in place when mod_lti is uninstalled and other LTI code can rely
+        on them. mod_lti is still the only user of the tables and keeps
+        declaring their privacy data, so uninstalling mod_lti deletes all of
+        their rows. This is temporary, until other components use the tables.
+        The upgrade creates any of the tables that are missing, for example on
+        a site where mod_lti was uninstalled before upgrading.
+      type: changed
