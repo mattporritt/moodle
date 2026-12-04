@@ -22,7 +22,6 @@ global $CFG;
 require_once(__DIR__ . '/characterisation_trait.php');
 require_once(__DIR__ . '/service_calls_trait.php');
 require_once($CFG->libdir . '/gradelib.php');
-require_once($CFG->dirroot . '/mod/lti/servicelib.php');
 
 /**
  * Characterisation test: the LTI 1.1 Basic Outcomes service.

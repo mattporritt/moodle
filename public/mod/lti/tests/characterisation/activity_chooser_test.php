@@ -156,7 +156,12 @@ final class activity_chooser_test extends \advanced_testcase {
         $this->assertContains('Permission tool', $this->titles($teacher, $course));
 
         $roleid = $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
-        assign_capability('mod/lti:addpreconfiguredinstance', CAP_PROHIBIT, $roleid, \context_course::instance($course->id)->id);
+        assign_capability(
+            $this->lti_capability('addpreconfiguredinstance'),
+            CAP_PROHIBIT,
+            $roleid,
+            \context_course::instance($course->id)->id
+        );
 
         $this->assertNotContains('Permission tool', $this->titles($teacher, $course));
     }

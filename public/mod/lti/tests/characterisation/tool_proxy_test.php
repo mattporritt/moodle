@@ -59,7 +59,7 @@ final class tool_proxy_test extends \advanced_testcase {
         if ($services) {
             $config->lti_services = $services;
         }
-        $id = lti_add_tool_proxy($config);
+        $id = $this->lti_add_tool_proxy($config);
         $this->registration = $DB->get_record('lti_tool_proxies', ['id' => $id], '*', MUST_EXIST);
     }
 
@@ -71,7 +71,7 @@ final class tool_proxy_test extends \advanced_testcase {
      */
     private function tool_proxy(array $changes = []): array {
         // The tool is given the address of the Moodle profile, which names the registration, as the context of its services.
-        $profile = lti_get_service_by_name('profile');
+        $profile = $this->lti_service_by_name('profile');
         $profile->set_tool_proxy($this->registration);
         $context = $profile->get_service_path() . $profile->get_resources()[0]->get_path() . '#';
         return $changes + [
@@ -119,8 +119,8 @@ final class tool_proxy_test extends \advanced_testcase {
      */
     private function post(array $toolproxy, string $secret = ''): object {
         return $this->lti_signed_service_call(
-            \ltiservice_toolproxy\local\resources\toolproxy::class,
-            \ltiservice_toolproxy\local\service\toolproxy::class,
+            $this->lti_service_resource_class('toolproxy', 'toolproxy'),
+            $this->lti_service_class('toolproxy'),
             'POST',
             '/toolproxy',
             $this->registration->guid,

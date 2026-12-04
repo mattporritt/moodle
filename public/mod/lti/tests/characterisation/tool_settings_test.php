@@ -67,7 +67,7 @@ final class tool_settings_test extends \advanced_testcase {
         global $DB;
         $this->course = $this->getDataGenerator()->create_course();
         if ($toolproxy) {
-            $proxyid = lti_add_tool_proxy((object) [
+            $proxyid = $this->lti_add_tool_proxy((object) [
                 'lti_registrationname' => 'Proxy', 'lti_registrationurl' => 'https://t.example.com',
             ]);
             $DB->update_record('lti_tool_proxies', [
@@ -75,7 +75,7 @@ final class tool_settings_test extends \advanced_testcase {
                 'state' => LTI_TOOL_PROXY_STATE_ACCEPTED, 'toolproxy' => $this->tool_proxy_json(),
             ]);
             $this->proxy = $DB->get_record('lti_tool_proxies', ['id' => $proxyid], '*', MUST_EXIST);
-            $this->typeid = lti_add_type(
+            $this->typeid = $this->lti_add_type(
                 (object) ['state' => LTI_TOOL_STATE_CONFIGURED, 'ltiversion' => LTI_VERSION_2, 'toolproxyid' => $proxyid,
                     'enabledcapability' => '', 'parameter' => ''],
                 (object) ['lti_toolurl' => 'https://tool.example.com/launch', 'lti_typename' => 'Proxy tool',
@@ -132,7 +132,7 @@ final class tool_settings_test extends \advanced_testcase {
      * @param array $query query parameters.
      * @param string[] $scopes the scopes of the token, for a tool that is not a tool proxy.
      * @param string $secret the secret to sign with, for a tool proxy; its own by default.
-     * @return \mod_lti\local\ltiservice\response
+     * @return object
      */
     private function call(
         string $level,
@@ -151,11 +151,11 @@ final class tool_settings_test extends \advanced_testcase {
             'link' => "/links/{$this->lti->id}",
         ];
         $resources = [
-            'system' => \ltiservice_toolsettings\local\resources\systemsettings::class,
-            'context' => \ltiservice_toolsettings\local\resources\contextsettings::class,
-            'link' => \ltiservice_toolsettings\local\resources\linksettings::class,
+            'system' => $this->lti_service_resource_class('toolsettings', 'systemsettings'),
+            'context' => $this->lti_service_resource_class('toolsettings', 'contextsettings'),
+            'link' => $this->lti_service_resource_class('toolsettings', 'linksettings'),
         ];
-        $service = \ltiservice_toolsettings\local\service\toolsettings::class;
+        $service = $this->lti_service_class('toolsettings');
         if ($this->proxy) {
             return $this->lti_signed_service_call(
                 $resources[$level],
@@ -287,8 +287,8 @@ final class tool_settings_test extends \advanced_testcase {
 
         // The other tool's token, on the settings of the first tool.
         $response = $this->lti_service_call(
-            \ltiservice_toolsettings\local\resources\systemsettings::class,
-            \ltiservice_toolsettings\local\service\toolsettings::class,
+            $this->lti_service_resource_class('toolsettings', 'systemsettings'),
+            $this->lti_service_class('toolsettings'),
             $othertool,
             'GET',
             "/tool/{$this->typeid}",

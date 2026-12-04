@@ -109,10 +109,10 @@ final class services_endpoint_test extends \advanced_testcase {
     /**
      * The members of an NRPS response, sorted by user id so that the order of the enrolment query does not matter.
      *
-     * @param \mod_lti\local\ltiservice\response $response the NRPS response.
+     * @param object $response the NRPS response.
      * @return array the response data, with the members sorted.
      */
-    private function nrps_data(\mod_lti\local\ltiservice\response $response): array {
+    private function nrps_data(object $response): array {
         $data = json_decode($response->get_body(), true);
         usort($data['members'], fn($a, $b) => (int) $a['user_id'] <=> (int) $b['user_id']);
         return $data;
@@ -121,11 +121,11 @@ final class services_endpoint_test extends \advanced_testcase {
     /**
      * The member of an NRPS response with the given user id.
      *
-     * @param \mod_lti\local\ltiservice\response $response the NRPS response.
+     * @param object $response the NRPS response.
      * @param int $userid the user.
      * @return array the member.
      */
-    private function nrps_member(\mod_lti\local\ltiservice\response $response, int $userid): array {
+    private function nrps_member(object $response, int $userid): array {
         $members = array_column($this->nrps_data($response)['members'], null, 'user_id');
         $this->assertArrayHasKey((string) $userid, $members);
         return $members[(string) $userid];
@@ -137,12 +137,12 @@ final class services_endpoint_test extends \advanced_testcase {
      * @param int $typeid the tool.
      * @param string[] $scopes the scopes of the token.
      * @param array $query query parameters, such as a role filter.
-     * @return \mod_lti\local\ltiservice\response
+     * @return object
      */
     private function call_nrps(int $typeid, array $scopes = [self::NRPS_SCOPE], array $query = []) {
         return $this->lti_service_call(
-            \ltiservice_memberships\local\resources\contextmemberships::class,
-            \ltiservice_memberships\local\service\memberships::class,
+            $this->lti_service_resource_class('memberships', 'contextmemberships'),
+            $this->lti_service_class('memberships'),
             $typeid,
             'GET',
             "/CourseSection/{$this->course->id}/bindings/{$typeid}/memberships",
@@ -256,8 +256,8 @@ final class services_endpoint_test extends \advanced_testcase {
         $this->lti_add_standalone_line_item((int) $this->course->id, $typeid, 'Standalone item', 55, 'resource-2', 'tag-2');
 
         $response = $this->lti_service_call(
-            \ltiservice_gradebookservices\local\resources\lineitems::class,
-            \ltiservice_gradebookservices\local\service\gradebookservices::class,
+            $this->lti_service_resource_class('gradebookservices', 'lineitems'),
+            $this->lti_service_class('gradebookservices'),
             $typeid,
             'GET',
             "/{$this->course->id}/lineitems",
@@ -297,8 +297,8 @@ final class services_endpoint_test extends \advanced_testcase {
             'activityProgress' => 'Completed', 'gradingProgress' => 'FullyGraded', 'timestamp' => date('c'),
         ];
         $response = $this->lti_service_call(
-            \ltiservice_gradebookservices\local\resources\scores::class,
-            \ltiservice_gradebookservices\local\service\gradebookservices::class,
+            $this->lti_service_resource_class('gradebookservices', 'scores'),
+            $this->lti_service_class('gradebookservices'),
             $typeid,
             'POST',
             "/{$this->course->id}/lineitems/{$gradeitem}/lineitem/scores",
@@ -324,8 +324,8 @@ final class services_endpoint_test extends \advanced_testcase {
         $score = ['userId' => (string) $outsider->id, 'scoreGiven' => 99, 'scoreMaximum' => 100,
             'activityProgress' => 'Completed', 'gradingProgress' => 'FullyGraded', 'timestamp' => date('c')];
         $response = $this->lti_service_call(
-            \ltiservice_gradebookservices\local\resources\scores::class,
-            \ltiservice_gradebookservices\local\service\gradebookservices::class,
+            $this->lti_service_resource_class('gradebookservices', 'scores'),
+            $this->lti_service_class('gradebookservices'),
             $typeid,
             'POST',
             "/{$this->course->id}/lineitems/{$gradeitem}/lineitem/scores",

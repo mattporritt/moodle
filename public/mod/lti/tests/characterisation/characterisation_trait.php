@@ -31,20 +31,24 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  * These tests are written ahead of a planned move of the LTI code out of mod_lti into core_ltix, so the names below are
  * those the code is expected to have after that move. They do not exist yet.
  *
- * Names used here and where they move to:
- *  - lti_get_launch_data()      => \core_ltix\helper::get_launch_data()
- *  - mod_lti_external (WS)      => core_ltix external functions (the mod_lti ones stay as deprecated wrappers)
- *  - lti_initiate_login()       => \core_ltix\helper::initiate_login()
- *  - ltiservice_gradebookservices (table) => ltixservice_gradebookservices
+ * Names used here and where they move to, with the slice 1 step that changes the helper (see MDL-90284):
+ *  - lti_get_launch_data()      => \core_ltix\helper::get_launch_data() (step 5, MDL-90303)
+ *  - lti_add_tool_proxy(), lti_add_type() => \core_ltix\helper::add_tool_proxy(), add_type() (step 5, MDL-90303)
+ *  - lti_get_service_by_name()  => \core_ltix\local\ltiservice\service_helper::get_service_by_name() (step 5 or 6)
+ *  - lti_delete_type()          => \core_ltix\helper::delete_type() (step 5, MDL-90303)
+ *  - mod_lti_external (WS)      => core_ltix external functions, the mod_lti ones stay as deprecated wrappers (step 5)
+ *  - lti_initiate_login()       => \core_ltix\helper::initiate_login() (step 5, MDL-90303)
+ *  - jwks_helper (mod_lti)      => \core_ltix\local\ltiopenid\jwks_helper (step 4, MDL-90302)
+ *  - mod_lti generator          => core_ltix generator, create_tool_types (step 3 or 5)
+ *  - ltiservice_* classes, tool settings and tables => ltixservice_* (step 6, MDL-90827; gradebookservices step 7, MDL-90828)
+ *  - \mod_lti\local\ltiservice\response => its core_ltix class (step 6, MDL-90827); typed as object so signatures stay
  *  - the deep linking return URL's course parameter => contextid
  *  - the course of a tool restricted to a category, which has to be inside the category once the restriction is applied
  *  - resource links, which keep a deleted tool's activities launchable until the activity is deleted
- *  - lti_delete_type()          => \core_ltix\helper::delete_type()
- *  - jwks_helper (mod_lti)      => \core_ltix\local\ltiopenid\jwks_helper
- *  - mod_lti generator          => core_ltix generator (create_tool_types)
- *  - ltiservice_* tool settings => ltixservice_* tool settings
- *  - mod/lti/auth.php           => stays as a thin wrapper, then /ltix/auth.php
- *  - mod/lti:* capabilities     => moodle/ltix:* (tool management) and mod/lti:view (unchanged)
+ *  - mod/lti/auth.php           => stays as a thin wrapper, then /ltix/auth.php (step 9, MDL-90830)
+ *  - mod/lti/coursetooledit.php, coursetools.php, request_tool.php => /ltix/ (step 11, MDL-90832); contentitem.php stays
+ *  - the mod_lti string component of those pages' strings => core_ltix (steps 10 and 11, with the page that shows them)
+ *  - mod/lti:* tool capabilities => moodle/ltix:* (step set by the commit map, MDL-90826); mod/lti:view is unchanged
  *
  * @package    mod_lti
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
@@ -318,7 +322,8 @@ trait characterisation_trait {
         ?string $resourceid,
         ?string $tag
     ): int {
-        $service = new \ltiservice_gradebookservices\local\service\gradebookservices();
+        $serviceclass = $this->lti_service_class('gradebookservices');
+        $service = new $serviceclass();
         return $service->add_standalone_lineitem(
             (string) $courseid,
             $label,
@@ -382,7 +387,7 @@ trait characterisation_trait {
      * @param string $accept the Accept header, or the Content-Type for a POST.
      * @param string $body the request body.
      * @param array $query query parameters.
-     * @return \mod_lti\local\ltiservice\response the response.
+     * @return object the response.
      */
     protected function lti_service_call(
         string $resourceclass,
@@ -394,7 +399,7 @@ trait characterisation_trait {
         string $accept = '',
         string $body = '',
         array $query = []
-    ): \mod_lti\local\ltiservice\response {
+    ): object {
         $token = lti_new_access_token($typeid, $scopes);
         $_SERVER['REQUEST_METHOD'] = $method;
         $_SERVER['PATH_INFO'] = $pathinfo;
@@ -402,7 +407,7 @@ trait characterisation_trait {
         $_SERVER[$method === 'GET' ? 'HTTP_ACCEPT' : 'CONTENT_TYPE'] = $accept;
         $_GET = $query + ['type_id' => (string) $typeid];
 
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = $this->lti_new_service_response();
         if ($method === 'GET') {
             $response->set_accept($accept);
         } else {
@@ -538,5 +543,98 @@ trait characterisation_trait {
      */
     protected function lti_resource_links_without_activity(int $typeid): int {
         return 0;
+    }
+
+    /**
+     * A new, empty response object of the services.
+     *
+     * @return object
+     */
+    protected function lti_new_service_response(): object {
+        $class = '\\mod_lti\\local\\ltiservice\\response';
+        return new $class();
+    }
+
+    /**
+     * The class of an LTI service, to construct a service for a call or to pass to a resource.
+     *
+     * @param string $plugin the service plugin, e.g. 'memberships' or 'gradebookservices'.
+     * @param string|null $class the class in the plugin's local\service namespace, the plugin name by default.
+     * @return string the fully qualified class name, without a leading backslash.
+     */
+    protected static function lti_service_class(string $plugin, ?string $class = null): string {
+        return 'ltiservice_' . $plugin . '\\local\\service\\' . ($class ?? $plugin);
+    }
+
+    /**
+     * The class of a resource of an LTI service.
+     *
+     * @param string $plugin the service plugin, e.g. 'memberships' or 'gradebookservices'.
+     * @param string $resource the class in the plugin's local\resources namespace, e.g. 'lineitems'.
+     * @return string the fully qualified class name, without a leading backslash.
+     */
+    protected static function lti_service_resource_class(string $plugin, string $resource): string {
+        return 'ltiservice_' . $plugin . '\\local\\resources\\' . $resource;
+    }
+
+    /**
+     * The service object of an LTI service, as the tool proxy registration looks it up.
+     *
+     * @param string $name the service name, e.g. 'profile'.
+     * @return object|false the service, or false when there is none of that name.
+     */
+    protected function lti_service_by_name(string $name) {
+        return lti_get_service_by_name($name);
+    }
+
+    /**
+     * Register a tool proxy.
+     *
+     * @param \stdClass $config the registration configuration, with the lti_* fields of the registration form.
+     * @return int the tool proxy id.
+     */
+    protected function lti_add_tool_proxy(\stdClass $config): int {
+        return lti_add_tool_proxy($config);
+    }
+
+    /**
+     * Add a tool type.
+     *
+     * @param \stdClass $type the tool type fields.
+     * @param \stdClass $config the tool configuration, with the lti_* fields of the tool form.
+     * @return int the tool type id.
+     */
+    protected function lti_add_type(\stdClass $type, \stdClass $config): int {
+        return lti_add_type($type, $config);
+    }
+
+    /**
+     * The path of a page of the LTI code, as a request to it is made.
+     *
+     * @param string $script the script, e.g. 'request_tool.php'.
+     * @return string the path from the code root, with a leading slash.
+     */
+    protected static function lti_page_path(string $script): string {
+        return "/mod/lti/{$script}";
+    }
+
+    /**
+     * A tool management capability.
+     *
+     * @param string $name the capability name without the component, e.g. 'addcoursetool'.
+     * @return string the capability.
+     */
+    protected static function lti_capability(string $name): string {
+        return "mod/lti:{$name}";
+    }
+
+    /**
+     * A language string of the pages of the LTI code.
+     *
+     * @param string $identifier the string identifier.
+     * @return string the string.
+     */
+    protected static function lti_string(string $identifier): string {
+        return get_string($identifier, 'mod_lti');
     }
 }

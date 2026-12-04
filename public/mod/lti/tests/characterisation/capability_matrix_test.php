@@ -61,10 +61,13 @@ final class capability_matrix_test extends \advanced_testcase {
      */
     private static function pages(): array {
         return [
-            'contentitem.php' => ['/mod/lti/contentitem.php', ['moodle/course:manageactivities', 'mod/lti:addcoursetool']],
-            'coursetooledit.php' => ['/mod/lti/coursetooledit.php', ['mod/lti:addcoursetool']],
-            'coursetools.php' => ['/mod/lti/coursetools.php', ['mod/lti:addpreconfiguredinstance']],
-            'request_tool.php' => ['/mod/lti/request_tool.php', ['mod/lti:requesttooladd']],
+            'contentitem.php' => [
+                self::lti_page_path('contentitem.php'),
+                ['moodle/course:manageactivities', self::lti_capability('addcoursetool')],
+            ],
+            'coursetooledit.php' => [self::lti_page_path('coursetooledit.php'), [self::lti_capability('addcoursetool')]],
+            'coursetools.php' => [self::lti_page_path('coursetools.php'), [self::lti_capability('addpreconfiguredinstance')]],
+            'request_tool.php' => [self::lti_page_path('request_tool.php'), [self::lti_capability('requesttooladd')]],
         ];
     }
 
@@ -205,7 +208,7 @@ final class capability_matrix_test extends \advanced_testcase {
             $this->assertSame('nopermissions', $thrown->errorcode, $thrown->getMessage());
             // The refusal names the capability, except on coursetools.php, which gives one message for any user it refuses.
             $named = $page === 'coursetools.php'
-                ? get_string('courseexternaltoolsnoviewpermissions', 'mod_lti')
+                ? $this->lti_string('courseexternaltoolsnoviewpermissions')
                 : get_capability_string($refusal);
             $this->assertStringContainsString($named, $thrown->getMessage());
         }
@@ -282,10 +285,13 @@ final class capability_matrix_test extends \advanced_testcase {
         $this->setAdminUser();
         $before = $DB->count_records('lti_types');
 
-        [$output, $thrown] = $this->lti_run_script('/mod/lti/request_tool.php', ['instanceid' => $lti->id, 'sesskey' => sesskey()]);
+        [$output, $thrown] = $this->lti_run_script(
+            $this->lti_page_path('request_tool.php'),
+            ['instanceid' => $lti->id, 'sesskey' => sesskey()]
+        );
 
         $this->assertNull($thrown, $thrown ? get_class($thrown) . ': ' . $thrown->getMessage() : '');
-        $this->assertStringContainsString(get_string('lti_tool_request_added', 'mod_lti'), $output);
+        $this->assertStringContainsString($this->lti_string('lti_tool_request_added'), $output);
         $this->assertSame($before + 1, $DB->count_records('lti_types'));
         $this->assertEquals(
             LTI_TOOL_STATE_PENDING,
@@ -307,11 +313,14 @@ final class capability_matrix_test extends \advanced_testcase {
         $this->setAdminUser();
         $before = $DB->count_records('lti_types');
 
-        [$output, $thrown] = $this->lti_run_script('/mod/lti/request_tool.php', ['instanceid' => $lti->id, 'sesskey' => sesskey()]);
+        [$output, $thrown] = $this->lti_run_script(
+            $this->lti_page_path('request_tool.php'),
+            ['instanceid' => $lti->id, 'sesskey' => sesskey()]
+        );
 
         $this->assertNull($thrown, $thrown ? get_class($thrown) . ': ' . $thrown->getMessage() : '');
-        $this->assertStringContainsString(get_string('lti_tool_request_nourl', 'mod_lti'), $output);
-        $this->assertStringNotContainsString(get_string('lti_tool_request_added', 'mod_lti'), $output);
+        $this->assertStringContainsString($this->lti_string('lti_tool_request_nourl'), $output);
+        $this->assertStringNotContainsString($this->lti_string('lti_tool_request_added'), $output);
         $this->assertSame($before, $DB->count_records('lti_types'));
     }
 }

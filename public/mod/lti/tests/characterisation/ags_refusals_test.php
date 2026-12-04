@@ -91,7 +91,7 @@ final class ags_refusals_test extends \advanced_testcase {
      * @param string[] $scopes the scopes of the token.
      * @param string $body the request body.
      * @param array $query query parameters.
-     * @return \mod_lti\local\ltiservice\response
+     * @return object
      */
     private function call(string $endpoint, string $method, string $path, array $scopes, string $body = '', array $query = []) {
         $types = [
@@ -102,8 +102,8 @@ final class ags_refusals_test extends \advanced_testcase {
             'scores' => ['POST' => 'application/vnd.ims.lis.v1.score+json'],
         ];
         return $this->lti_service_call(
-            "ltiservice_gradebookservices\\local\\resources\\{$endpoint}",
-            \ltiservice_gradebookservices\local\service\gradebookservices::class,
+            $this->lti_service_resource_class('gradebookservices', $endpoint),
+            $this->lti_service_class('gradebookservices'),
             $this->typeid,
             $method,
             $path,

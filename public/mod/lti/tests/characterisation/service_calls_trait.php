@@ -16,19 +16,23 @@
 
 namespace mod_lti\characterisation;
 
+defined('MOODLE_INTERNAL') || die();
+
+global $CFG;
+require_once($CFG->dirroot . '/mod/lti/servicelib.php');
+
 /**
  * Helpers for the service characterisation tests that call as a tool signing with OAuth 1.0 does.
  *
  * Next to {@see characterisation_trait}, which calls with a bearer token. A slice that moves the services changes the
  * names in this file only:
- *  - /mod/lti/service.php and /mod/lti/services.php => /ltix/service.php and /ltix/services.php
- *  - lti_build_sourcedid()                         => \core_ltix\helper::build_sourcedid()
- *  - \ltiservice_* classes                         => \ltixservice_* classes
- *  - \mod_lti\local\ltiservice\response            => its core_ltix class
- *  - \moodle\mod\lti\OAuth* classes                => their core_ltix classes
+ *  - /mod/lti/service.php and /mod/lti/services.php => /ltix/service.php and /ltix/services.php (step 6, MDL-90827)
+ *  - servicelib.php, required below                 => its core_ltix replacement (step 6, MDL-90827)
+ *  - lti_build_sourcedid()                         => \core_ltix\helper::build_sourcedid() (step 5, MDL-90303)
+ *  - \moodle\mod\lti\OAuth* classes                => their core_ltix classes (step 4, MDL-90302)
  *
- * Adapt per slice alongside characterisation_trait.php. The names live in the helpers below, except in the tests that pass
- * the \ltiservice_* classes of the service they call.
+ * The service classes and the response class are named by helpers in characterisation_trait.php, which maps the other names
+ * to the step that changes each. Adapt per slice alongside it.
  *
  * @package    mod_lti
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
@@ -60,16 +64,6 @@ trait service_calls_trait {
      */
     protected function lti_oauth_namespace(): string {
         return '\\moodle\\mod\\lti\\';
-    }
-
-    /**
-     * A new, empty response object of the services.
-     *
-     * @return object
-     */
-    protected function lti_new_service_response(): object {
-        $class = '\\mod_lti\\local\\ltiservice\\response';
-        return new $class();
     }
 
     /**
