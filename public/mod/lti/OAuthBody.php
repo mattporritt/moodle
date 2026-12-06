@@ -49,7 +49,7 @@ require_once($CFG->dirroot . '/mod/lti/TrivialStore.php');
 #[\core\attribute\deprecated(
     reason: 'Use \\core_ltix\\oauth_helper::get_oauth_key_from_headers() instead',
     since: '6.0',
-    mdl: 'MDL-79518',
+    mdl: 'MDL-90302',
 )]
 function get_oauth_key_from_headers($typeid = null, $scopes = null) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
@@ -69,7 +69,7 @@ function get_oauth_key_from_headers($typeid = null, $scopes = null) {
 #[\core\attribute\deprecated(
     reason: 'Use \\core_ltix\\oauth_helper::handle_oauth_body_post() instead',
     since: '6.0',
-    mdl: 'MDL-79518',
+    mdl: 'MDL-90302',
 )]
 function handle_oauth_body_post($oauthconsumerkey, $oauthconsumersecret, $body, $requestheaders = null) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);

@@ -125,9 +125,84 @@ final class private_key_upgrade_test extends \advanced_testcase {
 
         $this->assertMatchesRegularExpression(
             '/if \(\$oldversion < ' . preg_quote($version, '/') . '\) \{.*?upgrade_helper::move_private_key\(\).*?'
+                . 'upgrade_helper::move_clean_access_tokens_schedule\(\).*?'
                 . 'upgrade_main_savepoint\(true, ' . preg_quote($version, '/') . '\);/s',
             $upgrade
         );
+    }
+
+    /**
+     * The key set is empty, instead of an error, when the site has no key yet.
+     */
+    public function test_published_key_set_is_empty_without_a_key(): void {
+        $this->assertSame(['keys' => []], \core_ltix\local\ltiopenid\jwks_helper::get_jwks());
+
+        set_config('kid', 'kid-without-key', 'core_ltix');
+        set_config('privatekey', 'not a pem key', 'core_ltix');
+        $this->assertSame(['keys' => []], \core_ltix\local\ltiopenid\jwks_helper::get_jwks());
+    }
+
+    /**
+     * A customised and disabled schedule of the old task is copied to the core_ltix task.
+     */
+    public function test_old_task_schedule_is_carried_over(): void {
+        global $DB;
+        $DB->delete_records('task_scheduled', ['classname' => '\\core_ltix\\task\\clean_access_tokens']);
+        $DB->delete_records('task_scheduled', ['classname' => '\\mod_lti\\task\\clean_access_tokens']);
+        $DB->insert_record('task_scheduled', (object) [
+            'component' => 'mod_lti',
+            'classname' => '\\mod_lti\\task\\clean_access_tokens',
+            'minute' => '15',
+            'hour' => '3',
+            'day' => '*',
+            'month' => '*',
+            'dayofweek' => '2',
+            'customised' => 1,
+            'disabled' => 1,
+        ]);
+
+        upgrade_helper::move_clean_access_tokens_schedule();
+
+        $new = $DB->get_record('task_scheduled', ['classname' => '\\core_ltix\\task\\clean_access_tokens'], '*', MUST_EXIST);
+        $this->assertSame('moodle', $new->component);
+        $this->assertSame('15', $new->minute);
+        $this->assertSame('3', $new->hour);
+        $this->assertSame('2', $new->dayofweek);
+        $this->assertEquals(1, $new->customised);
+        $this->assertEquals(1, $new->disabled);
+
+        // Running it again changes nothing.
+        upgrade_helper::move_clean_access_tokens_schedule();
+        $this->assertEquals(1, $DB->count_records('task_scheduled', ['classname' => '\\core_ltix\\task\\clean_access_tokens']));
+    }
+
+    /**
+     * An existing core_ltix task, or a site without the old task, is left alone.
+     */
+    public function test_task_schedule_is_not_overwritten(): void {
+        global $DB;
+        $newclassname = '\\core_ltix\\task\\clean_access_tokens';
+        $oldclassname = '\\mod_lti\\task\\clean_access_tokens';
+        $DB->delete_records('task_scheduled', ['classname' => $oldclassname]);
+
+        // No old task: nothing is created or changed.
+        $before = $DB->get_record('task_scheduled', ['classname' => $newclassname]);
+        upgrade_helper::move_clean_access_tokens_schedule();
+        $this->assertEquals($before, $DB->get_record('task_scheduled', ['classname' => $newclassname]));
+
+        // Both tasks exist: the new task keeps its own schedule.
+        $DB->insert_record('task_scheduled', (object) [
+            'component' => 'mod_lti',
+            'classname' => $oldclassname,
+            'minute' => '15',
+            'hour' => '3',
+            'day' => '*',
+            'month' => '*',
+            'dayofweek' => '*',
+            'customised' => 1,
+        ]);
+        upgrade_helper::move_clean_access_tokens_schedule();
+        $this->assertEquals($before, $DB->get_record('task_scheduled', ['classname' => $newclassname]));
     }
 
     /**

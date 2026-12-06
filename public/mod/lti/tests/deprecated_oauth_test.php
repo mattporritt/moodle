@@ -99,7 +99,13 @@ final class deprecated_oauth_test extends \advanced_testcase {
         $this->assertArrayHasKey('oauth_signature', $signed);
         $this->assertSame('HMAC-SHA1', $signed['oauth_signature_method']);
 
-        $jwt = lti_sign_jwt(['lti_message_type' => 'basic-lti-launch-request'], 'https://example.com/tool', 'clientid', $typeid, 'nonce');
+        $jwt = lti_sign_jwt(
+            ['lti_message_type' => 'basic-lti-launch-request'],
+            'https://example.com/tool',
+            'clientid',
+            $typeid,
+            'nonce',
+        );
         $this->assertDebuggingCalled();
         $this->assertArrayHasKey('id_token', $jwt);
     }

@@ -11,6 +11,9 @@ notes:
         core_ltix\local\ltiopenid. The key id and private key are stored in the
         core_ltix config instead of mod_lti, and upgrade moves an existing key,
         so the published key set does not change. The clean_access_tokens task
-        is now core_ltix\task\clean_access_tokens; a custom schedule for the old
-        task is not carried over.
+        is now core_ltix\task\clean_access_tokens; upgrade copies the schedule,
+        disabled state and customised flag of the old task to the new one.
+        Third-party code that reads the key with get_config('mod_lti', 'kid') or
+        get_config('mod_lti', 'privatekey') must read it from the core_ltix
+        config instead, because the mod_lti values are removed on upgrade.
       type: changed

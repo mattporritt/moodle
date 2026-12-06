@@ -772,7 +772,7 @@ class oauth_helper {
     /**
      * Verify key exists, creates them.
      *
-     * @return \lang_string|string|void
+     * @return string A warning if the key cannot be generated, an empty string otherwise.
      */
     public static function verify_private_key() {
         $key = get_config('core_ltix', 'privatekey');
@@ -787,8 +787,12 @@ class oauth_helper {
                 "private_key_bits" => 2048,
                 "private_key_type" => OPENSSL_KEYTYPE_RSA,
             ];
+            $privatekey = null;
             $res = openssl_pkey_new($config);
-            openssl_pkey_export($res, $privatekey);
+            // With a broken openssl configuration openssl_pkey_new() returns false, which openssl_pkey_export() rejects.
+            if ($res !== false) {
+                openssl_pkey_export($res, $privatekey);
+            }
 
             if (!empty($privatekey)) {
                 set_config('privatekey', $privatekey, 'core_ltix');

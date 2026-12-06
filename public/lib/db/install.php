@@ -338,5 +338,8 @@ function xmldb_main_install() {
     \core_adminpresets\helper::create_default_presets();
 
     // Create core lti keys.
-    \core_ltix\oauth_helper::verify_private_key();
+    $warning = \core_ltix\oauth_helper::verify_private_key();
+    if (!empty($warning)) {
+        echo $OUTPUT->notification($warning, 'notifyproblem');
+    }
 }

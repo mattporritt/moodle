@@ -44,7 +44,7 @@ use stdClass;
 #[\core\attribute\deprecated(
     since: '6.0',
     reason: 'Use \core_ltix\local\ltiopenid\registration_helper instead',
-    mdl: 'MDL-79113',
+    mdl: 'MDL-90302',
 )]
 class registration_helper {
     /** score scope */
@@ -86,7 +86,7 @@ class registration_helper {
     #[\core\attribute\deprecated(
         since: '6.0',
         reason: 'Use \core_ltix\local\ltiopenid\registration_helper::registration_to_config() instead',
-        mdl: 'MDL-79113',
+        mdl: 'MDL-90302',
     )]
     public function registration_to_config(array $registrationpayload, string $clientid): object {
         \core\deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);
@@ -106,7 +106,7 @@ class registration_helper {
     #[\core\attribute\deprecated(
         since: '6.0',
         reason: 'Use \core_ltix\local\ltiopenid\registration_helper::config_to_registration() instead',
-        mdl: 'MDL-79113',
+        mdl: 'MDL-90302',
     )]
     public function config_to_registration(object $config, int $typeid, ?object $type = null): array {
         \core\deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);
@@ -125,7 +125,7 @@ class registration_helper {
     #[\core\attribute\deprecated(
         since: '6.0',
         reason: 'Use \core_ltix\local\ltiopenid\registration_helper::validate_registration_token() instead',
-        mdl: 'MDL-79113',
+        mdl: 'MDL-90302',
     )]
     public function validate_registration_token(string $registrationtokenjwt): array {
         \core\deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);
@@ -142,7 +142,7 @@ class registration_helper {
     #[\core\attribute\deprecated(
         since: '6.0',
         reason: 'Use \core_ltix\local\ltiopenid\registration_helper::lti_get_service_scopes() instead',
-        mdl: 'MDL-79113',
+        mdl: 'MDL-90302',
     )]
     public function lti_get_service_scopes() {
         \core\deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);
@@ -159,7 +159,7 @@ class registration_helper {
     #[\core\attribute\deprecated(
         since: '6.0',
         reason: 'Use \core_ltix\local\ltiopenid\registration_helper::new_clientid() instead',
-        mdl: 'MDL-79113',
+        mdl: 'MDL-90302',
     )]
     public function new_clientid(): string {
         \core\deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);
@@ -179,7 +179,7 @@ class registration_helper {
     #[\core\attribute\deprecated(
         since: '6.0',
         reason: 'Use \core_ltix\local\ltiopenid\registration_helper::sign() instead',
-        mdl: 'MDL-79113',
+        mdl: 'MDL-90302',
     )]
     public function sign(string $key, string $salt, string $secret): string {
         \core\deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);
@@ -197,7 +197,7 @@ class registration_helper {
     #[\core\attribute\deprecated(
         since: '6.0',
         reason: 'Use \core_ltix\local\ltiopenid\registration_helper::get_tool_proxy() instead',
-        mdl: 'MDL-79113',
+        mdl: 'MDL-90302',
     )]
     public function get_tool_proxy(int $proxyid): array {
         \core\deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);

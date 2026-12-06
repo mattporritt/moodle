@@ -2472,6 +2472,9 @@ function xmldb_main_upgrade($oldversion) {
             echo $OUTPUT->notification($warning, 'notifyproblem');
         }
 
+        // The cleanup task moved to core_ltix, so keep the schedule and disabled state of the old task.
+        \core_ltix\local\upgrade_helper::move_clean_access_tokens_schedule();
+
         // Main savepoint reached.
         upgrade_main_savepoint(true, 2026120300.02);
     }

@@ -70,7 +70,7 @@ require_once($CFG->dirroot . '/mod/lti/oauth_aliases.php');
 #[\core\attribute\deprecated(
     since: '6.0',
     reason: 'Use \\core_ltix\\oauth_helper::get_jwt_message_type_mapping() instead',
-    mdl: 'MDL-79113',
+    mdl: 'MDL-90302',
 )]
 function lti_get_jwt_message_type_mapping() {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
@@ -86,7 +86,7 @@ function lti_get_jwt_message_type_mapping() {
 #[\core\attribute\deprecated(
     since: '6.0',
     reason: 'Use \\core_ltix\\oauth_helper::get_jwt_claim_mapping() instead',
-    mdl: 'MDL-79113',
+    mdl: 'MDL-90302',
 )]
 function lti_get_jwt_claim_mapping() {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
@@ -897,7 +897,7 @@ function lti_build_content_item_selection_request($id, $course, moodle_url $retu
 #[\core\attribute\deprecated(
     since: '6.0',
     reason: 'Use \\core_ltix\\oauth_helper::verify_oauth_signature() instead',
-    mdl: 'MDL-79113',
+    mdl: 'MDL-90302',
 )]
 function lti_verify_oauth_signature($typeid, $consumerkey) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
@@ -923,7 +923,7 @@ function lti_verify_oauth_signature($typeid, $consumerkey) {
 #[\core\attribute\deprecated(
     since: '6.0',
     reason: 'Use \\core_ltix\\oauth_helper::verify_with_keyset() instead',
-    mdl: 'MDL-79113',
+    mdl: 'MDL-90302',
 )]
 function lti_verify_with_keyset($jwtparam, $keyseturl, $clientid) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
@@ -949,7 +949,7 @@ function lti_verify_with_keyset($jwtparam, $keyseturl, $clientid) {
 #[\core\attribute\deprecated(
     since: '6.0',
     reason: 'Use \\core_ltix\\oauth_helper::verify_jwt_signature() instead',
-    mdl: 'MDL-79113',
+    mdl: 'MDL-90302',
 )]
 function lti_verify_jwt_signature($typeid, $consumerkey, $jwtparam) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
@@ -2890,7 +2890,7 @@ function lti_set_tool_settings($settings, $toolproxyid, $courseid = null, $insta
 #[\core\attribute\deprecated(
     since: '6.0',
     reason: 'Use \\core_ltix\\oauth_helper::sign_parameters() instead',
-    mdl: 'MDL-79113',
+    mdl: 'MDL-90302',
 )]
 function lti_sign_parameters($oldparms, $endpoint, $method, $oauthconsumerkey, $oauthconsumersecret) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
@@ -2911,7 +2911,7 @@ function lti_sign_parameters($oldparms, $endpoint, $method, $oauthconsumerkey, $
 #[\core\attribute\deprecated(
     since: '6.0',
     reason: 'Use \\core_ltix\\oauth_helper::sign_jwt() instead',
-    mdl: 'MDL-79113',
+    mdl: 'MDL-90302',
 )]
 function lti_sign_jwt($parms, $endpoint, $oauthconsumerkey, $typeid = 0, $nonce = '') {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
@@ -2931,7 +2931,7 @@ function lti_sign_jwt($parms, $endpoint, $oauthconsumerkey, $typeid = 0, $nonce 
 #[\core\attribute\deprecated(
     since: '6.0',
     reason: 'Use \\core_ltix\\oauth_helper::convert_from_jwt() instead',
-    mdl: 'MDL-79113',
+    mdl: 'MDL-90302',
 )]
 function lti_convert_from_jwt($typeid, $jwtparam) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);

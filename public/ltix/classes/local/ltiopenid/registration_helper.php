@@ -43,22 +43,22 @@ use stdClass;
  */
 class registration_helper {
     /** score scope */
-    const SCOPE_SCORE = 'https://purl.imsglobal.org/spec/lti-ags/scope/score';
+    public const SCOPE_SCORE = 'https://purl.imsglobal.org/spec/lti-ags/scope/score';
     /** result scope */
-    const SCOPE_RESULT = 'https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly';
+    public const SCOPE_RESULT = 'https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly';
     /** lineitem read-only scope */
-    const SCOPE_LINEITEM_RO = 'https://purl.imsglobal.org/spec/lti-ags/scope/lineitem.readonly';
+    public const SCOPE_LINEITEM_RO = 'https://purl.imsglobal.org/spec/lti-ags/scope/lineitem.readonly';
     /** lineitem full access scope */
-    const SCOPE_LINEITEM = 'https://purl.imsglobal.org/spec/lti-ags/scope/lineitem';
+    public const SCOPE_LINEITEM = 'https://purl.imsglobal.org/spec/lti-ags/scope/lineitem';
     /** Names and Roles (membership) scope */
-    const SCOPE_NRPS = 'https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly';
+    public const SCOPE_NRPS = 'https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly';
     /** Tool Settings scope */
-    const SCOPE_TOOL_SETTING = 'https://purl.imsglobal.org/spec/lti-ts/scope/toolsetting';
+    public const SCOPE_TOOL_SETTING = 'https://purl.imsglobal.org/spec/lti-ts/scope/toolsetting';
 
     /** Indicates the token is to create a new registration */
-    const REG_TOKEN_OP_NEW_REG = 'reg';
+    public const REG_TOKEN_OP_NEW_REG = 'reg';
     /** Indicates the token is to update an existing registration */
-    const REG_TOKEN_OP_UPDATE_REG = 'reg-update';
+    public const REG_TOKEN_OP_UPDATE_REG = 'reg-update';
 
     /**
      * Get an instance of this helper

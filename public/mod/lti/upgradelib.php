@@ -33,7 +33,7 @@ defined('MOODLE_INTERNAL') || die();
 #[\core\attribute\deprecated(
     reason: 'Use \\core_ltix\\oauth_helper::verify_private_key() instead',
     since: '6.0',
-    mdl: 'MDL-79113',
+    mdl: 'MDL-90302',
 )]
 function mod_lti_verify_private_key() {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);

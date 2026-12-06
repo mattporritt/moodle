@@ -69,7 +69,12 @@ class jwks_helper {
         $jwks = ['keys' => []];
 
         $privatekey = self::get_private_key();
-        $res = openssl_pkey_get_private($privatekey['key']);
+        $res = empty($privatekey['key']) ? false : openssl_pkey_get_private($privatekey['key']);
+        if ($res === false) {
+            // There is no usable key, for example between deploying the code and running the upgrade that moves the key.
+            // Publish an empty key set instead of failing.
+            return $jwks;
+        }
         $details = openssl_pkey_get_details($res);
 
         // Avoid passing null values to base64_encode.

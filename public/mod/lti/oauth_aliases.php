@@ -17,8 +17,10 @@
 /**
  * Aliases from the old mod_lti OAuth class names to the core_ltix classes.
  *
- * Loaded by locallib.php, so code that only includes locallib.php still finds the old names. Does not raise a deprecation
- * notice. The mod/lti/OAuth.php, TrivialStore.php and OAuthBody.php include stubs raise one for code that includes them.
+ * Loaded by locallib.php, so code that only includes locallib.php still finds the old names. The old class names are
+ * intentionally not flagged at runtime: PHP cannot attach an attribute or a notice to a class alias, and flagging the load of
+ * this file would raise a notice on every mod_lti page. They are deprecated since 6.0 by this docblock and by the upgrade
+ * note. The mod/lti/OAuth.php, TrivialStore.php and OAuthBody.php include stubs raise a notice for code that includes them.
  *
  * @package    mod_lti
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>

@@ -12,6 +12,8 @@ notes:
         core_ltix\oauth_helper, core_ltix\local\ltiopenid and the OAuth classes
         in the core_ltix namespace instead. mod_lti\task\clean_access_tokens and
         mod_lti\local\ltiopenid\registration_exception are renamed to their
-        core_ltix equivalents. The mod_lti keyset cache definition is deprecated
-        and unused.
+        core_ltix equivalents. The old moodle\mod\lti\OAuth* and
+        TrivialOAuthDataStore class names remain as aliases of the core_ltix
+        classes and are not flagged at runtime. The mod_lti keyset cache
+        definition is deprecated and unused.
       type: deprecated

@@ -136,4 +136,28 @@ class upgrade_helper {
 
         return (string) \core_ltix\oauth_helper::verify_private_key();
     }
+
+    /**
+     * Carry the schedule of the old mod_lti access token cleanup task over to the core_ltix task.
+     *
+     * The task moved to a new class name, so the scheduled task manager would create it with a default random schedule and
+     * drop the old one. This copies the old schedule, disabled state and customised flag first, so a site that disabled or
+     * rescheduled the task keeps its settings. Does nothing if the old task is not scheduled or the new one already is.
+     */
+    public static function move_clean_access_tokens_schedule(): void {
+        global $DB;
+
+        $old = $DB->get_record('task_scheduled', ['classname' => '\\mod_lti\\task\\clean_access_tokens']);
+        $newclassname = '\\core_ltix\\task\\clean_access_tokens';
+        if (!$old || $DB->record_exists('task_scheduled', ['classname' => $newclassname])) {
+            return;
+        }
+
+        $new = clone $old;
+        unset($new->id);
+        $new->classname = $newclassname;
+        // The task is registered in lib/db/tasks.php, so it belongs to core.
+        $new->component = 'moodle';
+        $DB->insert_record('task_scheduled', $new);
+    }
 }

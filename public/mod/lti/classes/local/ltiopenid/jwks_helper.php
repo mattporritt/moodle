@@ -36,7 +36,7 @@ namespace mod_lti\local\ltiopenid;
 #[\core\attribute\deprecated(
     reason: 'Use \core_ltix\local\ltiopenid\jwks_helper instead',
     since: '6.0',
-    mdl: 'MDL-79113',
+    mdl: 'MDL-90302',
 )]
 class jwks_helper {
 
@@ -49,7 +49,7 @@ class jwks_helper {
     #[\core\attribute\deprecated(
         reason: 'Use \core_ltix\local\ltiopenid\jwks_helper::get_private_key() instead',
         since: '6.0',
-        mdl: 'MDL-79113',
+        mdl: 'MDL-90302',
     )]
     public static function get_private_key() {
         \core\deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);
@@ -65,7 +65,7 @@ class jwks_helper {
     #[\core\attribute\deprecated(
         reason: 'Use \core_ltix\local\ltiopenid\jwks_helper::get_jwks() instead',
         since: '6.0',
-        mdl: 'MDL-79113',
+        mdl: 'MDL-90302',
     )]
     public static function get_jwks() {
         \core\deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);
@@ -91,7 +91,7 @@ class jwks_helper {
     #[\core\attribute\deprecated(
         reason: 'Use \core_ltix\local\ltiopenid\jwks_helper::fix_jwks_alg() instead',
         since: '6.0',
-        mdl: 'MDL-79113',
+        mdl: 'MDL-90302',
     )]
     public static function fix_jwks_alg(array $jwks, string $jwt): array {
         \core\deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);
