@@ -54,7 +54,7 @@ use core_ltix\local\ltiopenid\registration_helper;
 use mod_lti\helper;
 
 global $CFG;
-require_once($CFG->dirroot.'/ltix/OAuth.php');
+require_once($CFG->dirroot . '/ltix/OAuth.php');
 require_once($CFG->libdir.'/weblib.php');
 require_once($CFG->dirroot . '/course/modlib.php');
 require_once($CFG->dirroot . '/ltix/TrivialStore.php');

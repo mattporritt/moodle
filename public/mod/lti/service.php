@@ -50,7 +50,7 @@ $ok = true;
 $type = null;
 $toolproxy = false;
 
-$consumerkey = \core_ltix\oauth_helper::get_oauth_key_from_headers(null, array(basicoutcomes::SCOPE_BASIC_OUTCOMES));
+$consumerkey = \core_ltix\oauth_helper::get_oauth_key_from_headers(null, [basicoutcomes::SCOPE_BASIC_OUTCOMES]);
 if ($consumerkey === false) {
     throw new Exception('Missing or invalid consumer key or access token.');
 } else if (is_string($consumerkey)) {
