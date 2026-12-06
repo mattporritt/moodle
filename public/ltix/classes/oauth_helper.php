@@ -73,6 +73,16 @@ class oauth_helper {
     }
 
     /**
+     * Loads the mod_lti functions this class still calls.
+     *
+     * Temporary: each call moves to a core_ltix helper in MDL-90303, together with the function it calls.
+     */
+    private static function load_mod_lti_functions(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/lti/locallib.php');
+    }
+
+    /**
      * Verifies the OAuth signature of an incoming message.
      *
      * @param int $typeid The tool type ID.
@@ -82,15 +92,16 @@ class oauth_helper {
      * @throws lti\OAuthException
      */
     public static function verify_oauth_signature($typeid, $consumerkey) {
-        $tool = types_helper::get_type($typeid);
+        self::load_mod_lti_functions();
+        $tool = \lti_get_type($typeid);
         // Validate parameters.
         if (!$tool) {
             throw new moodle_exception('errortooltypenotfound', 'core_ltix');
         }
-        $typeconfig = types_helper::get_type_config($typeid);
+        $typeconfig = \lti_get_type_config($typeid);
 
         if (isset($tool->toolproxyid)) {
-            $toolproxy = tool_helper::get_tool_proxy($tool->toolproxyid);
+            $toolproxy = \lti_get_tool_proxy($tool->toolproxyid);
             $key = $toolproxy->guid;
             $secret = $toolproxy->secret;
         } else {
@@ -146,8 +157,9 @@ class oauth_helper {
      * @return array
      */
     public static function get_jwt_claim_mapping() {
+        self::load_mod_lti_functions();
         $mapping = [];
-        $services = \core_ltix\tool_helper::get_services();
+        $services = \lti_get_services();
         foreach ($services as $service) {
             $mapping = array_merge($mapping, $service->get_jwt_claim_mappings());
         }
@@ -629,7 +641,8 @@ class oauth_helper {
      * @throws ExpiredException             Provided JWT has since expired, as defined by the 'exp' claim
      */
     public static function verify_jwt_signature($typeid, $consumerkey, $jwtparam) {
-        $tool = types_helper::get_type($typeid);
+        self::load_mod_lti_functions();
+        $tool = \lti_get_type($typeid);
 
         // Validate parameters.
         if (!$tool) {
@@ -639,7 +652,7 @@ class oauth_helper {
             throw new moodle_exception('JWT security not supported with LTI 2');
         }
 
-        $typeconfig = types_helper::get_type_config($typeid);
+        $typeconfig = \lti_get_type_config($typeid);
 
         $key = $tool->clientid ?? '';
 
@@ -678,6 +691,7 @@ class oauth_helper {
      * @throws moodle_exception
      */
     public static function convert_from_jwt($typeid, $jwtparam) {
+        self::load_mod_lti_functions();
 
         $params = array();
         $parts = explode('.', $jwtparam);
@@ -688,9 +702,9 @@ class oauth_helper {
             $ok = !is_null($claims) && !empty($claims['iss']);
         }
         if ($ok) {
-            lti_verify_jwt_signature($typeid, $claims['iss'], $jwtparam);
+            self::verify_jwt_signature($typeid, $claims['iss'], $jwtparam);
             $params['oauth_consumer_key'] = $claims['iss'];
-            foreach (lti_get_jwt_claim_mapping() as $key => $mapping) {
+            foreach (self::get_jwt_claim_mapping() as $key => $mapping) {
                 $claim = LTI_JWT_CLAIM_PREFIX;
                 if (!empty($mapping['suffix'])) {
                     $claim .= "-{$mapping['suffix']}";
@@ -747,9 +761,9 @@ class oauth_helper {
             }
         }
         if (isset($params['content_items'])) {
-            $params['content_items'] = lti_convert_content_items($params['content_items']);
+            $params['content_items'] = \lti_convert_content_items($params['content_items']);
         }
-        $messagetypemapping = lti_get_jwt_message_type_mapping();
+        $messagetypemapping = self::get_jwt_message_type_mapping();
         if (isset($params['lti_message_type']) && array_key_exists($params['lti_message_type'], $messagetypemapping)) {
             $params['lti_message_type'] = $messagetypemapping[$params['lti_message_type']];
         }
