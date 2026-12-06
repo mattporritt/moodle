@@ -2463,5 +2463,18 @@ function xmldb_main_upgrade($oldversion) {
         upgrade_main_savepoint(true, 2026120300.01);
     }
 
+    if ($oldversion < 2026120300.02) {
+        // The LTI platform private key moved from mod_lti to core_ltix. Keep the existing key, so the key id and the published
+        // key set stay the same.
+        $warning = \core_ltix\local\upgrade_helper::move_private_key();
+        if ($warning !== '') {
+            global $OUTPUT;
+            echo $OUTPUT->notification($warning, 'notifyproblem');
+        }
+
+        // Main savepoint reached.
+        upgrade_main_savepoint(true, 2026120300.02);
+    }
+
     return true;
 }

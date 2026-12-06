@@ -111,4 +111,29 @@ class upgrade_helper {
             $dbman->add_key($table, $key);
         }
     }
+
+    /**
+     * Move the platform private key from the mod_lti config to the core_ltix config.
+     *
+     * An existing key is moved, not regenerated, so the key id and the key set published at certs.php do not change. A key
+     * that core_ltix already holds is kept. If the site has no key at all, one is created.
+     *
+     * @return string A warning if there is no key and one cannot be generated, an empty string otherwise.
+     */
+    public static function move_private_key(): string {
+        $kid = get_config('mod_lti', 'kid');
+        $privatekey = get_config('mod_lti', 'privatekey');
+
+        if (empty(get_config('core_ltix', 'privatekey')) && !empty($kid) && !empty($privatekey)) {
+            set_config('kid', $kid, 'core_ltix');
+            set_config('privatekey', $privatekey, 'core_ltix');
+        }
+
+        if (!empty(get_config('core_ltix', 'privatekey'))) {
+            unset_config('kid', 'mod_lti');
+            unset_config('privatekey', 'mod_lti');
+        }
+
+        return (string) \core_ltix\oauth_helper::verify_private_key();
+    }
 }
