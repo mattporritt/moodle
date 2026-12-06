@@ -64,4 +64,6 @@ $renamedclasses = [
     \external_files::class => \core_external\external_files::class,
     \external_warnings::class => \core_external\external_warnings::class,
     \external_settings::class => \core_external\external_settings::class,
+    \mod_lti\task\clean_access_tokens::class => \core_ltix\task\clean_access_tokens::class,
+    \mod_lti\local\ltiopenid\registration_exception::class => \core_ltix\local\ltiopenid\registration_exception::class,
 ];

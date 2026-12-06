@@ -15,21 +15,27 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * This library exposes functions for LTI Dynamic Registration.
+ * Deprecated functions used by mod_lti install and upgrade.
  *
  * @package    mod_lti
- * @copyright  2020 Claude Vervoort (Cengage), Carlos Costa, Adrian Hutchinson (Macgraw Hill)
+ * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-namespace mod_lti\local\ltiopenid;
+
+defined('MOODLE_INTERNAL') || die();
 
 /**
- * Exception when transforming the registration to LTI config.
+ * Checks that the site has a platform private key, and generates one if it does not.
  *
- * Code is the HTTP Error code.
- *
- * @deprecated since Moodle 4.4
- * @see \core_ltix\local\ltiopenid\registration_exception
+ * @deprecated since Moodle 6.0
+ * @return string A warning message if a private key does not exist and cannot be generated.
  */
-class registration_exception extends \Exception {
+#[\core\attribute\deprecated(
+    reason: 'Use \\core_ltix\\oauth_helper::verify_private_key() instead',
+    since: '6.0',
+    mdl: 'MDL-79113',
+)]
+function mod_lti_verify_private_key() {
+    \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
+    return \core_ltix\oauth_helper::verify_private_key();
 }

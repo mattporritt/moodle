@@ -27,4 +27,5 @@ $string['cleanaccesstokens'] = 'External tool removal of expired access tokens';
 $string['errorincorrectconsumerkey'] = 'Consumer key is incorrect.';
 $string['errortooltypenotfound'] = 'LTI tool type not found.';
 $string['ltix'] = 'LTIx';
+$string['opensslconfiginvalid'] = 'LTI 1.3 requires a valid openssl.cnf to be configured and available to your web server. Please contact the site administrator to configure and enable openssl for this site.';
 $string['privacy:metadata'] = 'The LTIx subsystem does not store any personal data.';

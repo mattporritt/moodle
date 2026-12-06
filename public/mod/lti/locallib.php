@@ -60,26 +60,32 @@ require_once($CFG->dirroot . '/ltix/constants.php');
 /**
  * Return the mapping for standard message types to JWT message_type claim.
  *
- * @deprecated since Moodle 4.4
+ * @deprecated since Moodle 6.0
  * @return array
  */
+#[\core\attribute\deprecated(
+    since: '6.0',
+    reason: 'Use \\core_ltix\\oauth_helper::get_jwt_message_type_mapping() instead',
+    mdl: 'MDL-79113',
+)]
 function lti_get_jwt_message_type_mapping() {
-    debugging(__FUNCTION__ . '() is deprecated. Please use \core_ltix\oauth_helper::get_jwt_message_type_mapping() instead.',
-        DEBUG_DEVELOPER);
-
+    \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
     return \core_ltix\oauth_helper::get_jwt_message_type_mapping();
 }
 
 /**
  * Return the mapping for standard message parameters to JWT claim.
  *
- * @deprecated since Moodle 4.4
+ * @deprecated since Moodle 6.0
  * @return array
  */
+#[\core\attribute\deprecated(
+    since: '6.0',
+    reason: 'Use \\core_ltix\\oauth_helper::get_jwt_claim_mapping() instead',
+    mdl: 'MDL-79113',
+)]
 function lti_get_jwt_claim_mapping() {
-    debugging(__FUNCTION__ . '() is deprecated. Please use \core_ltix\oauth_helper::get_jwt_claim_mapping() instead.',
-        DEBUG_DEVELOPER);
-
+    \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
     return \core_ltix\oauth_helper::get_jwt_claim_mapping();
 }
 
@@ -877,24 +883,27 @@ function lti_build_content_item_selection_request($id, $course, moodle_url $retu
 /**
  * Verifies the OAuth signature of an incoming message.
  *
- * @deprecated since Moodle 4.4
+ * @deprecated since Moodle 6.0
  * @param int $typeid The tool type ID.
  * @param string $consumerkey The consumer key.
  * @return stdClass Tool type
  * @throws moodle_exception
- * @throws lti\OAuthException
+ * @throws \core_ltix\OAuthException
  */
+#[\core\attribute\deprecated(
+    since: '6.0',
+    reason: 'Use \\core_ltix\\oauth_helper::verify_oauth_signature() instead',
+    mdl: 'MDL-79113',
+)]
 function lti_verify_oauth_signature($typeid, $consumerkey) {
-    debugging(__FUNCTION__ . '() is deprecated. Please use \core_ltix\tool_helper::verify_oauth_signature() instead.',
-        DEBUG_DEVELOPER);
-
+    \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
     return \core_ltix\oauth_helper::verify_oauth_signature($typeid, $consumerkey);
 }
 
 /**
  * Verifies the JWT signature using a JWK keyset.
  *
- * @deprecated since Moodle 4.4
+ * @deprecated since Moodle 6.0
  * @param string $jwtparam JWT parameter value.
  * @param string $keyseturl The tool keyseturl.
  * @param string $clientid The tool client id.
@@ -907,17 +916,20 @@ function lti_verify_oauth_signature($typeid, $consumerkey) {
  * @throws BeforeValidException         Provided JWT is trying to be used before it's been created as defined by 'iat'
  * @throws ExpiredException             Provided JWT has since expired, as defined by the 'exp' claim
  */
+#[\core\attribute\deprecated(
+    since: '6.0',
+    reason: 'Use \\core_ltix\\oauth_helper::verify_with_keyset() instead',
+    mdl: 'MDL-79113',
+)]
 function lti_verify_with_keyset($jwtparam, $keyseturl, $clientid) {
-    debugging(__FUNCTION__ . '() is deprecated. Please use \core_ltix\oauth_helper::verify_with_keyset() instead.',
-        DEBUG_DEVELOPER);
-
+    \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
     return \core_ltix\oauth_helper::verify_with_keyset($jwtparam, $keyseturl, $clientid);
 }
 
 /**
  * Verifies the JWT signature of an incoming message.
  *
- * @deprecated since Moodle 4.4
+ * @deprecated since Moodle 6.0
  * @param int $typeid The tool type ID.
  * @param string $consumerkey The consumer key.
  * @param string $jwtparam JWT parameter value
@@ -930,10 +942,13 @@ function lti_verify_with_keyset($jwtparam, $keyseturl, $clientid) {
  * @throws BeforeValidException         Provided JWT is trying to be used before it's been created as defined by 'iat'
  * @throws ExpiredException             Provided JWT has since expired, as defined by the 'exp' claim
  */
+#[\core\attribute\deprecated(
+    since: '6.0',
+    reason: 'Use \\core_ltix\\oauth_helper::verify_jwt_signature() instead',
+    mdl: 'MDL-79113',
+)]
 function lti_verify_jwt_signature($typeid, $consumerkey, $jwtparam) {
-    debugging(__FUNCTION__ . '() is deprecated. Please use \core_ltix\oauth_helper::verify_jwt_signature() instead.',
-        DEBUG_DEVELOPER);
-
+    \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
     return \core_ltix\oauth_helper::verify_jwt_signature($typeid, $consumerkey, $jwtparam);
 }
 
@@ -1072,7 +1087,7 @@ function content_item_to_form(object $tool, object $typeconfig, object $item): s
  * @param string $contentitemsjson The JSON string for the content_items parameter.
  * @return stdClass The array of module information objects.
  * @throws moodle_exception
- * @throws lti\OAuthException
+ * @throws \core_ltix\OAuthException
  */
 function lti_tool_configuration_from_content_item($typeid, $messagetype, $ltiversion, $consumerkey, $contentitemsjson) {
     $tool = lti_get_type($typeid);
@@ -2860,7 +2875,7 @@ function lti_set_tool_settings($settings, $toolproxyid, $courseid = null, $insta
 /**
  * Signs the petition to launch the external tool using OAuth
  *
- * @deprecated since Moodle 4.4
+ * @deprecated since Moodle 6.0
  * @param array  $oldparms     Parameters to be passed for signing
  * @param string $endpoint     url of the external tool
  * @param string $method       Method for sending the parameters (e.g. POST)
@@ -2868,17 +2883,20 @@ function lti_set_tool_settings($settings, $toolproxyid, $courseid = null, $insta
  * @param string $oauthconsumersecret
  * @return array|null
  */
+#[\core\attribute\deprecated(
+    since: '6.0',
+    reason: 'Use \\core_ltix\\oauth_helper::sign_parameters() instead',
+    mdl: 'MDL-79113',
+)]
 function lti_sign_parameters($oldparms, $endpoint, $method, $oauthconsumerkey, $oauthconsumersecret) {
-    debugging(__FUNCTION__ . '() is deprecated. Please use \core_ltix\oauth_helper::sign_parameters() instead.',
-        DEBUG_DEVELOPER);
-
+    \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
     return \core_ltix\oauth_helper::sign_parameters($oldparms, $endpoint, $method, $oauthconsumerkey, $oauthconsumersecret);
 }
 
 /**
  * Converts the message paramters to their equivalent JWT claim and signs the payload to launch the external tool using JWT
  *
- * @deprecated since Moodle 4.4
+ * @deprecated since Moodle 6.0
  * @param array  $parms        Parameters to be passed for signing
  * @param string $endpoint     url of the external tool
  * @param string $oauthconsumerkey
@@ -2886,27 +2904,33 @@ function lti_sign_parameters($oldparms, $endpoint, $method, $oauthconsumerkey, $
  * @param string $nonce        Nonce value to use
  * @return array|null
  */
+#[\core\attribute\deprecated(
+    since: '6.0',
+    reason: 'Use \\core_ltix\\oauth_helper::sign_jwt() instead',
+    mdl: 'MDL-79113',
+)]
 function lti_sign_jwt($parms, $endpoint, $oauthconsumerkey, $typeid = 0, $nonce = '') {
-    debugging(__FUNCTION__ . '() is deprecated. Please use \core_ltix\oauth_helper::sign_jwt() instead.',
-        DEBUG_DEVELOPER);
-
+    \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
     return \core_ltix\oauth_helper::sign_jwt($parms, $endpoint, $oauthconsumerkey, $typeid, $nonce);
 }
 
 /**
  * Verfies the JWT and converts its claims to their equivalent message parameter.
  *
- * @deprecated since Moodle 4.4
+ * @deprecated since Moodle 6.0
  * @param int    $typeid
  * @param string $jwtparam   JWT parameter
  *
  * @return array  message parameters
  * @throws moodle_exception
  */
+#[\core\attribute\deprecated(
+    since: '6.0',
+    reason: 'Use \\core_ltix\\oauth_helper::convert_from_jwt() instead',
+    mdl: 'MDL-79113',
+)]
 function lti_convert_from_jwt($typeid, $jwtparam) {
-    debugging(__FUNCTION__ . '() is deprecated. Please use \core_ltix\oauth_helper::convert_from_jwt() instead.',
-        DEBUG_DEVELOPER);
-
+    \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
     return \core_ltix\oauth_helper::convert_from_jwt($typeid, $jwtparam);
 }
 
@@ -3175,7 +3199,7 @@ function lti_log_request($rawbody) {
     if ($tempdir = make_temp_directory('mod_lti', false)) {
         if ($tempfile = tempnam($tempdir, 'mod_lti_request'.date('YmdHis'))) {
             $content  = "Request Headers:\n";
-            foreach (moodle\ltix\OAuthUtil::get_headers() as $header => $value) {
+            foreach (\core_ltix\OAuthUtil::get_headers() as $header => $value) {
                 $content .= "$header: $value\n";
             }
             $content .= "Request Body:\n";
