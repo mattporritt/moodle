@@ -68,7 +68,7 @@ if ($ok) {
     $tool = $DB->get_record('lti_types', array('clientid' => $claims['sub']));
     if ($tool) {
         try {
-            lti_verify_jwt_signature($tool->id, $claims['sub'], $clientassertion);
+            \core_ltix\oauth_helper::verify_jwt_signature($tool->id, $claims['sub'], $clientassertion);
             $ok = true;
         } catch (Exception $e) {
             $error = $e->getMessage();

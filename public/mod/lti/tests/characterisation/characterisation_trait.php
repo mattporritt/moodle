@@ -46,7 +46,6 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  *  - lti_delete_type()          => \core_ltix\helper::delete_type() (step 5, MDL-90303)
  *  - mod_lti_external (WS)      => core_ltix external functions, the mod_lti ones stay as deprecated wrappers (step 5)
  *  - lti_initiate_login()       => \core_ltix\helper::initiate_login() (step 5, MDL-90303)
- *  - jwks_helper (mod_lti)      => \core_ltix\local\ltiopenid\jwks_helper (step 4, MDL-90302)
  *  - mod_lti generator          => core_ltix generator, create_tool_types (step 5, MDL-90303)
  *  - ltiservice_* classes and tool settings => ltixservice_* (step 6, MDL-90827; gradebookservices step 7, MDL-90828)
  *    The lti_* tables and the LTI_* constants keep their names and have no helper.
@@ -276,7 +275,7 @@ trait characterisation_trait {
      * @return array
      */
     protected function lti_platform_key_set(): array {
-        return \mod_lti\local\ltiopenid\jwks_helper::get_jwks();
+        return \core_ltix\local\ltiopenid\jwks_helper::get_jwks();
     }
 
     /**

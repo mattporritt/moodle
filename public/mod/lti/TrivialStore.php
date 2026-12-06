@@ -29,11 +29,8 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 
 debugging(
-    'The mod/lti/TrivialStore.php file is deprecated. The class moved to core_ltix, see ltix/TrivialStore.php.',
+    'The mod/lti/TrivialStore.php file is deprecated. The classes moved to core_ltix, see ltix/TrivialStore.php.',
     DEBUG_DEVELOPER,
 );
 
-require_once($CFG->dirroot . '/mod/lti/OAuth.php');
-require_once($CFG->dirroot . '/ltix/TrivialStore.php');
-
-class_alias(\core_ltix\TrivialOAuthDataStore::class, 'moodle\\mod\\lti\\TrivialOAuthDataStore');
+require_once($CFG->dirroot . '/mod/lti/oauth_aliases.php');

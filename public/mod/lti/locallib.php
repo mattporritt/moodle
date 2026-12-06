@@ -50,12 +50,16 @@
 
 defined('MOODLE_INTERNAL') || die;
 
+use core_ltix\local\ltiopenid\registration_helper;
+use mod_lti\helper;
+
 global $CFG;
 require_once($CFG->dirroot.'/ltix/OAuth.php');
 require_once($CFG->libdir.'/weblib.php');
 require_once($CFG->dirroot . '/course/modlib.php');
 require_once($CFG->dirroot . '/ltix/TrivialStore.php');
 require_once($CFG->dirroot . '/ltix/constants.php');
+require_once($CFG->dirroot . '/mod/lti/oauth_aliases.php');
 
 /**
  * Return the mapping for standard message types to JWT message_type claim.
@@ -267,9 +271,9 @@ function lti_get_launch_data($instance, $nonce = '', $messagetype = 'basic-lti-l
 
     if ((!empty($key) && !empty($secret)) || ($ltiversion === LTI_VERSION_1P3)) {
         if ($ltiversion !== LTI_VERSION_1P3) {
-            $parms = lti_sign_parameters($requestparams, $endpoint, 'POST', $key, $secret);
+            $parms = \core_ltix\oauth_helper::sign_parameters($requestparams, $endpoint, 'POST', $key, $secret);
         } else {
-            $parms = lti_sign_jwt($requestparams, $endpoint, $key, $typeid, $nonce);
+            $parms = \core_ltix\oauth_helper::sign_jwt($requestparams, $endpoint, $key, $typeid, $nonce);
         }
 
         $endpointurl = new \moodle_url($endpoint);
@@ -843,9 +847,9 @@ function lti_build_content_item_selection_request($id, $course, moodle_url $retu
     $requestparams['title'] = $title;
     $requestparams['text'] = $text;
     if (!$islti13) {
-        $signedparams = lti_sign_parameters($requestparams, $toolurlout, 'POST', $key, $secret);
+        $signedparams = \core_ltix\oauth_helper::sign_parameters($requestparams, $toolurlout, 'POST', $key, $secret);
     } else {
-        $signedparams = lti_sign_jwt($requestparams, $toolurlout, $key, $id, $nonce);
+        $signedparams = \core_ltix\oauth_helper::sign_jwt($requestparams, $toolurlout, $key, $id, $nonce);
     }
     $toolurlparams = $toolurl->params();
 

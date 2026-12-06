@@ -33,22 +33,4 @@ debugging(
     DEBUG_DEVELOPER,
 );
 
-require_once($CFG->dirroot . '/ltix/OAuth.php');
-
-foreach ([
-    'OAuthException',
-    'OAuthConsumer',
-    'OAuthToken',
-    'OAuthSignatureMethod',
-    'OAuthSignatureMethod_HMAC',
-    'OAuthSignatureMethod_HMAC_SHA1',
-    'OAuthSignatureMethod_HMAC_SHA256',
-    'OAuthSignatureMethod_PLAINTEXT',
-    'OAuthSignatureMethod_RSA_SHA1',
-    'OAuthRequest',
-    'OAuthServer',
-    'OAuthDataStore',
-    'OAuthUtil',
-] as $classname) {
-    class_alias("core_ltix\\{$classname}", "moodle\\mod\\lti\\{$classname}");
-}
+require_once($CFG->dirroot . '/mod/lti/oauth_aliases.php');

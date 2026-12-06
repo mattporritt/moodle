@@ -29,7 +29,6 @@ require_once($CFG->dirroot . '/mod/lti/servicelib.php');
  *  - /mod/lti/service.php and /mod/lti/services.php => /ltix/service.php and /ltix/services.php (step 6, MDL-90827)
  *  - servicelib.php, required below                 => its core_ltix replacement (step 6, MDL-90827)
  *  - lti_build_sourcedid()                         => \core_ltix\helper::build_sourcedid() (step 5, MDL-90303)
- *  - \moodle\mod\lti\OAuth* classes                => their core_ltix classes (step 4, MDL-90302)
  *
  * The service classes and the response class are named by helpers in characterisation_trait.php, which maps the other names
  * to the step that changes each. Adapt per slice alongside it.
@@ -76,7 +75,7 @@ trait service_calls_trait {
      * @return string
      */
     protected function lti_oauth_namespace(): string {
-        return '\\moodle\\mod\\lti\\';
+        return '\\core_ltix\\';
     }
 
     /**

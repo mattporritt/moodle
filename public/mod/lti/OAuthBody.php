@@ -14,8 +14,6 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace moodle\mod\lti;
-
 /**
  * Deprecated include for the LTI OAuth body functions, which moved to core_ltix.
  *
@@ -25,6 +23,8 @@ namespace moodle\mod\lti;
  * @deprecated since Moodle 6.0
  * @see        \core_ltix\oauth_helper
  */
+
+namespace moodle\mod\lti;
 
 defined('MOODLE_INTERNAL') || die();
 
