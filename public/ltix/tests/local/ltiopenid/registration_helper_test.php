@@ -32,18 +32,17 @@
 // of the Universitat Politecnica de Catalunya http://www.upc.edu
 // Contact info: Marc Alier Forment granludo @ gmail.com or marc.alier @ upc.edu.
 
-namespace mod_lti\local\ltiopenid;
+namespace core_ltix\local\ltiopenid;
 
 /**
  * OpenId LTI Registration library tests
  *
- * @package    mod_lti
+ * @package    core_ltix
  * @copyright  2020 Claude Vervoort, Cengage
  * @author     Claude Vervoort
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-final class registration_test extends \advanced_testcase {
-
+final class registration_helper_test extends \advanced_testcase {
     /**
      * @var string A has-it-all client registration.
      */
@@ -141,7 +140,7 @@ EOD;
     public function test_to_config_full(): void {
         $registration = json_decode($this->registrationfulljson, true);
         $registration['scope'] .= ' https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly';
-        $config = \core_ltix\local\ltiopenid\registration_helper::get()->registration_to_config($registration, 'TheClientId');
+        $config = registration_helper::get()->registration_to_config($registration, 'TheClientId');
         $this->assertEquals('JWK_KEYSET', $config->lti_keytype);
         $this->assertEquals(LTI_VERSION_1P3, $config->lti_ltiversion);
         $this->assertEquals('TheClientId', $config->lti_clientid);
@@ -170,7 +169,7 @@ EOD;
      */
     public function test_to_config_minimal(): void {
         $registration = json_decode($this->registrationminimaljson, true);
-        $config = \core_ltix\local\ltiopenid\registration_helper::get()->registration_to_config($registration, 'TheClientId');
+        $config = registration_helper::get()->registration_to_config($registration, 'TheClientId');
         $this->assertEquals('JWK_KEYSET', $config->lti_keytype);
         $this->assertEquals(LTI_VERSION_1P3, $config->lti_ltiversion);
         $this->assertEquals('TheClientId', $config->lti_clientid);
@@ -198,7 +197,7 @@ EOD;
      */
     public function test_to_config_minimal_with_deeplinking(): void {
         $registration = json_decode($this->registrationminimaldljson, true);
-        $config = \core_ltix\local\ltiopenid\registration_helper::get()->registration_to_config($registration, 'TheClientId');
+        $config = registration_helper::get()->registration_to_config($registration, 'TheClientId');
         $this->assertEquals(1, $config->lti_contentitem);
         $this->assertEmpty($config->lti_toolurl_ContentItemSelectionRequest);
     }
@@ -211,7 +210,7 @@ EOD;
         $this->expectException(\core_ltix\local\ltiopenid\registration_exception::class);
         $this->expectExceptionCode(400);
         unset($registration['initiate_login_uri']);
-        \core_ltix\local\ltiopenid\registration_helper::get()->registration_to_config($registration, 'TheClientId');
+        registration_helper::get()->registration_to_config($registration, 'TheClientId');
     }
 
     /**
@@ -222,7 +221,7 @@ EOD;
         $this->expectException(\core_ltix\local\ltiopenid\registration_exception::class);
         $this->expectExceptionCode(400);
         unset($registration['redirect_uris']);
-        \core_ltix\local\ltiopenid\registration_helper::get()->registration_to_config($registration, 'TheClientId');
+        registration_helper::get()->registration_to_config($registration, 'TheClientId');
     }
 
     /**
@@ -233,7 +232,7 @@ EOD;
         $this->expectException(\core_ltix\local\ltiopenid\registration_exception::class);
         $this->expectExceptionCode(400);
         $registration['jwks_uri'] = '';
-        \core_ltix\local\ltiopenid\registration_helper::get()->registration_to_config($registration, 'TheClientId');
+        registration_helper::get()->registration_to_config($registration, 'TheClientId');
     }
 
     /**
@@ -245,7 +244,7 @@ EOD;
         $this->expectExceptionCode(400);
         unset($registration['https://purl.imsglobal.org/spec/lti-tool-configuration']['domain']);
         unset($registration['https://purl.imsglobal.org/spec/lti-tool-configuration']['target_link_uri']);
-        \core_ltix\local\ltiopenid\registration_helper::get()->registration_to_config($registration, 'TheClientId');
+        registration_helper::get()->registration_to_config($registration, 'TheClientId');
     }
 
     /**
@@ -256,7 +255,7 @@ EOD;
         $this->expectException(\core_ltix\local\ltiopenid\registration_exception::class);
         $this->expectExceptionCode(400);
         $registration['https://purl.imsglobal.org/spec/lti-tool-configuration']['domain'] = 'not.the.right.domain';
-        \core_ltix\local\ltiopenid\registration_helper::get()->registration_to_config($registration, 'TheClientId');
+        registration_helper::get()->registration_to_config($registration, 'TheClientId');
     }
 
     /**
@@ -267,7 +266,7 @@ EOD;
         unset($registration['https://purl.imsglobal.org/spec/lti-tool-configuration']['domain']);
         $this->expectException(\core_ltix\local\ltiopenid\registration_exception::class);
         $this->expectExceptionCode(400);
-        $config = \core_ltix\local\ltiopenid\registration_helper::get()->registration_to_config($registration, 'TheClientId');
+        $config = registration_helper::get()->registration_to_config($registration, 'TheClientId');
     }
 
     /**
@@ -276,7 +275,7 @@ EOD;
     public function test_validation_domain_targetlinkuri_onlydomain(): void {
         $registration = json_decode($this->registrationminimaljson, true);
         unset($registration['https://purl.imsglobal.org/spec/lti-tool-configuration']['target_link_uri']);
-        $config = \core_ltix\local\ltiopenid\registration_helper::get()->registration_to_config($registration, 'TheClientId');
+        $config = registration_helper::get()->registration_to_config($registration, 'TheClientId');
         $this->assertEquals('example.org', $config->lti_tooldomain);
         $this->assertEquals('https://www.example.org', $config->lti_toolurl);
     }
@@ -287,7 +286,7 @@ EOD;
     public function test_config_to_registration(): void {
         $orig = json_decode($this->registrationfulljson, true);
         $orig['scope'] .= ' https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly';
-        $reghelper = \core_ltix\local\ltiopenid\registration_helper::get();
+        $reghelper = registration_helper::get();
         $reg = $reghelper->config_to_registration($reghelper->registration_to_config($orig, 'clid'), 12);
         $this->assertEquals('clid', $reg['client_id']);
         $this->assertEquals($orig['response_types'], $reg['response_types']);
@@ -295,10 +294,10 @@ EOD;
         $this->assertEquals($orig['redirect_uris'], $reg['redirect_uris']);
         $this->assertEquals($orig['jwks_uri'], $reg['jwks_uri']);
         $this->assertEquals($orig['logo_uri'], $reg['logo_uri']);
-        $this->assertEquals('https://purl.imsglobal.org/spec/lti-ags/scope/score '.
-            'https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly '.
-            'https://purl.imsglobal.org/spec/lti-ags/scope/lineitem.readonly '.
-            'https://purl.imsglobal.org/spec/lti-ags/scope/lineitem '.
+        $this->assertEquals('https://purl.imsglobal.org/spec/lti-ags/scope/score ' .
+            'https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly ' .
+            'https://purl.imsglobal.org/spec/lti-ags/scope/lineitem.readonly ' .
+            'https://purl.imsglobal.org/spec/lti-ags/scope/lineitem ' .
             'https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly', $reg['scope']);
         $ltiorig = $orig['https://purl.imsglobal.org/spec/lti-tool-configuration'];
         $lti = $reg['https://purl.imsglobal.org/spec/lti-tool-configuration'];
@@ -324,7 +323,7 @@ EOD;
      */
     public function test_config_to_registration_minimal(): void {
         $orig = json_decode($this->registrationminimaljson, true);
-        $reghelper = \core_ltix\local\ltiopenid\registration_helper::get();
+        $reghelper = registration_helper::get();
         $reg = $reghelper->config_to_registration($reghelper->registration_to_config($orig, 'clid'), 12);
         $this->assertEquals('clid', $reg['client_id']);
         $this->assertEquals($orig['response_types'], $reg['response_types']);
@@ -363,7 +362,7 @@ EOD;
         $type['ltiversion'] = 'LTI-1p0';
         $type['icon'] = 'https://base.test.url/icon.png';
 
-        $reg = \core_ltix\local\ltiopenid\registration_helper::get()->config_to_registration((object)$config, $type['id'], (object)$type);
+        $reg = registration_helper::get()->config_to_registration((object)$config, $type['id'], (object)$type);
         $this->assertFalse(isset($reg['client_id']));
         $this->assertFalse(isset($reg['initiate_login_uri']));
         $this->assertEquals($type['name'], $reg['client_name']);
@@ -376,7 +375,7 @@ EOD;
         $oauth = $lti['oauth_consumer'];
         $this->assertEquals('testkey', $oauth['key']);
         $this->assertFalse(empty($oauth['nonce']));
-        $this->assertEquals(hash('sha256', 'testkeytestp@ssw0rd'.$oauth['nonce']), $oauth['sign']);
+        $this->assertEquals(hash('sha256', 'testkeytestp@ssw0rd' . $oauth['nonce']), $oauth['sign']);
         $this->assertTrue(in_array('iss', $lti['claims']));
         $this->assertTrue(in_array('sub', $lti['claims']));
         $this->assertTrue(in_array('email', $lti['claims']));
@@ -406,7 +405,7 @@ EOD;
         $toolproxy['guid'] = 'lti2guidtest';
         $toolproxy['secret'] = 'peM7YDx420bo';
 
-        $reghelper = $this->getMockBuilder(\core_ltix\local\ltiopenid\registration_helper::class)
+        $reghelper = $this->getMockBuilder(registration_helper::class)
             ->onlyMethods(['get_tool_proxy'])
             ->getMock();
         $map = [[$toolproxy['id'], $toolproxy]];
@@ -424,7 +423,7 @@ EOD;
         $oauth = $lti['oauth_consumer'];
         $this->assertEquals('lti2guidtest', $toolproxy['guid']);
         $this->assertFalse(empty($oauth['nonce']));
-        $this->assertEquals(hash('sha256', 'lti2guidtestpeM7YDx420bo'.$oauth['nonce']), $oauth['sign']);
+        $this->assertEquals(hash('sha256', 'lti2guidtestpeM7YDx420bo' . $oauth['nonce']), $oauth['sign']);
         $this->assertTrue(in_array('iss', $lti['claims']));
         $this->assertTrue(in_array('sub', $lti['claims']));
         $this->assertFalse(in_array('email', $lti['claims']));

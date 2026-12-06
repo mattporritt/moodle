@@ -35,7 +35,6 @@ defined('MOODLE_INTERNAL') || die();
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class clean_access_tokens extends scheduled_task {
-
     /**
      * Get a descriptive name for this task (shown to admins).
      *
