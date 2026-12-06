@@ -25,12 +25,10 @@
 
 defined('MOODLE_INTERNAL') || die;
 
-require_once($CFG->dirroot.'/ltix/OAuthBody.php');
 require_once($CFG->dirroot.'/mod/lti/locallib.php');
 require_once($CFG->dirroot.'/ltix/constants.php');
 
 // TODO: Switch to core oauthlib once implemented - MDL-30149.
-use moodle\ltix as lti;
 
 define('LTI_ITEM_TYPE', 'mod');
 define('LTI_ITEM_MODULE', 'lti');
@@ -257,7 +255,7 @@ function lti_verify_message($key, $sharedsecrets, $body, $headers = null) {
 
         try {
             // TODO: Switch to core oauthlib once implemented - MDL-30149.
-            lti\handle_oauth_body_post($key, $secret, $body, $headers);
+            \core_ltix\oauth_helper::handle_oauth_body_post($key, $secret, $body, $headers);
         } catch (Exception $e) {
             debugging('LTI message verification failed: '.$e->getMessage());
             $signaturefailed = true;
