@@ -1,0 +1,16 @@
+issueNumber: MDL-90302
+notes:
+  core_ltix:
+    - message: >-
+        The LTI OAuth implementation, JWT signing, ltiopenid classes, LTI_*
+        constants, platform private key and access token cleanup task moved from
+        mod_lti to core_ltix. The OAuth classes are in the core_ltix namespace
+        (ltix/OAuth.php, ltix/TrivialStore.php), the signing and JWT functions
+        are in core_ltix\oauth_helper, the constants are in ltix/constants.php
+        (names and values unchanged) and the ltiopenid classes are in
+        core_ltix\local\ltiopenid. The key id and private key are stored in the
+        core_ltix config instead of mod_lti, and upgrade moves an existing key,
+        so the published key set does not change. The clean_access_tokens task
+        is now core_ltix\task\clean_access_tokens; a custom schedule for the old
+        task is not carried over.
+      type: changed

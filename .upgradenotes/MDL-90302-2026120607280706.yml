@@ -1,0 +1,17 @@
+issueNumber: MDL-90302
+notes:
+  mod_lti:
+    - message: >-
+        The mod_lti functions lti_sign_parameters(), lti_sign_jwt(),
+        lti_verify_oauth_signature(), lti_verify_with_keyset(),
+        lti_verify_jwt_signature(), lti_convert_from_jwt(),
+        lti_get_jwt_claim_mapping(), lti_get_jwt_message_type_mapping() and
+        mod_lti_verify_private_key(), the mod_lti\local\ltiopenid\jwks_helper
+        and registration_helper classes, and the mod/lti/OAuth.php,
+        TrivialStore.php and OAuthBody.php include files are deprecated. Use
+        core_ltix\oauth_helper, core_ltix\local\ltiopenid and the OAuth classes
+        in the core_ltix namespace instead. mod_lti\task\clean_access_tokens and
+        mod_lti\local\ltiopenid\registration_exception are renamed to their
+        core_ltix equivalents. The mod_lti keyset cache definition is deprecated
+        and unused.
+      type: deprecated
