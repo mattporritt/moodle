@@ -212,4 +212,16 @@ final class deprecated_oauth_test extends \advanced_testcase {
         $this->assertFalse(\moodle\mod\lti\get_oauth_key_from_headers());
         $this->assertDebuggingCalled();
     }
+
+    /**
+     * The alias include must not overwrite variables of the including scope.
+     *
+     * Backup includes subplugin files inside a method that uses $classname.
+     */
+    public function test_alias_include_keeps_caller_variables(): void {
+        global $CFG;
+        $classname = 'backup_example_subplugin';
+        include($CFG->dirroot . '/mod/lti/oauth_aliases.php');
+        $this->assertSame('backup_example_subplugin', $classname);
+    }
 }

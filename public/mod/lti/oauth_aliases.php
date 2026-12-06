@@ -32,25 +32,27 @@ global $CFG;
 require_once($CFG->dirroot . '/ltix/OAuth.php');
 require_once($CFG->dirroot . '/ltix/TrivialStore.php');
 
-foreach (
-    [
-    'OAuthException',
-    'OAuthConsumer',
-    'OAuthToken',
-    'OAuthSignatureMethod',
-    'OAuthSignatureMethod_HMAC',
-    'OAuthSignatureMethod_HMAC_SHA1',
-    'OAuthSignatureMethod_HMAC_SHA256',
-    'OAuthSignatureMethod_PLAINTEXT',
-    'OAuthSignatureMethod_RSA_SHA1',
-    'OAuthRequest',
-    'OAuthServer',
-    'OAuthDataStore',
-    'OAuthUtil',
-    'TrivialOAuthDataStore',
-    ] as $classname
-) {
-    if (!class_exists("moodle\\mod\\lti\\{$classname}", false)) {
-        class_alias("core_ltix\\{$classname}", "moodle\\mod\\lti\\{$classname}");
+(function (): void {
+    foreach (
+        [
+        'OAuthException',
+        'OAuthConsumer',
+        'OAuthToken',
+        'OAuthSignatureMethod',
+        'OAuthSignatureMethod_HMAC',
+        'OAuthSignatureMethod_HMAC_SHA1',
+        'OAuthSignatureMethod_HMAC_SHA256',
+        'OAuthSignatureMethod_PLAINTEXT',
+        'OAuthSignatureMethod_RSA_SHA1',
+        'OAuthRequest',
+        'OAuthServer',
+        'OAuthDataStore',
+        'OAuthUtil',
+        'TrivialOAuthDataStore',
+        ] as $classname
+    ) {
+        if (!class_exists("moodle\\mod\\lti\\{$classname}", false)) {
+            class_alias("core_ltix\\{$classname}", "moodle\\mod\\lti\\{$classname}");
+        }
     }
-}
+})();
