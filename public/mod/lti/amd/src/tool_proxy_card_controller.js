@@ -172,7 +172,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/templates', 'mod_lti/t
         str.get_strings([
                 {
                     key: 'delete',
-                    component: 'mod_lti'
+                    component: 'core_ltix'
                 },
                 {
                     key: 'delete_confirmation',
@@ -180,7 +180,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/templates', 'mod_lti/t
                 },
                 {
                     key: 'delete',
-                    component: 'mod_lti'
+                    component: 'core_ltix'
                 },
                 {
                     key: 'cancel',
