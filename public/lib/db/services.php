@@ -3363,7 +3363,7 @@ $functions = array(
         'ajax'          => true,
     ],
     'core_ltix_get_tool_types_and_proxies' => [
-        'classname'     => 'mod_lti\external\get_tool_types_and_proxies',
+        'classname'     => 'core_ltix\external\get_tool_types_and_proxies',
         'methodname'    => 'execute',
         'description'   => 'Get a list of the tool types and tool proxies',
         'type'          => 'read',
@@ -3371,7 +3371,7 @@ $functions = array(
         'ajax'          => true,
     ],
     'core_ltix_get_tool_types_and_proxies_count' => [
-        'classname'     => 'mod_lti\external\get_tool_types_and_proxies_count',
+        'classname'     => 'core_ltix\external\get_tool_types_and_proxies_count',
         'methodname'    => 'execute',
         'description'   => 'Get total number of the tool types and tool proxies',
         'type'          => 'read',
@@ -3400,14 +3400,14 @@ $functions = array(
         'ajax'          => true,
     ],
     'core_ltix_delete_course_tool_type' => [
-        'classname'     => 'mod_lti\external\delete_course_tool_type',
+        'classname'     => 'core_ltix\external\delete_course_tool_type',
         'description'   => 'Delete a course tool type',
         'type'          => 'write',
         'capabilities'  => 'mod/lti:addcoursetool',
         'ajax'          => true,
     ],
     'core_ltix_toggle_showinactivitychooser' => [
-        'classname'     => 'mod_lti\external\toggle_showinactivitychooser',
+        'classname'     => 'core_ltix\external\toggle_showinactivitychooser',
         'description'   => 'Toggle showinactivitychooser for a tool type in a course',
         'type'          => 'write',
         'capabilities'  => 'mod/lti:addcoursetool',

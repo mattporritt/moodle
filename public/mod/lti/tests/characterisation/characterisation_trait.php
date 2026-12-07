@@ -309,7 +309,7 @@ trait characterisation_trait {
      * @param bool $show whether to show it.
      */
     protected function lti_set_chooser_visibility(int $typeid, int $courseid, bool $show): void {
-        \mod_lti\local\types_helper::override_type_showinactivitychooser(
+        \core_ltix\helper::override_type_showinactivitychooser(
             $typeid,
             $courseid,
             \core\context\course::instance($courseid),

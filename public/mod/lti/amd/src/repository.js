@@ -36,7 +36,7 @@ export const toggleShowInActivityChooser = (
     courseid,
     showinactivitychooser,
 ) => Ajax.call([{
-    methodname: 'mod_lti_toggle_showinactivitychooser',
+    methodname: 'core_ltix_toggle_showinactivitychooser',
     args: {
         tooltypeid,
         courseid,

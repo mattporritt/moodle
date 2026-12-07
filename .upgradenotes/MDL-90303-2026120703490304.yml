@@ -13,6 +13,9 @@ notes:
         activity's own module. The tool type edit form moved from
         mod_lti_edit_types_form to core_ltix\form\edit_types and has no
         deprecated stub. The unknown_service_api_called event and the service
-        exception handler moved to core_ltix. The LTI strings used by the moved code moved from mod_lti to
-        core_ltix.
+        exception handler moved to core_ltix. The LTI strings used by the moved
+        code moved from mod_lti to core_ltix. The repost_crosssite_page output
+        class and its template moved to core_ltix\output and
+        core_ltix/repost_crosssite. mod_lti\output\repost_crosssite_page
+        extends the core_ltix class.
       type: changed

@@ -277,7 +277,7 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/templates', 'mod_lti/e
      */
     var getRegistrationRequest = function(id) {
         var request = {
-            methodname: 'mod_lti_get_tool_proxy_registration_request',
+            methodname: 'core_ltix_get_tool_proxy_registration_request',
             args: {
                 id: id
             }

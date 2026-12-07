@@ -13,5 +13,8 @@ notes:
         mod_lti\local\types_helper methods are deprecated in favour of the
         core_ltix\external classes, core_ltix\event\unknown_service_api_called
         and core_ltix\helper. mod_lti_edit_types_form is removed. Use
-        core_ltix\form\edit_types instead.
+        core_ltix\form\edit_types instead. The 30 mod_lti language strings that
+        moved to core_ltix are deprecated in mod/lti/lang/en/deprecated.txt. The
+        mod_lti_* AJAX web service names are no longer called by Moodle. Use the
+        core_ltix_* names.
       type: deprecated

@@ -37,7 +37,7 @@ define(['core/ajax', 'core/notification'], function(ajax, notification) {
          */
         query: function(args) {
             var request = {
-                methodname: 'mod_lti_get_tool_types',
+                methodname: 'core_ltix_get_tool_types',
                 args: args || {}
             };
 
@@ -63,7 +63,7 @@ define(['core/ajax', 'core/notification'], function(ajax, notification) {
          */
         create: function(args) {
             var request = {
-                methodname: 'mod_lti_create_tool_type',
+                methodname: 'core_ltix_create_tool_type',
                 args: args
             };
 
@@ -85,7 +85,7 @@ define(['core/ajax', 'core/notification'], function(ajax, notification) {
          */
         update: function(args) {
             var request = {
-                methodname: 'mod_lti_update_tool_type',
+                methodname: 'core_ltix_update_tool_type',
                 args: args
             };
 
@@ -106,7 +106,7 @@ define(['core/ajax', 'core/notification'], function(ajax, notification) {
          */
         'delete': function(id) {
             var request = {
-                methodname: 'mod_lti_delete_tool_type',
+                methodname: 'core_ltix_delete_tool_type',
                 args: {
                     id: id
                 }
@@ -144,7 +144,7 @@ define(['core/ajax', 'core/notification'], function(ajax, notification) {
          */
         isCartridge: function(url) {
             var request = {
-                methodname: 'mod_lti_is_cartridge',
+                methodname: 'core_ltix_is_cartridge',
                 args: {
                     url: url
                 }

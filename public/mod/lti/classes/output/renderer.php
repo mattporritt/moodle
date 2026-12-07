@@ -81,7 +81,7 @@ class renderer extends plugin_renderer_base {
      */
     public function render_repost_crosssite_page(repost_crosssite_page $page): string {
         $data = $page->export_for_template($this);
-        return parent::render_from_template('mod_lti/repost_crosssite', $data);
+        return parent::render_from_template('core_ltix/repost_crosssite', $data);
     }
 
     /**

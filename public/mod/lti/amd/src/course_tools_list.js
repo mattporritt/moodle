@@ -64,7 +64,7 @@ export const init = () => {
                 const pendingPromise = new Pending('mod_lti/course_tools:delete');
 
                 const request = {
-                    methodname: 'mod_lti_delete_course_tool_type',
+                    methodname: 'core_ltix_delete_course_tool_type',
                     args: {tooltypeid: courseToolDelete.dataset.courseToolId}
                 };
                 return Ajax.call([request])[0]
