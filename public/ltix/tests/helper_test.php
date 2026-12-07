@@ -43,27 +43,96 @@ require_once($CFG->dirroot . '/ltix/tests/lti_testcase.php');
 /**
  * Tool helper tests.
  *
+ * @coversDefaultClass \core_ltix\helper
  * @package    core_ltix
  * @author     Alex Morris <alex.morris@catalyst.net.nz>
  * @copyright  2023 onwards Catalyst IT
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @coversDefaultClass \core_ltix\tool_helper
  */
 final class helper_test extends lti_testcase {
-
     /**
-     * @covers ::lti_split_parameters()
-     *
      * Test the split parameters function
+     * @covers ::split_parameters
      */
     public function test_split_parameters(): void {
-        $this->assertEquals(helper::split_parameters(''), array());
-        $this->assertEquals(helper::split_parameters('a=1'), array('a' => '1'));
-        $this->assertEquals(helper::split_parameters("a=1\nb=2"), array('a' => '1', 'b' => '2'));
-        $this->assertEquals(helper::split_parameters("a=1\n\rb=2"), array('a' => '1', 'b' => '2'));
-        $this->assertEquals(helper::split_parameters("a=1\r\nb=2"), array('a' => '1', 'b' => '2'));
+        $this->assertEquals(helper::split_parameters(''), []);
+        $this->assertEquals(helper::split_parameters('a=1'), ['a' => '1']);
+        $this->assertEquals(helper::split_parameters("a=1\nb=2"), ['a' => '1', 'b' => '2']);
+        $this->assertEquals(helper::split_parameters("a=1\n\rb=2"), ['a' => '1', 'b' => '2']);
+        $this->assertEquals(helper::split_parameters("a=1\r\nb=2"), ['a' => '1', 'b' => '2']);
     }
 
+    /**
+     * Run a callback with every PHP warning and notice turned into an exception.
+     *
+     * PHPUnit only reports a warning raised by the code under test, it does not fail the test.
+     *
+     * @param callable $callback The code to run.
+     * @return mixed What the callback returns.
+     */
+    private function without_php_warnings(callable $callback): mixed {
+        set_error_handler(static function (int $errno, string $errstr, string $errfile, int $errline): bool {
+            if (!(error_reporting() & $errno)) {
+                // Silenced with the @ operator.
+                return false;
+            }
+            throw new \ErrorException($errstr, 0, $errno, $errfile, $errline);
+        });
+        $reporting = error_reporting(E_ALL);
+        try {
+            return $callback();
+        } finally {
+            error_reporting($reporting);
+            restore_error_handler();
+        }
+    }
+
+    /**
+     * An activity with no tool type has no tool, so splitting its custom parameters must not read the tool.
+     *
+     * @covers ::split_custom_parameters
+     */
+    public function test_split_custom_parameters_without_tool(): void {
+        $this->resetAfterTest();
+
+        $custom = $this->without_php_warnings(
+            fn() => helper::split_custom_parameters(null, null, [], "x=1\nReview:Chapter=2", false)
+        );
+
+        // Not an LTI 2 or LTI 1.3 launch, so only the mapped key name is sent.
+        $this->assertSame(['custom_x' => '1', 'custom_review_chapter' => '2'], $custom);
+    }
+
+    /**
+     * The launch data of an activity with no tool type is built without a PHP warning.
+     *
+     * @covers ::get_launch_data
+     * @covers ::build_custom_parameters
+     */
+    public function test_get_launch_data_for_activity_without_tool_type(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $this->getDataGenerator()->create_module('lti', [
+            'course' => $course->id,
+            'toolurl' => 'https://example.com/tool',
+            'resourcekey' => 'key',
+            'password' => 'secret',
+            'instructorcustomparameters' => "Review:Chapter=2\nx=1",
+        ]);
+
+        [, $params] = $this->without_php_warnings(fn() => helper::get_launch_data($instance));
+
+        $this->assertSame('2', $params['custom_review_chapter']);
+        $this->assertSame('1', $params['custom_x']);
+        $this->assertArrayNotHasKey('custom_Review:Chapter', $params);
+    }
+
+    /**
+     * Test split_custom_parameters.
+     * @covers ::split_custom_parameters
+     */
     public function test_split_custom_parameters(): void {
         $this->resetAfterTest();
 
@@ -71,35 +140,51 @@ final class helper_test extends lti_testcase {
         $tool->enabledcapability = '';
         $tool->parameter = '';
         $tool->ltiversion = 'LTI-1p0';
-        $this->assertEquals(helper::split_custom_parameters(null, $tool, array(), "x=1\ny=2", false),
-            array('custom_x' => '1', 'custom_y' => '2'));
+        $this->assertEquals(
+            helper::split_custom_parameters(null, $tool, [], "x=1\ny=2", false),
+            ['custom_x' => '1', 'custom_y' => '2']
+        );
 
         // Check params with caps.
-        $this->assertEquals(helper::split_custom_parameters(null, $tool, array(), "X=1", true),
-            array('custom_x' => '1', 'custom_X' => '1'));
+        $this->assertEquals(
+            helper::split_custom_parameters(null, $tool, [], "X=1", true),
+            ['custom_x' => '1', 'custom_X' => '1']
+        );
 
         // Removed repeat of previous test with a semicolon separator.
 
-        $this->assertEquals(helper::split_custom_parameters(null, $tool, array(), 'Review:Chapter=1.2.56', true),
-            array(
+        $this->assertEquals(
+            helper::split_custom_parameters(null, $tool, [], 'Review:Chapter=1.2.56', true),
+            [
                 'custom_review_chapter' => '1.2.56',
-                'custom_Review:Chapter' => '1.2.56'));
+            'custom_Review:Chapter' => '1.2.56']
+        );
 
-        $this->assertEquals(helper::split_custom_parameters(null, $tool, array(),
-            'Complex!@#$^*(){}[]KEY=Complex!@#$^*;(){}[]½Value', true),
-            array(
+        $this->assertEquals(
+            helper::split_custom_parameters(
+                null,
+                $tool,
+                [],
+                'Complex!@#$^*(){}[]KEY=Complex!@#$^*;(){}[]½Value',
+                true
+            ),
+            [
                 'custom_complex____________key' => 'Complex!@#$^*;(){}[]½Value',
-                'custom_Complex!@#$^*(){}[]KEY' => 'Complex!@#$^*;(){}[]½Value'));
+            'custom_Complex!@#$^*(){}[]KEY' => 'Complex!@#$^*;(){}[]½Value']
+        );
 
         // Test custom parameter that returns $USER property.
-        $user = $this->getDataGenerator()->create_user(array('middlename' => 'SOMETHING'));
+        $user = $this->getDataGenerator()->create_user(['middlename' => 'SOMETHING']);
         $this->setUser($user);
-        $this->assertEquals(array('custom_x' => '1', 'custom_y' => 'SOMETHING'),
-            helper::split_custom_parameters(null, $tool, array(), "x=1\ny=\$Person.name.middle", false));
+        $this->assertEquals(
+            ['custom_x' => '1', 'custom_y' => 'SOMETHING'],
+            helper::split_custom_parameters(null, $tool, [], "x=1\ny=\$Person.name.middle", false)
+        );
     }
 
     /**
      * Test convert_content_items().
+     * @covers ::convert_content_items
      */
     public function test_convert_content_items(): void {
         $contentitems = [];
@@ -108,7 +193,7 @@ final class helper_test extends lti_testcase {
             'url' => 'http://example.com/messages/launch',
             'title' => 'Test title',
             'text' => 'Test text',
-            'iframe' => []
+            'iframe' => [],
         ];
         $contentitems[] = [
             'type' => 'ltiResourceLink',
@@ -117,9 +202,9 @@ final class helper_test extends lti_testcase {
             'text' => 'Test text2',
             'iframe' => [
                 'height' => 200,
-                'width' => 300
+                'width' => 300,
             ],
-            'window' => []
+            'window' => [],
         ];
         $contentitems[] = [
             'type' => 'ltiResourceLink',
@@ -128,8 +213,8 @@ final class helper_test extends lti_testcase {
             'text' => 'Test text3',
             'window' => [
                 'targetName' => 'test-win',
-                'height' => 400
-            ]
+                'height' => 400,
+            ],
         ];
 
         $contentitems = json_encode($contentitems);
@@ -185,6 +270,7 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test adding a single gradable item through content item.
+     * @covers ::tool_configuration_from_content_item
      */
     public function test_tool_configuration_from_content_item_single_gradable(): void {
         $this->resetAfterTest();
@@ -205,18 +291,20 @@ final class helper_test extends lti_testcase {
             'lineItem' => [
                 'resourceId' => 'r12345',
                 'tag' => 'final',
-                'scoreMaximum' => 10.0
+                'scoreMaximum' => 10.0,
             ],
-            'frame' => []
+            'frame' => [],
         ];
         $contentitemsjson13 = json_encode($contentitems);
         $json11 = helper::convert_content_items($contentitemsjson13);
 
-        $config = helper::tool_configuration_from_content_item($typeid,
+        $config = helper::tool_configuration_from_content_item(
+            $typeid,
             'ContentItemSelection',
             $type->ltiversion,
             'ConsumerKey',
-            $json11);
+            $json11
+        );
 
         $this->assertEquals($contentitems[0]['url'], $config->toolurl);
         $this->assertEquals(LTI_SETTING_ALWAYS, $config->instructorchoiceacceptgrades);
@@ -228,9 +316,8 @@ final class helper_test extends lti_testcase {
     }
 
     /**
-     * @covers ::tool_configuration_from_content_item()
-     *
      * Test adding a single gradable item through content item with an empty subreview url.
+     * @covers ::tool_configuration_from_content_item
      */
     public function test_tool_configuration_from_content_item_single_gradable_subreview_default_emptyurl(): void {
         $this->resetAfterTest();
@@ -253,28 +340,29 @@ final class helper_test extends lti_testcase {
                 'tag' => 'final',
                 'scoreMaximum' => 10.0,
                 'submissionReview' => [
-                    'url' => ''
-                ]
+                    'url' => '',
+                ],
             ],
-            'frame' => []
+            'frame' => [],
         ];
         $contentitemsjson13 = json_encode($contentitems);
         $json11 = helper::convert_content_items($contentitemsjson13);
 
-        $config = helper::tool_configuration_from_content_item($typeid,
+        $config = helper::tool_configuration_from_content_item(
+            $typeid,
             'ContentItemSelection',
             $type->ltiversion,
             'ConsumerKey',
-            $json11);
+            $json11
+        );
 
         $this->assertEquals('DEFAULT', $config->lineitemsubreviewurl);
         $this->assertEquals('', $config->lineitemsubreviewparams);
     }
 
     /**
-     * @covers ::tool_configuration_from_content_item()
-     *
      * Test adding a single gradable item through content item.
+     * @covers ::tool_configuration_from_content_item
      */
     public function test_tool_configuration_from_content_item_single_gradable_subreview_default(): void {
         $this->resetAfterTest();
@@ -296,18 +384,20 @@ final class helper_test extends lti_testcase {
                 'resourceId' => 'r12345',
                 'tag' => 'final',
                 'scoreMaximum' => 10.0,
-                'submissionReview' => []
+                'submissionReview' => [],
             ],
-            'frame' => []
+            'frame' => [],
         ];
         $contentitemsjson13 = json_encode($contentitems);
         $json11 = helper::convert_content_items($contentitemsjson13);
 
-        $config = helper::tool_configuration_from_content_item($typeid,
+        $config = helper::tool_configuration_from_content_item(
+            $typeid,
             'ContentItemSelection',
             $type->ltiversion,
             'ConsumerKey',
-            $json11);
+            $json11
+        );
 
         $this->assertEquals($contentitems[0]['url'], $config->toolurl);
         $this->assertEquals(LTI_SETTING_ALWAYS, $config->instructorchoiceacceptgrades);
@@ -321,6 +411,7 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test adding multiple gradable items through content item.
+     * @covers ::tool_configuration_from_content_item
      */
     public function test_tool_configuration_from_content_item_multiple(): void {
         $this->resetAfterTest();
@@ -341,9 +432,9 @@ final class helper_test extends lti_testcase {
             'text' => 'Test text',
             'icon' => [
                 'url' => 'http://lti.example.com/image.jpg',
-                'width' => 100
+                'width' => 100,
             ],
-            'frame' => []
+            'frame' => [],
         ];
         $contentitems[] = [
             'type' => 'ltiResourceLink',
@@ -355,21 +446,23 @@ final class helper_test extends lti_testcase {
                 'scoreMaximum' => 10.0,
                 'submissionReview' => [
                     'url' => 'https://testsub.url',
-                    'custom' => ['a' => 'b']
-                ]
+                    'custom' => ['a' => 'b'],
+                ],
             ],
-            'frame' => []
+            'frame' => [],
         ];
         $contentitemsjson13 = json_encode($contentitems);
         $json11 = helper::convert_content_items($contentitemsjson13);
 
-        $config = helper::tool_configuration_from_content_item($typeid,
+        $config = helper::tool_configuration_from_content_item(
+            $typeid,
             'ContentItemSelection',
             $type->ltiversion,
             'ConsumerKey',
-            $json11);
+            $json11
+        );
         $this->assertNotNull($config->multiple);
-        $this->assertEquals(2, count( $config->multiple ));
+        $this->assertEquals(2, count($config->multiple));
         $this->assertEquals($contentitems[0]['title'], $config->multiple[0]->name);
         $this->assertEquals($contentitems[0]['url'], $config->multiple[0]->toolurl);
         $this->assertEquals(LTI_SETTING_NEVER, $config->multiple[0]->instructorchoiceacceptgrades);
@@ -384,6 +477,7 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test adding a single non gradable item through content item.
+     * @covers ::tool_configuration_from_content_item
      */
     public function test_tool_configuration_from_content_item_single(): void {
         $this->resetAfterTest();
@@ -403,26 +497,31 @@ final class helper_test extends lti_testcase {
             'text' => 'Test text',
             'icon' => [
                 'url' => 'http://lti.example.com/image.jpg',
-                'width' => 100
+                'width' => 100,
             ],
-            'frame' => []
+            'frame' => [],
         ];
         $contentitemsjson13 = json_encode($contentitems);
         $json11 = helper::convert_content_items($contentitemsjson13);
 
-        $config = helper::tool_configuration_from_content_item($typeid,
+        $config = helper::tool_configuration_from_content_item(
+            $typeid,
             'ContentItemSelection',
             $type->ltiversion,
             'ConsumerKey',
-            $json11);
+            $json11
+        );
         $this->assertEquals($contentitems[0]['title'], $config->name);
         $this->assertEquals($contentitems[0]['text'], $config->introeditor['text']);
         $this->assertEquals($contentitems[0]['url'], $config->toolurl);
         $this->assertEquals($contentitems[0]['icon']['url'], $config->icon);
         $this->assertEquals(LTI_SETTING_NEVER, $config->instructorchoiceacceptgrades);
-
     }
 
+    /**
+     * Test ensure_url_is_https().
+     * @covers ::ensure_url_is_https
+     */
     public function test_ensure_url_is_https(): void {
         $this->assertEquals('https://moodle.org', helper::ensure_url_is_https('http://moodle.org'));
         $this->assertEquals('https://moodle.org', helper::ensure_url_is_https('moodle.org'));
@@ -430,7 +529,8 @@ final class helper_test extends lti_testcase {
     }
 
     /**
-     * Test lti_get_url_thumbprint against various URLs
+     * Test lti_get_url_thumbprint against various URLs.
+     * @covers ::get_url_thumbprint
      */
     public function test_get_url_thumbprint(): void {
         // Note: trailing and double slash are expected right now.  Must evaluate if it must be removed at some point.
@@ -457,42 +557,42 @@ final class helper_test extends lti_testcase {
                 'baseurl' => 'https://example.com/i/am/?where=here',
                 'tooldomain' => 'example.com',
                 'state' => LTI_TOOL_STATE_CONFIGURED,
-                'course' => SITEID
+                'course' => SITEID,
             ],
             (object) [
                 'name' => 'There',
                 'baseurl' => 'https://example.com/i/am/?where=there',
                 'tooldomain' => 'example.com',
                 'state' => LTI_TOOL_STATE_CONFIGURED,
-                'course' => SITEID
+                'course' => SITEID,
             ],
             (object) [
                 'name' => 'Not here',
                 'baseurl' => 'https://example.com/i/am/?where=not/here',
                 'tooldomain' => 'example.com',
                 'state' => LTI_TOOL_STATE_CONFIGURED,
-                'course' => SITEID
+                'course' => SITEID,
             ],
             (object) [
                 'name' => 'Here',
                 'baseurl' => 'https://example.com/i/am/',
                 'tooldomain' => 'example.com',
                 'state' => LTI_TOOL_STATE_CONFIGURED,
-                'course' => SITEID
+                'course' => SITEID,
             ],
             (object) [
                 'name' => 'Here',
                 'baseurl' => 'https://example.com/i/was',
                 'tooldomain' => 'example.com',
                 'state' => LTI_TOOL_STATE_CONFIGURED,
-                'course' => SITEID
+                'course' => SITEID,
             ],
             (object) [
                 'name' => 'Here',
                 'baseurl' => 'https://badexample.com/i/am/?where=here',
                 'tooldomain' => 'badexample.com',
                 'state' => LTI_TOOL_STATE_CONFIGURED,
-                'course' => SITEID
+                'course' => SITEID,
             ],
         ];
 
@@ -523,29 +623,30 @@ final class helper_test extends lti_testcase {
             ],
             [
                 'url' => 'https://nomatch.com/i/am/',
-                'expected' => null
+                'expected' => null,
             ],
             [
                 'url' => 'https://example.com',
-                'expected' => null
+                'expected' => null,
             ],
             [
                 'url' => 'https://example.com/i/am/?where=unknown',
-                'expected' => $tools[3]
-            ]
+                'expected' => $tools[3],
+            ],
         ];
 
         // Construct the final array as required by the provider API. Each row
         // of the array contains the URL to test, the expected tool, and
         // the complete list of tools.
-        return array_map(function($data) use ($tools) {
+        return array_map(function ($data) use ($tools) {
             return [$data['url'], $data['expected'], $tools];
         }, $data);
     }
 
     /**
-     * Test get_best_tool_by_url.
+     * Test get_best_tool_by_url().
      *
+     * @covers ::get_best_tool_by_url
      * @dataProvider get_best_tool_by_url_provider
      * @param string $url The URL to test.
      * @param object $expected The expected tool matching the URL.
@@ -557,9 +658,8 @@ final class helper_test extends lti_testcase {
     }
 
     /**
-     * @covers ::get_tools_by_domain()
-     *
      * Test get_tools_by_domain.
+     * @covers ::get_tools_by_domain
      */
     public function test_get_tools_by_domain(): void {
         $this->resetAfterTest();
@@ -573,7 +673,7 @@ final class helper_test extends lti_testcase {
             'description' => 'Good example description',
             'tooldomain' => 'example.com',
             'baseurl' => 'https://example.com/i/am/?where=here',
-            'state' => LTI_TOOL_STATE_CONFIGURED
+            'state' => LTI_TOOL_STATE_CONFIGURED,
         ]);
 
         // Create a tool type with bad domain.
@@ -582,7 +682,7 @@ final class helper_test extends lti_testcase {
             'description' => 'Bad example description',
             'tooldomain' => 'badexample.com',
             'baseurl' => 'https://badexample.com/i/am/?where=here',
-            'state' => LTI_TOOL_STATE_CONFIGURED
+            'state' => LTI_TOOL_STATE_CONFIGURED,
         ]);
 
         $records = helper::get_tools_by_domain('example.com', LTI_TOOL_STATE_CONFIGURED);
@@ -594,9 +694,8 @@ final class helper_test extends lti_testcase {
     }
 
     /**
-     * @covers ::get_tools_by_domain()
-     *
-     * Test test_get_tools_by_domain_restrict_types_category.
+     * Test test_get_tools_by_domain using course category restrictions.
+     * @covers ::get_tools_by_domain
      */
     public function test_get_tools_by_domain_restrict_types_category(): void {
         $this->resetAfterTest();
@@ -617,7 +716,7 @@ final class helper_test extends lti_testcase {
             'tooldomain' => 'exampleone.com',
             'baseurl' => 'https://exampleone.com/tool/1',
             'state' => LTI_TOOL_STATE_CONFIGURED,
-            'lti_coursecategories' => $coursecat1->id
+            'lti_coursecategories' => $coursecat1->id,
         ]);
 
         // Create another tool type using the same domain, restricted to category2.
@@ -627,7 +726,7 @@ final class helper_test extends lti_testcase {
             'tooldomain' => 'exampleone.com',
             'baseurl' => 'https://exampleone.com/tool/2',
             'state' => LTI_TOOL_STATE_CONFIGURED,
-            'lti_coursecategories' => $coursecat2->id
+            'lti_coursecategories' => $coursecat2->id,
         ]);
 
         // Create a tool type with domain restricting to a category2.
@@ -637,7 +736,7 @@ final class helper_test extends lti_testcase {
             'tooldomain' => 'exampletwo.com',
             'baseurl' => 'https://exampletwo.com/tool/3',
             'state' => LTI_TOOL_STATE_CONFIGURED,
-            'lti_coursecategories' => $coursecat2->id
+            'lti_coursecategories' => $coursecat2->id,
         ]);
 
         // Get tool types for domain 'exampleone' in course 1 and verify only the one result under course category 1 is included.
@@ -661,6 +760,10 @@ final class helper_test extends lti_testcase {
         $this->assertCount(0, $records);
     }
 
+    /**
+     * Test get_course_history().
+     * @covers ::get_course_history
+     */
     public function test_get_course_history(): void {
         global $DB;
         $this->resetAfterTest();
@@ -683,7 +786,7 @@ final class helper_test extends lti_testcase {
     /**
      * Verify that empty curl responses lead to the proper moodle_exception, not to XML ValueError.
      *
-     * @covers ::load_cartridge()
+     * @covers ::load_cartridge
      */
     public function test_empty_response_load_cartridge(): void {
         // Mock the curl response to empty string, this is hardly
@@ -710,7 +813,7 @@ final class helper_test extends lti_testcase {
         $course2 = $this->getDataGenerator()->create_course(['category' => $coursecat2->id]);
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
         $teacher2 = $this->getDataGenerator()->create_and_enrol($course2, 'editingteacher');
-        $context =  \core\context\course::instance($course->id);
+        $context = \core\context\course::instance($course->id);
 
         $this->setUser($teacher);
 
@@ -730,32 +833,32 @@ final class helper_test extends lti_testcase {
             'name' => 'site tool do not show',
             'baseurl' => 'http://example.com/tool/1',
             'coursevisible' => LTI_COURSEVISIBLE_NO,
-            'state' => LTI_TOOL_STATE_CONFIGURED
+            'state' => LTI_TOOL_STATE_CONFIGURED,
         ]);
         $tool2id = $ltigenerator->create_tool_types([
             'name' => 'site tool preconfigured only',
             'baseurl' => 'http://example.com/tool/2',
             'coursevisible' => LTI_COURSEVISIBLE_PRECONFIGURED,
-            'state' => LTI_TOOL_STATE_CONFIGURED
+            'state' => LTI_TOOL_STATE_CONFIGURED,
         ]);
         $tool3id = $ltigenerator->create_course_tool_types([
             'name' => 'course tool preconfigured and activity chooser',
             'baseurl' => 'http://example.com/tool/3',
-            'course' => $course->id
+            'course' => $course->id,
         ]);
         $tool4id = $ltigenerator->create_tool_types([
             'name' => 'site tool preconfigured and activity chooser, restricted to category 2',
             'baseurl' => 'http://example.com/tool/4',
             'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
             'state' => LTI_TOOL_STATE_CONFIGURED,
-            'lti_coursecategories' => $coursecat2->id
+            'lti_coursecategories' => $coursecat2->id,
         ]);
         $tool5id = $ltigenerator->create_tool_types([
             'name' => 'site tool preconfigured and activity chooser, restricted to category 1',
             'baseurl' => 'http://example.com/tool/5',
             'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
             'state' => LTI_TOOL_STATE_CONFIGURED,
-            'lti_coursecategories' => $coursecat1->id
+            'lti_coursecategories' => $coursecat1->id,
         ]);
 
         // LTI_COURSEVISIBLE_NO can't be updated.
@@ -768,8 +871,11 @@ final class helper_test extends lti_testcase {
 
         $result = helper::override_type_showinactivitychooser($tool2id, $course->id, $context, true);
         $this->assertTrue($result);
-        $coursevisibleoverriden = $DB->get_field('lti_coursevisible', 'coursevisible',
-            ['typeid' => $tool2id, 'courseid' => $course->id]);
+        $coursevisibleoverriden = $DB->get_field(
+            'lti_coursevisible',
+            'coursevisible',
+            ['typeid' => $tool2id, 'courseid' => $course->id]
+        );
         $this->assertEquals(LTI_COURSEVISIBLE_ACTIVITYCHOOSER, $coursevisibleoverriden);
 
         $result = helper::override_type_showinactivitychooser($tool3id, $course->id, $context, false);
@@ -785,8 +891,11 @@ final class helper_test extends lti_testcase {
         // Restricted category allowed.
         $result = helper::override_type_showinactivitychooser($tool5id, $course->id, $context, false);
         $this->assertTrue($result);
-        $coursevisibleoverriden = $DB->get_field('lti_coursevisible', 'coursevisible',
-            ['typeid' => $tool5id, 'courseid' => $course->id]);
+        $coursevisibleoverriden = $DB->get_field(
+            'lti_coursevisible',
+            'coursevisible',
+            ['typeid' => $tool5id, 'courseid' => $course->id]
+        );
         $this->assertEquals(LTI_COURSEVISIBLE_PRECONFIGURED, $coursevisibleoverriden);
 
         $this->setUser($teacher2);
@@ -796,6 +905,7 @@ final class helper_test extends lti_testcase {
 
     /**
      * Tests prepare_type_for_save's handling of the "Force SSL" configuration.
+     * @covers ::prepare_type_for_save
      */
     public function test_prepare_type_for_save_forcessl(): void {
         $type = new \stdClass();
@@ -803,27 +913,28 @@ final class helper_test extends lti_testcase {
 
         // Try when the forcessl config property is not set.
         helper::prepare_type_for_save($type, $config);
-        $this->assertObjectHasAttribute('lti_forcessl', $config);
+        $this->assertObjectHasProperty('lti_forcessl', $config);
         $this->assertEquals(0, $config->lti_forcessl);
         $this->assertEquals(0, $type->forcessl);
 
         // Try when forcessl config property is set.
         $config->lti_forcessl = 1;
         helper::prepare_type_for_save($type, $config);
-        $this->assertObjectHasAttribute('lti_forcessl', $config);
+        $this->assertObjectHasProperty('lti_forcessl', $config);
         $this->assertEquals(1, $config->lti_forcessl);
         $this->assertEquals(1, $type->forcessl);
 
         // Try when forcessl config property is set to 0.
         $config->lti_forcessl = 0;
         helper::prepare_type_for_save($type, $config);
-        $this->assertObjectHasAttribute('lti_forcessl', $config);
+        $this->assertObjectHasProperty('lti_forcessl', $config);
         $this->assertEquals(0, $config->lti_forcessl);
         $this->assertEquals(0, $type->forcessl);
     }
 
     /**
      * Tests load_type_from_cartridge and lti_load_type_if_cartridge
+     * @covers ::load_type_if_cartridge
      */
     public function test_load_type_from_cartridge(): void {
         $type = new \stdClass();
@@ -840,12 +951,13 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_lti_types_and_proxies with no limit or offset.
+     * @covers ::get_lti_types_and_proxies
      */
     public function test_get_lti_types_and_proxies_with_no_limit(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
         $this->generate_tool_types_and_proxies(10);
-        list($proxies, $types) = helper::get_lti_types_and_proxies();
+        [$proxies, $types] = helper::get_lti_types_and_proxies();
 
         $this->assertCount(10, $proxies);
         $this->assertCount(10, $types);
@@ -853,6 +965,7 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_lti_types_and_proxies with limits.
+     * @covers ::get_lti_types_and_proxies
      */
     public function test_get_lti_types_and_proxies_with_limit(): void {
         $this->resetAfterTest();
@@ -860,19 +973,19 @@ final class helper_test extends lti_testcase {
         $this->generate_tool_types_and_proxies(10);
 
         // Get the middle 10 data sets (of 20 total).
-        list($proxies, $types) = helper::get_lti_types_and_proxies(10, 5);
+        [$proxies, $types] = helper::get_lti_types_and_proxies(10, 5);
 
         $this->assertCount(5, $proxies);
         $this->assertCount(5, $types);
 
         // Get the last 5 data sets with large limit (of 20 total).
-        list($proxies, $types) = helper::get_lti_types_and_proxies(50, 15);
+        [$proxies, $types] = helper::get_lti_types_and_proxies(50, 15);
 
         $this->assertCount(0, $proxies);
         $this->assertCount(5, $types);
 
         // Get the last 13 data sets with large limit (of 20 total).
-        list($proxies, $types) = helper::get_lti_types_and_proxies(50, 7);
+        [$proxies, $types] = helper::get_lti_types_and_proxies(50, 7);
 
         $this->assertCount(3, $proxies);
         $this->assertCount(10, $types);
@@ -880,6 +993,7 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_lti_types_and_proxies with limits and only fetching orphaned proxies.
+     * @covers ::get_lti_types_and_proxies
      */
     public function test_get_lti_types_and_proxies_with_limit_and_orphaned_proxies(): void {
         $this->resetAfterTest();
@@ -887,19 +1001,19 @@ final class helper_test extends lti_testcase {
         $this->generate_tool_types_and_proxies(10, 5);
 
         // Get the first 10 data sets (of 15 total).
-        list($proxies, $types) = helper::get_lti_types_and_proxies(10, 0, true);
+        [$proxies, $types] = helper::get_lti_types_and_proxies(10, 0, true);
 
         $this->assertCount(5, $proxies);
         $this->assertCount(5, $types);
 
         // Get the middle 10 data sets with large limit (of 15 total).
-        list($proxies, $types) = helper::get_lti_types_and_proxies(10, 2, true);
+        [$proxies, $types] = helper::get_lti_types_and_proxies(10, 2, true);
 
         $this->assertCount(3, $proxies);
         $this->assertCount(7, $types);
 
         // Get the last 5 data sets with large limit (of 15 total).
-        list($proxies, $types) = helper::get_lti_types_and_proxies(50, 10, true);
+        [$proxies, $types] = helper::get_lti_types_and_proxies(50, 10, true);
 
         $this->assertCount(0, $proxies);
         $this->assertCount(5, $types);
@@ -907,6 +1021,7 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_lti_types_and_proxies_count.
+     * @covers ::get_lti_types_and_proxies_count
      */
     public function test_get_lti_types_and_proxies_count_with_no_filters(): void {
         $this->resetAfterTest();
@@ -919,6 +1034,7 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_lti_types_and_proxies_count only counting orphaned proxies.
+     * @covers ::get_lti_types_and_proxies_count
      */
     public function test_get_lti_types_and_proxies_count_with_only_orphaned_proxies(): void {
         $this->resetAfterTest();
@@ -931,6 +1047,7 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_lti_types_and_proxies_count only matching tool type with toolproxyid.
+     * @covers ::get_lti_types_and_proxies_count
      */
     public function test_get_lti_types_and_proxies_count_type_with_proxyid(): void {
         $this->resetAfterTest();
@@ -942,67 +1059,69 @@ final class helper_test extends lti_testcase {
     }
 
     /**
-     * Verify that lti_build_request does handle resource_link_id as expected
+     * Verify that build_request does handle resource_link_id as expected.
+     * @covers ::build_request
      */
-    public function test_lti_buid_request_resource_link_id(): void {
+    public function test_build_request_resource_link_id(): void {
         $this->resetAfterTest();
 
         self::setUser($this->getDataGenerator()->create_user());
         $course   = $this->getDataGenerator()->create_course();
-        $instance = $this->getDataGenerator()->create_module('lti', array(
+        $instance = $this->getDataGenerator()->create_module('lti', [
             'intro'       => "<p>This</p>\nhas\r\n<p>some</p>\nnew\n\rlines",
             'introformat' => FORMAT_HTML,
             'course'      => $course->id,
-        ));
+        ]);
 
-        $typeconfig = array(
+        $typeconfig = [
             'acceptgrades'     => 1,
             'forcessl'         => 0,
             'sendname'         => 2,
             'sendemailaddr'    => 2,
             'customparameters' => '',
-        );
+        ];
 
         // Normal call, we expect $instance->id to be used as resource_link_id.
-        $params = \core_ltix\helper::build_request($instance, $typeconfig, $course, null);
+        $params = helper::build_request($instance, $typeconfig, $course, null);
         $this->assertSame($instance->id, $params['resource_link_id']);
 
         // If there is a resource_link_id set, it gets precedence.
         $instance->resource_link_id = $instance->id + 99;
-        $params = \core_ltix\helper::build_request($instance, $typeconfig, $course, null);
+        $params = helper::build_request($instance, $typeconfig, $course, null);
         $this->assertSame($instance->resource_link_id, $params['resource_link_id']);
 
         // With none set, resource_link_id is not set either.
         unset($instance->id);
         unset($instance->resource_link_id);
-        $params = \core_ltix\helper::build_request($instance, $typeconfig, $course, null);
+        $params = helper::build_request($instance, $typeconfig, $course, null);
         $this->assertArrayNotHasKey('resource_link_id', $params);
     }
 
     /**
      * Test lti_build_request's resource_link_description and ensure
      * that the newlines in the description are correct.
+     * @covers ::build_request
      */
-    public function test_lti_build_request_description(): void {
+    public function test_build_request_description(): void {
         $this->resetAfterTest();
 
         self::setUser($this->getDataGenerator()->create_user());
         $course   = $this->getDataGenerator()->create_course();
-        $instance = $this->getDataGenerator()->create_module('lti', array(
+        $instance = $this->getDataGenerator()->create_module('lti', [
             'intro'       => "<p>This</p>\nhas\r\n<p>some</p>\nnew\n\rlines",
             'introformat' => FORMAT_HTML,
             'course'      => $course->id,
-        ));
+        ]);
 
-        $typeconfig = array(
+        $typeconfig = [
             'acceptgrades'     => 1,
             'forcessl'         => 0,
             'sendname'         => 2,
             'sendemailaddr'    => 2,
             'customparameters' => '',
-        );
+        ];
 
-        $params = \core_ltix\helper::build_request($instance, $typeconfig, $course, null);
+        $params = helper::build_request($instance, $typeconfig, $course, null);
 
         $ncount = substr_count($params['resource_link_description'], "\n");
         $this->assertGreaterThan(0, $ncount);
@@ -1019,13 +1138,14 @@ final class helper_test extends lti_testcase {
     }
 
     /**
-     * Tests lti_load_tool_from_cartridge and lti_load_tool_if_cartridge
+     * Tests load_tool_from_cartridge and load_tool_if_cartridge.
+     * @covers ::load_tool_from_cartridge
      */
-    public function test_lti_load_tool_from_cartridge(): void {
+    public function test_load_tool_from_cartridge(): void {
         $lti = new \stdClass();
         $lti->toolurl = $this->getExternalTestFileUrl('/ims_cartridge_basic_lti_link.xml');
 
-        \core_ltix\helper::load_tool_if_cartridge($lti);
+        helper::load_tool_if_cartridge($lti);
 
         $this->assertEquals('Example tool', $lti->name);
         $this->assertEquals('Example tool description', $lti->intro);
@@ -1035,9 +1155,10 @@ final class helper_test extends lti_testcase {
         $this->assertEquals('https://download.moodle.org/unittest/test.jpg', $lti->secureicon);
     }
     /**
-     * Test for lti_build_content_item_selection_request() with nonexistent tool type ID parameter.
+     * Test for build_content_item_selection_request() with nonexistent tool type ID parameter.
+     * @covers ::build_content_item_selection_request
      */
-    public function test_lti_build_content_item_selection_request_invalid_tooltype(): void {
+    public function test_build_content_item_selection_request_invalid_tooltype(): void {
         $this->resetAfterTest();
 
         $this->setAdminUser();
@@ -1046,13 +1167,14 @@ final class helper_test extends lti_testcase {
 
         // Should throw Exception on non-existent tool type.
         $this->expectException('moodle_exception');
-        \core_ltix\helper::build_content_item_selection_request(1, $course, $returnurl);
+        helper::build_content_item_selection_request(1, $course, $returnurl);
     }
 
     /**
-     * Test for lti_build_content_item_selection_request() with invalid media types parameter.
+     * Test for build_content_item_selection_request() with invalid media types parameter.
+     * @covers ::build_content_item_selection_request
      */
-    public function test_lti_build_content_item_selection_request_invalid_mediatypes(): void {
+    public function test_build_content_item_selection_request_invalid_mediatypes(): void {
         $this->resetAfterTest();
 
         $this->setAdminUser();
@@ -1066,20 +1188,21 @@ final class helper_test extends lti_testcase {
         $type->description = "Example description";
         $type->baseurl = $this->getExternalTestFileUrl('/test.html');
 
-        $typeid = \core_ltix\helper::add_type($type, $data);
+        $typeid = helper::add_type($type, $data);
         $course = $this->getDataGenerator()->create_course();
         $returnurl = new \moodle_url('/');
 
         // Should throw coding_exception on non-array media types.
         $mediatypes = 'image/*,video/*';
         $this->expectException('coding_exception');
-        \core_ltix\helper::build_content_item_selection_request($typeid, $course, $returnurl, '', '', $mediatypes);
+        helper::build_content_item_selection_request($typeid, $course, $returnurl, '', '', $mediatypes);
     }
 
     /**
-     * Test for lti_build_content_item_selection_request() with invalid presentation targets parameter.
+     * Test for build_content_item_selection_request() with invalid presentation targets parameter.
+     * @covers ::build_content_item_selection_request
      */
-    public function test_lti_build_content_item_selection_request_invalid_presentationtargets(): void {
+    public function test_build_content_item_selection_request_invalid_presentationtargets(): void {
         $this->resetAfterTest();
 
         $this->setAdminUser();
@@ -1093,34 +1216,37 @@ final class helper_test extends lti_testcase {
         $type->description = "Example description";
         $type->baseurl = $this->getExternalTestFileUrl('/test.html');
 
-        $typeid = \core_ltix\helper::add_type($type, $data);
+        $typeid = helper::add_type($type, $data);
         $course = $this->getDataGenerator()->create_course();
         $returnurl = new \moodle_url('/');
 
         // Should throw coding_exception on non-array presentation targets.
         $targets = 'frame,iframe';
         $this->expectException('coding_exception');
-        \core_ltix\helper::build_content_item_selection_request($typeid, $course, $returnurl, '', '', [], $targets);
+        helper::build_content_item_selection_request($typeid, $course, $returnurl, '', '', [], $targets);
     }
 
     /**
-     * Test lti_build_standard_message().
+     * Test build_standard_message() with institution name set.
+     * @covers ::build_standard_message
      */
-    public function test_lti_build_standard_message_institution_name_set(): void {
+    public function test_build_standard_message_institution_name_set(): void {
         global $CFG;
 
         $this->resetAfterTest();
 
         $CFG->mod_lti_institution_name = 'some institution name lols';
+        $CFG->ltix_institution_name = 'some institution name lols';
 
         $course   = $this->getDataGenerator()->create_course();
-        $instance = $this->getDataGenerator()->create_module('lti',
+        $instance = $this->getDataGenerator()->create_module(
+            'lti',
             [
                 'course' => $course->id,
             ]
         );
 
-        $message = \core_ltix\helper::build_standard_message($instance, '2', LTI_VERSION_1);
+        $message = helper::build_standard_message($instance, '2', LTI_VERSION_1);
 
         $this->assertEquals('moodle-2', $message['ext_lms']);
         $this->assertEquals('moodle', $message['tool_consumer_info_product_family_code']);
@@ -1132,19 +1258,21 @@ final class helper_test extends lti_testcase {
     }
 
     /**
-     * Test lti_build_standard_message().
+     * Test build_standard_message() with institution name not set.
+     * @covers ::build_standard_message
      */
-    public function test_lti_build_standard_message_institution_name_not_set(): void {
+    public function test_build_standard_message_institution_name_not_set(): void {
         $this->resetAfterTest();
 
         $course   = $this->getDataGenerator()->create_course();
-        $instance = $this->getDataGenerator()->create_module('lti',
+        $instance = $this->getDataGenerator()->create_module(
+            'lti',
             [
                 'course' => $course->id,
             ]
         );
 
-        $message = \core_ltix\helper::build_standard_message($instance, '2', LTI_VERSION_2);
+        $message = helper::build_standard_message($instance, '2', LTI_VERSION_2);
 
         $this->assertEquals('moodle-2', $message['ext_lms']);
         $this->assertEquals('moodle', $message['tool_consumer_info_product_family_code']);
@@ -1156,9 +1284,10 @@ final class helper_test extends lti_testcase {
     }
 
     /**
-     * Test lti_get_permitted_service_scopes().
+     * Test get_permitted_service_scopes().
+     * @covers ::get_permitted_service_scopes
      */
-    public function test_lti_get_permitted_service_scopes(): void {
+    public function test_get_permitted_service_scopes(): void {
         $this->resetAfterTest();
 
         $this->setAdminUser();
@@ -1173,21 +1302,22 @@ final class helper_test extends lti_testcase {
         $typeconfig = new \stdClass();
         $typeconfig->lti_acceptgrades = true;
 
-        $typeid = \core_ltix\helper::add_type($type, $typeconfig);
+        $typeid = helper::add_type($type, $typeconfig);
 
-        $tool = \core_ltix\helper::get_type($typeid);
+        $tool = helper::get_type($typeid);
 
-        $config = \core_ltix\helper::get_type_config($typeid);
-        $permittedscopes = \core_ltix\helper::get_permitted_service_scopes($tool, $config);
+        $config = helper::get_type_config($typeid);
+        $permittedscopes = helper::get_permitted_service_scopes($tool, $config);
 
         $expected = [
-            'https://purl.imsglobal.org/spec/lti-bo/scope/basicoutcome'
+            'https://purl.imsglobal.org/spec/lti-bo/scope/basicoutcome',
         ];
         $this->assertEquals($expected, $permittedscopes);
     }
 
     /**
-     * Test lti_build_login_request().
+     * Test build_login_request().
+     * @covers ::build_login_request
      */
     public function test_lti_build_login_request(): void {
         global $USER, $CFG;
@@ -1197,7 +1327,8 @@ final class helper_test extends lti_testcase {
         $USER->id = 123456789;
 
         $course   = $this->getDataGenerator()->create_course();
-        $instance = $this->getDataGenerator()->create_module('lti',
+        $instance = $this->getDataGenerator()->create_module(
+            'lti',
             [
                 'course' => $course->id,
             ]
@@ -1208,29 +1339,28 @@ final class helper_test extends lti_testcase {
         $config->typeid = 'some-type-id';
         $config->lti_toolurl = 'some-lti-tool-url';
 
-        $request = \core_ltix\helper::build_login_request($course->id, $instance->cmid, $instance, $config, 'basic-lti-launch-request');
+        $request = helper::build_login_request($course->id, $instance->cmid, $instance, $config, 'basic-lti-launch-request');
         $this->assertEquals($CFG->wwwroot, $request['iss']);
         $this->assertEquals('http://some-lti-tool-url', $request['target_link_uri']);
         $this->assertEquals(123456789, $request['login_hint']);
         $this->assertTrue(strpos($request['lti_message_hint'], "\"cmid\":{$instance->cmid}") > 0);
-        $this->assertTrue(strpos($request['lti_message_hint'],  "\"launchid\":\"ltilaunch{$instance->id}_") > 0);
+        $this->assertTrue(strpos($request['lti_message_hint'], "\"launchid\":\"ltilaunch{$instance->id}_") > 0);
         $this->assertEquals('some-client-id', $request['client_id']);
         $this->assertEquals('some-type-id', $request['lti_deployment_id']);
     }
 
 
     /**
-     * Test the lti_get_ims_role helper function.
+     * Test the get_ims_role() helper function.
      *
-     * @dataProvider lti_get_ims_role_provider
-     * @covers ::lti_get_ims_role()
-     *
+     * @covers ::get_ims_role
+     * @dataProvider get_ims_role_provider
      * @param bool $islti2 whether the method is called with LTI 2.0 role names or not.
      * @param string $rolename the name of the role (student, teacher, admin)
      * @param null|string $switchedto the role to switch to, or false if not using the 'switch to' functionality.
      * @param string $expected the expected role name.
      */
-    public function test_lti_get_ims_role(bool $islti2, string $rolename, ?string $switchedto, string $expected): void {
+    public function test_get_ims_role(bool $islti2, string $rolename, ?string $switchedto, string $expected): void {
         global $DB;
         $this->resetAfterTest();
 
@@ -1239,81 +1369,80 @@ final class helper_test extends lti_testcase {
 
         if ($switchedto) {
             $this->setUser($user);
-            $role = $DB->get_record('role', array('shortname' => $switchedto));
+            $role = $DB->get_record('role', ['shortname' => $switchedto]);
             role_switch($role->id, \context_course::instance($course->id));
         }
 
-        $this->assertEquals($expected, \core_ltix\helper::get_ims_role($user, 0, $course->id, $islti2));
+        $this->assertEquals($expected, helper::get_ims_role($user, 0, $course->id, $islti2));
     }
 
     /**
-     * Data provider for testing lti_get_ims_role.
+     * Data provider for testing get_ims_role.
      *
      * @return array[] the test case data.
      */
-    public static function lti_get_ims_role_provider(): array {
+    public static function get_ims_role_provider(): array {
         return [
             'Student, LTI 1.1, no role switch' => [
                 'islti2' => false,
                 'rolename' => 'student',
                 'switchedto' => null,
-                'expected' => 'Learner'
+                'expected' => 'Learner',
             ],
             'Student, LTI 2.0, no role switch' => [
                 'islti2' => true,
                 'rolename' => 'student',
                 'switchedto' => null,
-                'expected' => 'Learner'
+                'expected' => 'Learner',
             ],
             'Teacher, LTI 1.1, no role switch' => [
                 'islti2' => false,
                 'rolename' => 'editingteacher',
                 'switchedto' => null,
-                'expected' => 'Instructor'
+                'expected' => 'Instructor',
             ],
             'Teacher, LTI 2.0, no role switch' => [
                 'islti2' => true,
                 'rolename' => 'editingteacher',
                 'switchedto' => null,
-                'expected' => 'Instructor'
+                'expected' => 'Instructor',
             ],
             'Admin, LTI 1.1, no role switch' => [
                 'islti2' => false,
                 'rolename' => 'admin',
                 'switchedto' => null,
-                'expected' => 'Instructor,urn:lti:sysrole:ims/lis/Administrator,urn:lti:instrole:ims/lis/Administrator'
+                'expected' => 'Instructor,urn:lti:sysrole:ims/lis/Administrator,urn:lti:instrole:ims/lis/Administrator',
             ],
             'Admin, LTI 2.0, no role switch' => [
                 'islti2' => true,
                 'rolename' => 'admin',
                 'switchedto' => null,
-                'expected' => 'Instructor,http://purl.imsglobal.org/vocab/lis/v2/person#Administrator'
+                'expected' => 'Instructor,http://purl.imsglobal.org/vocab/lis/v2/person#Administrator',
             ],
             'Admin, LTI 1.1, role switch student' => [
                 'islti2' => false,
                 'rolename' => 'admin',
                 'switchedto' => 'student',
-                'expected' => 'Learner'
+                'expected' => 'Learner',
             ],
             'Admin, LTI 2.0, role switch student' => [
                 'islti2' => true,
                 'rolename' => 'admin',
                 'switchedto' => 'student',
-                'expected' => 'Learner'
+                'expected' => 'Learner',
             ],
             'Admin, LTI 1.1, role switch teacher' => [
                 'islti2' => false,
                 'rolename' => 'admin',
                 'switchedto' => 'editingteacher',
-                'expected' => 'Instructor'
+                'expected' => 'Instructor',
             ],
             'Admin, LTI 2.0, role switch teacher' => [
                 'islti2' => true,
                 'rolename' => 'admin',
                 'switchedto' => 'editingteacher',
-                'expected' => 'Instructor'
+                'expected' => 'Instructor',
             ],
         ];
     }
-
 }

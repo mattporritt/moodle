@@ -364,8 +364,10 @@ function lti_get_coursemodule_info($coursemodule) {
 
     // We want to use the right icon based on whether the
     // current page is being requested over http or https.
-    if (\core_ltix\helper::request_is_using_ssl() &&
-        (!empty($lti->secureicon) || (isset($toolconfig['secureicon']) && !empty($toolconfig['secureicon'])))) {
+    if (
+        \core_ltix\helper::request_is_using_ssl() &&
+        (!empty($lti->secureicon) || (isset($toolconfig['secureicon']) && !empty($toolconfig['secureicon'])))
+    ) {
         if (!empty($lti->secureicon)) {
             $info->iconurl = new moodle_url($lti->secureicon);
         } else {
@@ -500,12 +502,14 @@ function lti_uninstall() {
 /**
  * Returns available Basic LTI types
  *
-* @deprecated since Moodle 4.4
+ * @deprecated since Moodle 4.4
  * @return array of basicLTI types
  */
 function lti_get_lti_types() {
-    debugging(__FUNCTION__ . '() is deprecated. Please use \core_ltix\helper::get_config() instead.',
-    DEBUG_DEVELOPER);
+    debugging(
+        __FUNCTION__ . '() is deprecated. Please use \core_ltix\helper::get_config() instead.',
+        DEBUG_DEVELOPER
+    );
 
     return \core_ltix\helper::get_lti_types();
 }
@@ -519,8 +523,10 @@ function lti_get_lti_types() {
  * @return array of basicLTI types
  */
 function lti_get_lti_types_from_proxy_id($toolproxyid) {
-    debugging(__FUNCTION__ . '() is deprecated. Please use \core_ltix\helper::get_config() instead.',
-    DEBUG_DEVELOPER);
+    debugging(
+        __FUNCTION__ . '() is deprecated. Please use \core_ltix\helper::get_config() instead.',
+        DEBUG_DEVELOPER
+    );
 
     return \core_ltix\helper::get_lti_types_from_proxy_id($toolproxyid);
 }

@@ -25,10 +25,13 @@ use core_component;
 use core_text;
 use core_useragent;
 use curl;
+use context_course;
+use context_system;
 use DateTime;
 use DateTimeZone;
 use DOMDocument;
 use DOMXPath;
+use Exception;
 use moodle_exception;
 use coding_exception;
 use moodle_url;
@@ -49,7 +52,6 @@ use Firebase\JWT\JWT;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class helper {
-
     public static function get_tools_by_domain($domain, $state = null, $courseid = null) {
         global $DB, $SITE;
 
@@ -78,7 +80,7 @@ class helper {
             'siteid' => $SITE->id,
             'tooldomain' => $domain,
             'state' => $state,
-            'categoryid' => $coursecategory
+            'categoryid' => $coursecategory,
         ]);
     }
 
@@ -131,14 +133,13 @@ class helper {
             }
         }
 
-        $bestmatch = array_reduce($tools, function($value, $tool) {
+        $bestmatch = array_reduce($tools, function ($value, $tool) {
             if ($tool->_matchscore > $value->_matchscore) {
                 return $tool;
             } else {
                 return $value;
             }
-
-        }, (object) array('_matchscore' => -1));
+        }, (object) ['_matchscore' => -1]);
 
         // None of the tools are suitable for this URL.
         if ($bestmatch->_matchscore <= 0) {
@@ -204,7 +205,7 @@ class helper {
         if (isset($config->lti_services)) {
             $toolproxy->serviceoffered = implode("\n", $config->lti_services);
         } else {
-            $func = function($s) {
+            $func = function ($s) {
                 return $s->get_id();
             };
             $servicenames = array_map($func, self::get_services());
@@ -272,12 +273,12 @@ class helper {
      */
     public static function delete_tool_proxy($id) {
         global $DB;
-        $DB->delete_records('lti_tool_settings', array('toolproxyid' => $id));
-        $tools = $DB->get_records('lti_types', array('toolproxyid' => $id));
+        $DB->delete_records('lti_tool_settings', ['toolproxyid' => $id]);
+        $tools = $DB->get_records('lti_types', ['toolproxyid' => $id]);
         foreach ($tools as $tool) {
             self::delete_type($tool->id);
         }
-        $DB->delete_records('lti_tool_proxies', array('id' => $id));
+        $DB->delete_records('lti_tool_proxies', ['id' => $id]);
     }
 
     /**
@@ -336,7 +337,6 @@ class helper {
         }
 
         return $requestparams;
-
     }
 
     /**
@@ -361,8 +361,10 @@ class helper {
         // Check lti_message_type. Show debugging if it's not set to ContentItemSelection.
         // No need to throw exceptions for now since lti_message_type does not seem to be used in this processing at the moment.
         if ($messagetype !== 'ContentItemSelection') {
-            debugging("lti_message_type is invalid: {$messagetype}. It should be set to 'ContentItemSelection'.",
-                DEBUG_DEVELOPER);
+            debugging(
+                "lti_message_type is invalid: {$messagetype}. It should be set to 'ContentItemSelection'.",
+                DEBUG_DEVELOPER
+            );
         }
 
         // Check LTI versions from our side and the response's side. Show debugging if they don't match.
@@ -423,12 +425,12 @@ class helper {
         if (isset($item->text)) {
             $config->introeditor = [
                 'text' => $item->text,
-                'format' => FORMAT_PLAIN
+                'format' => FORMAT_PLAIN,
             ];
         } else {
             $config->introeditor = [
                 'text' => '',
-                'format' => FORMAT_PLAIN
+                'format' => FORMAT_PLAIN,
             ];
         }
         if (isset($item->icon->{'@id'})) {
@@ -475,10 +477,10 @@ class helper {
                     $config->lineitemsubreviewurl = '';
                     $config->lineitemsubreviewparams = '';
                     if (isset($lineitem->assignedActivity) && isset($lineitem->assignedActivity->activityId)) {
-                        $config->lineitemresourceid = $lineitem->assignedActivity->activityId?:'';
+                        $config->lineitemresourceid = $lineitem->assignedActivity->activityId ?: '';
                     }
                     if (isset($lineitem->tag)) {
-                        $config->lineitemtag = $lineitem->tag?:'';
+                        $config->lineitemtag = $lineitem->tag ?: '';
                     }
                     if (isset($lineitem->submissionReview)) {
                         $subreview = $lineitem->submissionReview;
@@ -682,7 +684,7 @@ class helper {
         $retval = [];
         foreach ($lines as $line) {
             $pos = strpos($line, '=');
-            if ( $pos === false || $pos < 1 ) {
+            if ($pos === false || $pos < 1) {
                 continue;
             }
             $key = trim(core_text::substr($line, 0, $pos));
@@ -709,9 +711,9 @@ class helper {
         foreach ($splitted as $key => $val) {
             $val = self::parse_custom_parameter($toolproxy, $tool, $params, $val, $islti2);
             $key2 = self::map_keyname($key);
-            $retval['custom_'.$key2] = $val;
+            $retval['custom_' . $key2] = $val;
             if (($islti2 || (($tool->ltiversion ?? null) === LTI_VERSION_1P3)) && ($key != $key2)) {
-                $retval['custom_'.$key] = $val;
+                $retval['custom_' . $key] = $val;
             }
         }
         return $retval;
@@ -732,9 +734,9 @@ class helper {
         foreach ($parameters as $key => $val) {
             $key2 = self::map_keyname($key);
             $val = self::parse_custom_parameter($toolproxy, $tool, $params, $val, true);
-            $retval['custom_'.$key2] = $val;
+            $retval['custom_' . $key2] = $val;
             if ($key != $key2) {
-                $retval['custom_'.$key] = $val;
+                $retval['custom_' . $key] = $val;
             }
         }
         return $retval;
@@ -771,8 +773,8 @@ class helper {
                             } else {
                                 $valarr = explode('->', substr($val, 1), 2);
                                 $value = "{${$valarr[0]}->{$valarr[1]}}";
-                                $value = str_replace('<br />' , ' ', $value);
-                                $value = str_replace('<br>' , ' ', $value);
+                                $value = str_replace('<br />', ' ', $value);
+                                $value = str_replace('<br>', ' ', $value);
                                 $value = format_string($value);
                             }
                         } else {
@@ -840,7 +842,7 @@ class helper {
         $parentid = $course->originalcourseid;
         while (!empty($parentid) && !in_array($parentid, $history)) {
             $history[] = $parentid;
-            $parentid = $DB->get_field('course', 'originalcourseid', array('id' => $parentid));
+            $parentid = $DB->get_field('course', 'originalcourseid', ['id' => $parentid]);
         }
         return $history;
     }
@@ -857,7 +859,7 @@ class helper {
             $newkey = '';
             $key = core_text::strtolower(trim($key));
             foreach (str_split($key) as $ch) {
-                if ( ($ch >= 'a' && $ch <= 'z') || ($ch >= '0' && $ch <= '9') ) {
+                if (($ch >= 'a' && $ch <= 'z') || ($ch >= '0' && $ch <= '9')) {
                     $newkey .= $ch;
                 } else {
                     $newkey .= '_';
@@ -914,7 +916,7 @@ class helper {
     public static function get_tool_proxy_from_guid($toolproxyguid) {
         global $DB;
 
-        $toolproxy = $DB->get_record('lti_tool_proxies', array('guid' => $toolproxyguid));
+        $toolproxy = $DB->get_record('lti_tool_proxies', ['guid' => $toolproxyguid]);
 
         return $toolproxy;
     }
@@ -931,8 +933,8 @@ class helper {
 
         return $DB->get_records_sql(
             'SELECT * FROM {lti_tool_proxies}
-        WHERE '.$DB->sql_compare_text('regurl', 256).' = :regurl',
-            array('regurl' => $regurl)
+        WHERE ' . $DB->sql_compare_text('regurl', 256) . ' = :regurl',
+            ['regurl' => $regurl]
         );
     }
 
@@ -946,7 +948,7 @@ class helper {
     public static function get_tool_proxy($id) {
         global $DB;
 
-        $toolproxy = $DB->get_record('lti_tool_proxies', array('id' => $id));
+        $toolproxy = $DB->get_record('lti_tool_proxies', ['id' => $id]);
         return $toolproxy;
     }
 
@@ -1008,11 +1010,11 @@ class helper {
 
         $settings = [];
         if ($toolproxyid > 0) {
-            $settingsstr = $DB->get_field('lti_tool_settings', 'settings', array('toolproxyid' => $toolproxyid,
-                'course' => $courseid, 'coursemoduleid' => $instanceid));
+            $settingsstr = $DB->get_field('lti_tool_settings', 'settings', ['toolproxyid' => $toolproxyid,
+                'course' => $courseid, 'coursemoduleid' => $instanceid]);
         } else {
-            $settingsstr = $DB->get_field('lti_tool_settings', 'settings', array('typeid' => -$toolproxyid,
-                'course' => $courseid, 'coursemoduleid' => $instanceid));
+            $settingsstr = $DB->get_field('lti_tool_settings', 'settings', ['typeid' => -$toolproxyid,
+                'course' => $courseid, 'coursemoduleid' => $instanceid]);
         }
         if ($settingsstr !== false) {
             $settings = json_decode($settingsstr, true);
@@ -1037,14 +1039,14 @@ class helper {
 
         $json = json_encode($settings);
         if ($toolproxyid > 0) {
-            $record = $DB->get_record('lti_tool_settings', array('toolproxyid' => $toolproxyid,
-                'course' => $courseid, 'coursemoduleid' => $instanceid));
+            $record = $DB->get_record('lti_tool_settings', ['toolproxyid' => $toolproxyid,
+                'course' => $courseid, 'coursemoduleid' => $instanceid]);
         } else {
-            $record = $DB->get_record('lti_tool_settings', array('typeid' => -$toolproxyid,
-                'course' => $courseid, 'coursemoduleid' => $instanceid));
+            $record = $DB->get_record('lti_tool_settings', ['typeid' => -$toolproxyid,
+                'course' => $courseid, 'coursemoduleid' => $instanceid]);
         }
         if ($record !== false) {
-            $DB->update_record('lti_tool_settings', (object)array('id' => $record->id, 'settings' => $json, 'timemodified' => time()));
+            $DB->update_record('lti_tool_settings', (object)['id' => $record->id, 'settings' => $json, 'timemodified' => time()]);
         } else {
             $record = new \stdClass();
             if ($toolproxyid > 0) {
@@ -1085,7 +1087,7 @@ class helper {
      * @return array List of capability names (without a dollar sign prefix)
      */
     public static function get_capabilities() {
-        $capabilities = array(
+        $capabilities = [
             'basic-lti-launch-request' => '',
             'ContentItemSelectionRequest' => '',
             'ToolProxyRegistrationRequest' => '',
@@ -1125,7 +1127,7 @@ class helper {
             'Result.autocreate' => 'lis_outcome_service_url',
             'BasicOutcome.sourcedId' => 'lis_result_sourcedid',
             'BasicOutcome.url' => 'lis_outcome_service_url',
-            'Moodle.Person.userGroupIds' => null);
+            'Moodle.Person.userGroupIds' => null];
 
         return $capabilities;
     }
@@ -1141,7 +1143,7 @@ class helper {
      */
     public static function load_cartridge($url, $map, $propertiesmap = []) {
         global $CFG;
-        require_once($CFG->libdir. "/filelib.php");
+        require_once($CFG->libdir . "/filelib.php");
 
         $curl = new curl();
         $response = $curl->get($url);
@@ -1238,10 +1240,11 @@ class helper {
         if (!defined('BEHAT_SITE_RUNNING') && !defined('PHPUNIT_TEST')) {
             // Even if it doesn't have .xml, load the url to check if it's a cartridge..
             try {
-                $toolinfo = self::load_cartridge($url,
-                    array(
-                        "launch_url" => "launchurl"
-                    )
+                $toolinfo = self::load_cartridge(
+                    $url,
+                    [
+                        "launch_url" => "launchurl",
+                    ]
                 );
                 if (!empty($toolinfo['launchurl'])) {
                     return true;
@@ -1253,7 +1256,7 @@ class helper {
         return false;
     }
 
-   /**
+    /**
      * Returns all LTI tool types (preconfigured tools) visible in the given course.
      *
      * This list will contain both site level tools and course-level tools.
@@ -1275,7 +1278,8 @@ class helper {
         [$coursevisibleoverriddensql, $coursevisoverriddenparams] = $DB->get_in_or_equal(
             $coursevisible,
             SQL_PARAMS_NAMED,
-            'coursevisibleoverridden');
+            'coursevisibleoverridden'
+        );
 
         $coursecond = implode(" OR ", ["t.course = :courseid", "t.course = :siteid"]);
         $coursecategory = $DB->get_field('course', 'category', ['id' => $courseid]);
@@ -1314,8 +1318,12 @@ class helper {
      * @param bool $showinactivitychooser Show or not show in activity chooser
      * @return bool True if the coursevisible was changed, false otherwise.
      */
-    public static function override_type_showinactivitychooser(int $tooltypeid, int $courseid, \core\context\course $context,
-        bool $showinactivitychooser): bool {
+    public static function override_type_showinactivitychooser(
+        int $tooltypeid,
+        int $courseid,
+        \core\context\course $context,
+        bool $showinactivitychooser
+    ): bool {
         global $DB;
 
         require_capability('mod/lti:addcoursetool', $context);
@@ -1389,8 +1397,10 @@ class helper {
                WHERE id = :typeid4";
 
         $typeconfig = [];
-        $configs = $DB->get_records_sql($query,
-            array('typeid1' => $typeid, 'typeid2' => $typeid, 'typeid3' => $typeid, 'typeid4' => $typeid));
+        $configs = $DB->get_records_sql(
+            $query,
+            ['typeid1' => $typeid, 'typeid2' => $typeid, 'typeid3' => $typeid, 'typeid4' => $typeid]
+        );
 
         if (!empty($configs)) {
             foreach ($configs as $config) {
@@ -1404,7 +1414,7 @@ class helper {
     public static function get_type($typeid) {
         global $DB;
 
-        return $DB->get_record('lti_types', array('id' => $typeid));
+        return $DB->get_record('lti_types', ['id' => $typeid]);
     }
 
     /**
@@ -1419,7 +1429,7 @@ class helper {
 
         if (!empty($course)) {
             $where = "WHERE t.course = :course";
-            $params = array('course' => $course);
+            $params = ['course' => $course];
         } else {
             $where = '';
             $params = [];
@@ -1451,9 +1461,9 @@ class helper {
         // settings (resource id, tag, submission review) which gradebookservices holds against the type id: the tool can
         // no longer be launched or called, so nothing can reach those rows, and keeping them would only leave orphans.
         $transaction = $DB->start_delegated_transaction();
-        $DB->delete_records('lti_types', array('id' => $id));
-        $DB->delete_records('lti_types_config', array('typeid' => $id));
-        $DB->delete_records('lti_types_categories', array('typeid' => $id));
+        $DB->delete_records('lti_types', ['id' => $id]);
+        $DB->delete_records('lti_types_config', ['typeid' => $id]);
+        $DB->delete_records('lti_types_categories', ['typeid' => $id]);
         $DB->delete_records('lti_coursevisible', ['typeid' => $id]);
         $DB->delete_records('lti_access_tokens', ['typeid' => $id]);
         $DB->delete_records('lti_tool_settings', ['typeid' => $id]);
@@ -1464,7 +1474,7 @@ class helper {
     public static function set_state_for_type($id, $state) {
         global $DB;
 
-        $DB->update_record('lti_types', (object) array('id' => $id, 'state' => $state));
+        $DB->update_record('lti_types', (object) ['id' => $id, 'state' => $state]);
     }
 
     public static function update_type($type, $config) {
@@ -1472,7 +1482,7 @@ class helper {
 
         self::prepare_type_for_save($type, $config);
 
-        if (helper::request_is_using_ssl() && !empty($type->secureicon)) {
+        if (self::request_is_using_ssl() && !empty($type->secureicon)) {
             $clearcache = !isset($config->oldicon) || ($config->oldicon !== $type->secureicon);
         } else {
             $clearcache = isset($type->icon) && (!isset($config->oldicon) || ($config->oldicon !== $type->icon));
@@ -1499,8 +1509,8 @@ class helper {
             if (isset($type->toolproxyid) && $type->ltiversion === LTI_VERSION_1P3) {
                 // We need to remove the tool proxy for this tool to function under 1.3.
                 $toolproxyid = $type->toolproxyid;
-                $DB->delete_records('lti_tool_settings', array('toolproxyid' => $toolproxyid));
-                $DB->delete_records('lti_tool_proxies', array('id' => $toolproxyid));
+                $DB->delete_records('lti_tool_settings', ['toolproxyid' => $toolproxyid]);
+                $DB->delete_records('lti_tool_proxies', ['id' => $toolproxyid]);
                 $type->toolproxyid = null;
                 $DB->update_record('lti_types', $type);
             }
@@ -1538,7 +1548,7 @@ class helper {
             if (isset($config->lti_tooldomain)) {
                 $type->tooldomain = $config->lti_tooldomain;
             } else {
-                $type->tooldomain = helper::get_domain_from_url($config->lti_toolurl);
+                $type->tooldomain = self::get_domain_from_url($config->lti_toolurl);
             }
         }
         if (isset($config->lti_description)) {
@@ -1586,13 +1596,13 @@ class helper {
 
         $type->timemodified = time();
 
-        unset ($config->lti_typename);
-        unset ($config->lti_toolurl);
-        unset ($config->lti_description);
-        unset ($config->lti_ltiversion);
-        unset ($config->lti_clientid);
-        unset ($config->lti_icon);
-        unset ($config->lti_secureicon);
+        unset($config->lti_typename);
+        unset($config->lti_toolurl);
+        unset($config->lti_description);
+        unset($config->lti_ltiversion);
+        unset($config->lti_clientid);
+        unset($config->lti_icon);
+        unset($config->lti_secureicon);
     }
 
     /**
@@ -1605,7 +1615,7 @@ class helper {
     public static function update_config($config) {
         global $DB;
 
-        $old = $DB->get_record('lti_types_config', array('typeid' => $config->typeid, 'name' => $config->name));
+        $old = $DB->get_record('lti_types_config', ['typeid' => $config->typeid, 'name' => $config->name]);
 
         if ($old) {
             $config->id = $old->id;
@@ -1731,7 +1741,7 @@ class helper {
     public static function get_type_type_config($id) {
         global $DB;
 
-        $basicltitype = $DB->get_record('lti_types', array('id' => $id));
+        $basicltitype = $DB->get_record('lti_types', ['id' => $id]);
         $config = self::get_type_config($id);
 
         $type = new \stdClass();
@@ -1881,7 +1891,7 @@ class helper {
             $typesparams['toolproxyid'] = $toolproxyid;
         }
 
-        $proxiessql = helper::get_tool_proxy_sql($orphanedonly, true);
+        $proxiessql = self::get_tool_proxy_sql($orphanedonly, true);
 
         $countsql = "SELECT ($typessql) + ($proxiessql) as total" . $DB->sql_null_from_clause();
 
@@ -1906,13 +1916,19 @@ class helper {
         global $DB;
 
         if ($orphanedonly) {
-            $orphanedproxiessql = helper::get_tool_proxy_sql($orphanedonly, false);
-            $countsql = helper::get_tool_proxy_sql($orphanedonly, true);
+            $orphanedproxiessql = self::get_tool_proxy_sql($orphanedonly, false);
+            $countsql = self::get_tool_proxy_sql($orphanedonly, true);
             $proxies  = $DB->get_records_sql($orphanedproxiessql, null, $offset, $limit);
             $totalproxiescount = $DB->count_records_sql($countsql);
         } else {
-            $proxies = $DB->get_records('lti_tool_proxies', null, 'name ASC, state DESC, timemodified DESC',
-                '*', $offset, $limit);
+            $proxies = $DB->get_records(
+                'lti_tool_proxies',
+                null,
+                'name ASC, state DESC, timemodified DESC',
+                '*',
+                $offset,
+                $limit
+            );
             $totalproxiescount = $DB->count_records('lti_tool_proxies');
         }
 
@@ -1924,8 +1940,14 @@ class helper {
             $typesparams['toolproxyid'] = $toolproxyid;
         }
 
-        $types = $DB->get_records('lti_types', $typesparams, 'name ASC, state DESC, timemodified DESC',
-            '*', $typesoffset, $typeslimit);
+        $types = $DB->get_records(
+            'lti_types',
+            $typesparams,
+            'name ASC, state DESC, timemodified DESC',
+            '*',
+            $typesoffset,
+            $typeslimit
+        );
 
         return [$proxies, array_map('\core_ltix\helper::serialise_tool_type', $types)];
     }
@@ -1962,13 +1984,13 @@ class helper {
                 break;
         }
 
-        return array(
+        return [
             'text' => $state,
             'pending' => $ispending,
             'configured' => $isconfigured,
             'rejected' => $isrejected,
-            'unknown' => $isunknown
-        );
+            'unknown' => $isunknown,
+        ];
     }
 
     /**
@@ -1979,7 +2001,7 @@ class helper {
      * @return array An array of text descriptions of each of the capabilities this tool type requires
      */
     public static function get_tool_type_capability_groups($type) {
-        $capabilities = helper::get_enabled_capabilities($type);
+        $capabilities = self::get_enabled_capabilities($type);
         $groups = [];
         $hascourse = false;
         $hasactivities = false;
@@ -2024,12 +2046,12 @@ class helper {
         // Make sure the token doesn't exist (even if it should be almost impossible with the random generation).
         $numtries = 0;
         do {
-            $numtries ++;
+            $numtries++;
             $generatedtoken = md5(uniqid((string) rand(), true));
             if ($numtries > 5) {
                 throw new moodle_exception('Failed to generate LTI access token');
             }
-        } while ($DB->record_exists('lti_access_tokens', array('token' => $generatedtoken)));
+        } while ($DB->record_exists('lti_access_tokens', ['token' => $generatedtoken]));
         $newtoken = new stdClass();
         $newtoken->typeid = $typeid;
         $newtoken->scope = json_encode(array_values($scopes));
@@ -2052,18 +2074,19 @@ class helper {
      * @throws moodle_exception if the cartridge could not be loaded correctly
      */
     public static function load_type_from_cartridge($url, $type) {
-        $toolinfo = helper::load_cartridge($url,
-            array(
+        $toolinfo = self::load_cartridge(
+            $url,
+            [
                 "title" => "lti_typename",
                 "launch_url" => "lti_toolurl",
                 "description" => "lti_description",
                 "icon" => "lti_icon",
-                "secure_icon" => "lti_secureicon"
-            ),
-            array(
+                "secure_icon" => "lti_secureicon",
+            ],
+            [
                 "icon_url" => "lti_extension_icon",
-                "secure_icon_url" => "lti_extension_secureicon"
-            )
+                "secure_icon_url" => "lti_extension_secureicon",
+            ]
         );
         // If an activity name exists, unset the cartridge name so we don't override it.
         if (isset($type->lti_typename)) {
@@ -2115,7 +2138,7 @@ class helper {
     public static function get_instance_type(object $instance): ?object {
         if (empty($instance->typeid)) {
             if (!$tool = self::get_tool_by_url_match($instance->toolurl, $instance->course)) {
-                $tool = self::get_tool_by_url_match($instance->securetoolurl,  $instance->course);
+                $tool = self::get_tool_by_url_match($instance->securetoolurl, $instance->course);
             }
             return $tool;
         }
@@ -2217,17 +2240,29 @@ class helper {
         }
         $services = self::get_services();
         foreach ($services as $service) {
-            [$endpoint, $customstr] = $service->override_endpoint($messagetype,
-                $endpoint, $customstr, $instance->course, $instance);
+            [$endpoint, $customstr] = $service->override_endpoint(
+                $messagetype,
+                $endpoint,
+                $customstr,
+                $instance->course,
+                $instance
+            );
         }
-        $requestparams = array_merge($requestparams, self::build_custom_parameters($toolproxy, $tool, $instance, $allparams, $customstr,
-            $instance->instructorcustomparameters, $islti2));
+        $requestparams = array_merge($requestparams, self::build_custom_parameters(
+            $toolproxy,
+            $tool,
+            $instance,
+            $allparams,
+            $customstr,
+            $instance->instructorcustomparameters,
+            $islti2
+        ));
 
         $launchcontainer = self::get_launch_container($instance, $typeconfig);
-        $returnurlparams = array('course' => $course->id,
+        $returnurlparams = ['course' => $course->id,
             'launch_container' => $launchcontainer,
             'instanceid' => $instance->id,
-            'sesskey' => sesskey());
+            'sesskey' => sesskey()];
 
         // Add the return URL. We send the launch container along to help us avoid frames-within-frames when the user returns.
         $url = new \moodle_url('/mod/lti/return.php', $returnurlparams);
@@ -2238,7 +2273,7 @@ class helper {
         }
 
         $target = '';
-        switch($launchcontainer) {
+        switch ($launchcontainer) {
             case LTI_LAUNCH_CONTAINER_EMBED:
             case LTI_LAUNCH_CONTAINER_EMBED_NO_BLOCKS:
                 $target = 'iframe';
@@ -2260,11 +2295,21 @@ class helper {
         if ($typeid && !$islti2) {
             $services = self::get_services();
             foreach ($services as $service) {
-                $serviceparameters = $service->get_launch_parameters('basic-lti-launch-request',
-                        $course->id, $USER->id , $typeid, $instance->id);
+                $serviceparameters = $service->get_launch_parameters(
+                    'basic-lti-launch-request',
+                    $course->id,
+                    $USER->id,
+                    $typeid,
+                    $instance->id
+                );
                 foreach ($serviceparameters as $paramkey => $paramvalue) {
-                    $requestparams['custom_' . $paramkey] = self::parse_custom_parameter($toolproxy, $tool,
-                    $requestparams, $paramvalue, $islti2);
+                    $requestparams['custom_' . $paramkey] = self::parse_custom_parameter(
+                        $toolproxy,
+                        $tool,
+                        $requestparams,
+                        $paramvalue,
+                        $islti2
+                    );
                 }
             }
         }
@@ -2272,8 +2317,12 @@ class helper {
         // Allow request params to be updated by sub-plugins.
         $plugins = core_component::get_plugin_list('ltisource');
         foreach (array_keys($plugins) as $plugin) {
-            $pluginparams = component_callback('ltisource_'.$plugin, 'before_launch',
-                array($instance, $endpoint, $requestparams), []);
+            $pluginparams = component_callback(
+                'ltisource_' . $plugin,
+                'before_launch',
+                [$instance, $endpoint, $requestparams],
+                []
+            );
 
             if (!empty($pluginparams) && is_array($pluginparams)) {
                 $requestparams = array_merge($requestparams, $pluginparams);
@@ -2298,14 +2347,13 @@ class helper {
                     }
                 }
             }
-
         } else {
             // If no key and secret, do the launch unsigned.
             $returnurlparams['unsigned'] = '1';
             $parms = $requestparams;
         }
 
-        return array($endpoint, $parms);
+        return [$endpoint, $parms];
     }
 
     /**
@@ -2315,9 +2363,9 @@ class helper {
      * @param int $foruserid for user param, optional
      * @return string The HTML code containing the javascript code for the launch
      */
-    public static function launch_tool($instance, $foruserid=0) {
+    public static function launch_tool($instance, $foruserid = 0) {
 
-        list($endpoint, $parms) = self::get_launch_data($instance, '', '', $foruserid);
+        [$endpoint, $parms] = self::get_launch_data($instance, '', '', $foruserid);
         $debuglaunch = ( $instance->debuglaunch == 1 );
 
         $content = self::post_launch_html($parms, $endpoint, $debuglaunch);
@@ -2367,7 +2415,7 @@ class helper {
         $requestparams['tc_profile_url'] = $profileservice->parse_value('$ToolConsumerProfile.url');
 
         // Add the return URL.
-        $returnurlparams = array('id' => $toolproxy->id, 'sesskey' => sesskey());
+        $returnurlparams = ['id' => $toolproxy->id, 'sesskey' => sesskey()];
         $url = new \moodle_url('/mod/lti/externalregistrationreturn.php', $returnurlparams);
         $returnurl = $url->out(false);
 
@@ -2422,8 +2470,15 @@ class helper {
      *
      * @return array                    Request details
      */
-    public static function build_request($instance, $typeconfig, $course, $typeid = null, $islti2 = false,
-        $messagetype = 'basic-lti-launch-request', $foruserid = 0) {
+    public static function build_request(
+        $instance,
+        $typeconfig,
+        $course,
+        $typeid = null,
+        $islti2 = false,
+        $messagetype = 'basic-lti-launch-request',
+        $foruserid = 0
+    ) {
         global $USER, $CFG;
 
         if (empty($instance->cmid)) {
@@ -2432,14 +2487,14 @@ class helper {
 
         $role = self::get_ims_role($USER, $instance->cmid, $instance->course, $islti2);
 
-        $requestparams = array(
+        $requestparams = [
             'user_id' => $USER->id,
             'lis_person_sourcedid' => $USER->idnumber,
             'roles' => $role,
             'context_id' => $course->id,
             'context_label' => trim(html_to_text($course->shortname, 0)),
             'context_title' => trim(html_to_text($course->fullname, 0)),
-        );
+        ];
         if ($foruserid) {
             $requestparams['for_user_id'] = $foruserid;
         }
@@ -2471,7 +2526,8 @@ class helper {
             $requestparams['lis_course_section_sourcedid'] = $course->idnumber;
         }
 
-        if (!empty($instance->id) && !empty($instance->servicesalt) && ($islti2 ||
+        if (
+            !empty($instance->id) && !empty($instance->servicesalt) && ($islti2 ||
                 $typeconfig['acceptgrades'] == LTI_SETTING_ALWAYS ||
                 ($typeconfig['acceptgrades'] == LTI_SETTING_DELEGATE && $instance->instructorchoiceacceptgrades == LTI_SETTING_ALWAYS))
         ) {
@@ -2496,9 +2552,12 @@ class helper {
         }
 
         // Send user's name and email data if appropriate.
-        if ($islti2 || $typeconfig['sendname'] == LTI_SETTING_ALWAYS ||
-            ($typeconfig['sendname'] == LTI_SETTING_DELEGATE && isset($instance->instructorchoicesendname)
-                && $instance->instructorchoicesendname == LTI_SETTING_ALWAYS)
+        if (
+            $islti2 ||
+            $typeconfig['sendname'] == LTI_SETTING_ALWAYS ||
+            ($typeconfig['sendname'] == LTI_SETTING_DELEGATE &&
+            isset($instance->instructorchoicesendname) &&
+                $instance->instructorchoicesendname == LTI_SETTING_ALWAYS)
         ) {
             $requestparams['lis_person_name_given'] = $USER->firstname;
             $requestparams['lis_person_name_family'] = $USER->lastname;
@@ -2506,9 +2565,12 @@ class helper {
             $requestparams['ext_user_username'] = $USER->username;
         }
 
-        if ($islti2 || $typeconfig['sendemailaddr'] == LTI_SETTING_ALWAYS ||
-            ($typeconfig['sendemailaddr'] == LTI_SETTING_DELEGATE && isset($instance->instructorchoicesendemailaddr)
-                && $instance->instructorchoicesendemailaddr == LTI_SETTING_ALWAYS)
+        if (
+            $islti2 ||
+            $typeconfig['sendemailaddr'] == LTI_SETTING_ALWAYS ||
+            ($typeconfig['sendemailaddr'] == LTI_SETTING_DELEGATE &&
+            isset($instance->instructorchoicesendemailaddr) &&
+                $instance->instructorchoicesendemailaddr == LTI_SETTING_ALWAYS)
         ) {
             $requestparams['lis_person_contact_email_primary'] = $USER->email;
         }
@@ -2587,12 +2649,22 @@ class helper {
             $custom = self::split_custom_parameters($toolproxy, $tool, $params, $customstr, $islti2);
         }
         if ($instructorcustomstr) {
-            $custom = array_merge(self::split_custom_parameters($toolproxy, $tool, $params,
-                $instructorcustomstr, $islti2), $custom);
+            $custom = array_merge(self::split_custom_parameters(
+                $toolproxy,
+                $tool,
+                $params,
+                $instructorcustomstr,
+                $islti2
+            ), $custom);
         }
         if ($islti2) {
-            $custom = array_merge(self::split_custom_parameters($toolproxy, $tool, $params,
-                $tool->parameter, true), $custom);
+            $custom = array_merge(self::split_custom_parameters(
+                $toolproxy,
+                $tool,
+                $params,
+                $tool->parameter,
+                true
+            ), $custom);
             $settings = self::get_tool_settings($tool->toolproxyid);
             $custom = array_merge($custom, self::get_custom_parameters($toolproxy, $tool, $params, $settings));
             if (!empty($instance->course)) {
@@ -2600,8 +2672,12 @@ class helper {
                 $custom = array_merge($custom, self::get_custom_parameters($toolproxy, $tool, $params, $settings));
                 if (!empty($instance->id)) {
                     $settings = self::get_tool_settings($tool->toolproxyid, $instance->course, $instance->id);
-                    $custom = array_merge($custom, self::get_custom_parameters($toolproxy, $tool, $params,
-                        $settings));
+                    $custom = array_merge($custom, self::get_custom_parameters(
+                        $toolproxy,
+                        $tool,
+                        $params,
+                        $settings
+                    ));
                 }
             }
         }
@@ -2635,9 +2711,21 @@ class helper {
      * @throws moodle_exception When the LTI tool type does not exist.`
      * @throws coding_exception For invalid media type and presentation target parameters.
      */
-    public static function build_content_item_selection_request($id, $course, moodle_url $returnurl, $title = '', $text = '', $mediatypes = [],
-                                                    $presentationtargets = [], $autocreate = false, $multiple = true,
-                                                    $unsigned = false, $canconfirm = false, $copyadvice = false, $nonce = '') {
+    public static function build_content_item_selection_request(
+        $id,
+        $course,
+        moodle_url $returnurl,
+        $title = '',
+        $text = '',
+        $mediatypes = [],
+        $presentationtargets = [],
+        $autocreate = false,
+        $multiple = true,
+        $unsigned = false,
+        $canconfirm = false,
+        $copyadvice = false,
+        $nonce = ''
+    ) {
         global $USER;
 
         $tool = self::get_type($id);
@@ -2737,11 +2825,20 @@ class helper {
         if ($id && !$islti2) {
             $services = self::get_services();
             foreach ($services as $service) {
-                $serviceparameters = $service->get_launch_parameters('ContentItemSelectionRequest',
-                    $course->id, $USER->id , $id);
+                $serviceparameters = $service->get_launch_parameters(
+                    'ContentItemSelectionRequest',
+                    $course->id,
+                    $USER->id,
+                    $id
+                );
                 foreach ($serviceparameters as $paramkey => $paramvalue) {
-                    $requestparams['custom_' . $paramkey] = self::parse_custom_parameter($toolproxy, $tool,
-                        $requestparams, $paramvalue, $islti2);
+                    $requestparams['custom_' . $paramkey] = self::parse_custom_parameter(
+                        $toolproxy,
+                        $tool,
+                        $requestparams,
+                        $paramvalue,
+                        $islti2
+                    );
                 }
             }
         }
@@ -2845,10 +2942,10 @@ class helper {
         global $OUTPUT;
         $html = '';
 
-        $typename = get_string('typename', 'lti');
-        $baseurl = get_string('baseurl', 'lti');
-        $action = get_string('action', 'lti');
-        $createdon = get_string('createdon', 'lti');
+        $typename = get_string('typename', 'core_ltix');
+        $baseurl = get_string('baseurl', 'core_ltix');
+        $action = get_string('action', 'core_ltix');
+        $createdon = get_string('createdon', 'core_ltix');
 
         if (!empty($tools)) {
             $html .= "
@@ -2866,31 +2963,34 @@ class helper {
 
             foreach ($tools as $type) {
                 $date = userdate($type->timecreated, get_string('strftimedatefullshort', 'core_langconfig'));
-                $accept = get_string('accept', 'lti');
-                $update = get_string('update', 'lti');
-                $delete = get_string('delete', 'lti');
+                $accept = get_string('accept', 'core_ltix');
+                $update = get_string('update', 'core_ltix');
+                $delete = get_string('delete', 'core_ltix');
 
                 if (empty($type->toolproxyid)) {
-                    $baseurl = new \moodle_url('/mod/lti/typessettings.php', array(
+                    $baseurl = new \moodle_url('/mod/lti/typessettings.php', [
                             'action' => 'accept',
                             'id' => $type->id,
                             'sesskey' => sesskey(),
-                            'tab' => $id
-                        ));
+                            'tab' => $id,
+                        ]);
                     $ref = $type->baseurl;
                 } else {
-                    $baseurl = new \moodle_url('/mod/lti/toolssettings.php', array(
+                    $baseurl = new \moodle_url('/mod/lti/toolssettings.php', [
                             'action' => 'accept',
                             'id' => $type->id,
                             'sesskey' => sesskey(),
-                            'tab' => $id
-                        ));
+                            'tab' => $id,
+                        ]);
                     $ref = $type->tpname;
                 }
 
-                $accepthtml = $OUTPUT->action_icon($baseurl,
-                        new \pix_icon('t/check', $accept, '', array('class' => 'iconsmall')), null,
-                        array('title' => $accept, 'class' => 'editing_accept'));
+                $accepthtml = $OUTPUT->action_icon(
+                    $baseurl,
+                    new \pix_icon('t/check', $accept, '', ['class' => 'iconsmall']),
+                    null,
+                    ['title' => $accept, 'class' => 'editing_accept']
+                );
 
                 $deleteaction = 'delete';
 
@@ -2900,21 +3000,27 @@ class helper {
 
                 if ($type->state != LTI_TOOL_STATE_REJECTED) {
                     $deleteaction = 'reject';
-                    $delete = get_string('reject', 'lti');
+                    $delete = get_string('reject', 'core_ltix');
                 }
 
                 $updateurl = clone($baseurl);
                 $updateurl->param('action', 'update');
-                $updatehtml = $OUTPUT->action_icon($updateurl,
-                        new \pix_icon('t/edit', $update, '', array('class' => 'iconsmall')), null,
-                        array('title' => $update, 'class' => 'editing_update'));
+                $updatehtml = $OUTPUT->action_icon(
+                    $updateurl,
+                    new \pix_icon('t/edit', $update, '', ['class' => 'iconsmall']),
+                    null,
+                    ['title' => $update, 'class' => 'editing_update']
+                );
 
                 if (($type->state != LTI_TOOL_STATE_REJECTED) || empty($type->toolproxyid)) {
                     $deleteurl = clone($baseurl);
                     $deleteurl->param('action', $deleteaction);
-                    $deletehtml = $OUTPUT->action_icon($deleteurl,
-                            new \pix_icon('t/delete', $delete, '', array('class' => 'iconsmall')), null,
-                            array('title' => $delete, 'class' => 'editing_delete'));
+                    $deletehtml = $OUTPUT->action_icon(
+                        $deleteurl,
+                        new \pix_icon('t/delete', $delete, '', ['class' => 'iconsmall']),
+                        null,
+                        ['title' => $delete, 'class' => 'editing_delete']
+                    );
                 } else {
                     $deletehtml = '';
                 }
@@ -2955,10 +3061,10 @@ class helper {
         global $OUTPUT;
 
         if (!empty($toolproxies)) {
-            $typename = get_string('typename', 'lti');
-            $url = get_string('registrationurl', 'lti');
-            $action = get_string('action', 'lti');
-            $createdon = get_string('createdon', 'lti');
+            $typename = get_string('typename', 'core_ltix');
+            $url = get_string('registrationurl', 'core_ltix');
+            $action = get_string('action', 'core_ltix');
+            $createdon = get_string('createdon', 'core_ltix');
 
             $html = <<< EOD
             <div id="{$id}_tool_proxies_container" style="margin-top: 0.5em; margin-bottom: 0.5em">
@@ -2974,26 +3080,29 @@ class helper {
     EOD;
             foreach ($toolproxies as $toolproxy) {
                 $date = userdate($toolproxy->timecreated, get_string('strftimedatefullshort', 'core_langconfig'));
-                $accept = get_string('register', 'lti');
-                $update = get_string('update', 'lti');
-                $delete = get_string('delete', 'lti');
+                $accept = get_string('register', 'core_ltix');
+                $update = get_string('update', 'core_ltix');
+                $delete = get_string('delete', 'core_ltix');
 
-                $baseurl = new \moodle_url('/mod/lti/registersettings.php', array(
+                $baseurl = new \moodle_url('/mod/lti/registersettings.php', [
                         'action' => 'accept',
                         'id' => $toolproxy->id,
                         'sesskey' => sesskey(),
-                        'tab' => $id
-                    ));
+                        'tab' => $id,
+                    ]);
 
-                $registerurl = new \moodle_url('/mod/lti/register.php', array(
+                $registerurl = new \moodle_url('/mod/lti/register.php', [
                         'id' => $toolproxy->id,
                         'sesskey' => sesskey(),
-                        'tab' => 'tool_proxy'
-                    ));
+                        'tab' => 'tool_proxy',
+                    ]);
 
-                $accepthtml = $OUTPUT->action_icon($registerurl,
-                        new \pix_icon('t/check', $accept, '', array('class' => 'iconsmall')), null,
-                        array('title' => $accept, 'class' => 'editing_accept'));
+                $accepthtml = $OUTPUT->action_icon(
+                    $registerurl,
+                    new \pix_icon('t/check', $accept, '', ['class' => 'iconsmall']),
+                    null,
+                    ['title' => $accept, 'class' => 'editing_accept']
+                );
 
                 $deleteaction = 'delete';
 
@@ -3002,20 +3111,26 @@ class helper {
                 }
 
                 if (($toolproxy->state == LTI_TOOL_PROXY_STATE_CONFIGURED) || ($toolproxy->state == LTI_TOOL_PROXY_STATE_PENDING)) {
-                    $delete = get_string('cancel', 'lti');
+                    $delete = get_string('cancel', 'core_ltix');
                 }
 
                 $updateurl = clone($baseurl);
                 $updateurl->param('action', 'update');
-                $updatehtml = $OUTPUT->action_icon($updateurl,
-                        new \pix_icon('t/edit', $update, '', array('class' => 'iconsmall')), null,
-                        array('title' => $update, 'class' => 'editing_update'));
+                $updatehtml = $OUTPUT->action_icon(
+                    $updateurl,
+                    new \pix_icon('t/edit', $update, '', ['class' => 'iconsmall']),
+                    null,
+                    ['title' => $update, 'class' => 'editing_update']
+                );
 
                 $deleteurl = clone($baseurl);
                 $deleteurl->param('action', $deleteaction);
-                $deletehtml = $OUTPUT->action_icon($deleteurl,
-                        new \pix_icon('t/delete', $delete, '', array('class' => 'iconsmall')), null,
-                        array('title' => $delete, 'class' => 'editing_delete'));
+                $deletehtml = $OUTPUT->action_icon(
+                    $deleteurl,
+                    new \pix_icon('t/delete', $delete, '', ['class' => 'iconsmall']),
+                    null,
+                    ['title' => $delete, 'class' => 'editing_delete']
+                );
                 $html .= <<< EOD
                 <tr>
                     <td>
@@ -3077,7 +3192,7 @@ class helper {
 
         if (!is_role_switched($courseid) && (is_siteadmin($user)) || has_capability('mod/lti:admin', $context)) {
             // Make sure admins do not have the Learner role, then set admin role.
-            $roles = array_diff($roles, array('Learner'));
+            $roles = array_diff($roles, ['Learner']);
             if (!$islti2) {
                 array_push($roles, 'urn:lti:sysrole:ims/lis/Administrator', 'urn:lti:instrole:ims/lis/Administrator');
             } else {
@@ -3114,10 +3229,10 @@ class helper {
                    FROM {lti}
                   WHERE resourcekey = :key3";
 
-        $sharedsecrets = $DB->get_records_sql($query, array('configured1' => LTI_TOOL_STATE_CONFIGURED, 'ltiversion' => $lti13,
-            'configured2' => LTI_TOOL_STATE_CONFIGURED, 'key1' => $key, 'key2' => $key, 'key3' => $key));
+        $sharedsecrets = $DB->get_records_sql($query, ['configured1' => LTI_TOOL_STATE_CONFIGURED, 'ltiversion' => $lti13,
+            'configured2' => LTI_TOOL_STATE_CONFIGURED, 'key1' => $key, 'key2' => $key, 'key3' => $key]);
 
-        $values = array_map(function($item) {
+        $values = array_map(function ($item) {
             return $item->value;
         }, $sharedsecrets);
 
@@ -3152,7 +3267,7 @@ class helper {
     public static function get_type_config_from_instance($id) {
         global $DB;
 
-        $instance = $DB->get_record('lti', array('id' => $id));
+        $instance = $DB->get_record('lti', ['id' => $id]);
         $config = self::get_config($instance);
 
         $type = new \stdClass();
@@ -3187,7 +3302,7 @@ class helper {
      * @param bool $debug       Debug (true/false)
      * @return string
      */
-    public static function post_launch_html($newparms, $endpoint, $debug=false) {
+    public static function post_launch_html($newparms, $endpoint, $debug = false) {
         $r = "<form action=\"" . $endpoint .
             "\" name=\"ltiLaunchForm\" id=\"ltiLaunchForm\" method=\"post\" encType=\"application/x-www-form-urlencoded\">\n";
 
@@ -3195,7 +3310,7 @@ class helper {
         foreach ($newparms as $key => $value) {
             $key = htmlspecialchars($key, ENT_COMPAT);
             $value = htmlspecialchars($value, ENT_COMPAT);
-            if ( $key == "ext_submit" ) {
+            if ($key == "ext_submit") {
                 $r .= "<input type=\"submit\"";
             } else {
                 $r .= "<input type=\"hidden\" name=\"{$key}\"";
@@ -3205,7 +3320,7 @@ class helper {
             $r .= "\"/>\n";
         }
 
-        if ( $debug ) {
+        if ($debug) {
             $r .= "<script language=\"javascript\"> \n";
             $r .= "  //<![CDATA[ \n";
             $r .= "function basicltiDebugToggle() {\n";
@@ -3220,11 +3335,11 @@ class helper {
             $r .= "  //]]> \n";
             $r .= "</script>\n";
             $r .= "<a id=\"displayText\" href=\"javascript:basicltiDebugToggle();\">";
-            $r .= get_string("toggle_debug_data", "lti")."</a>\n";
+            $r .= get_string("toggle_debug_data", "lti") . "</a>\n";
             $r .= "<div id=\"basicltiDebug\" style=\"display:none\">\n";
-            $r .= "<b>".get_string("basiclti_endpoint", "lti")."</b><br/>\n";
+            $r .= "<b>" . get_string("basiclti_endpoint", "lti") . "</b><br/>\n";
             $r .= $endpoint . "<br/>\n&nbsp;<br/>\n";
-            $r .= "<b>".get_string("basiclti_parameters", "lti")."</b><br/>\n";
+            $r .= "<b>" . get_string("basiclti_parameters", "lti") . "</b><br/>\n";
             foreach ($newparms as $key => $value) {
                 $key = htmlspecialchars($key, ENT_COMPAT);
                 $value = htmlspecialchars($value, ENT_COMPAT);
@@ -3259,8 +3374,16 @@ class helper {
      * @param int            $foruserid Id of the user targeted by the launch
      * @return string
      */
-    public static function initiate_login($courseid, $cmid, $instance, $config, $messagetype = 'basic-lti-launch-request',
-            $title = '', $text = '', $foruserid = 0) {
+    public static function initiate_login(
+        $courseid,
+        $cmid,
+        $instance,
+        $config,
+        $messagetype = 'basic-lti-launch-request',
+        $title = '',
+        $text = '',
+        $foruserid = 0
+    ) {
         global $SESSION;
 
         $params = self::build_login_request($courseid, $cmid, $instance, $config, $messagetype, $foruserid, $title, $text);
@@ -3298,12 +3421,12 @@ class helper {
      * @param string         $text      Description of content item
      * @return array Login request parameters
      */
-    public static function build_login_request($courseid, $cmid, $instance, $config, $messagetype, $foruserid=0, $title = '', $text = '') {
+    public static function build_login_request($courseid, $cmid, $instance, $config, $messagetype, $foruserid = 0, $title = '', $text = '') {
         global $USER, $CFG, $SESSION;
         $ltihint = [];
         if (!empty($instance)) {
             $endpoint = !empty($instance->toolurl) ? $instance->toolurl : $config->lti_toolurl;
-            $launchid = 'ltilaunch'.$instance->id.'_'.rand();
+            $launchid = 'ltilaunch' . $instance->id . '_' . rand();
             $ltihint['cmid'] = $cmid;
             $SESSION->$launchid = "{$courseid},{$config->typeid},{$cmid},{$messagetype},{$foruserid},,";
         } else {
@@ -3311,7 +3434,7 @@ class helper {
             if (($messagetype === 'ContentItemSelectionRequest') && !empty($config->lti_toolurl_ContentItemSelectionRequest)) {
                 $endpoint = $config->lti_toolurl_ContentItemSelectionRequest;
             }
-            $launchid = "ltilaunch_$messagetype".rand();
+            $launchid = "ltilaunch_$messagetype" . rand();
             $SESSION->$launchid =
                 "{$courseid},{$config->typeid},,{$messagetype},{$foruserid}," . base64_encode($title) . ',' . base64_encode($text);
         }
@@ -3329,7 +3452,7 @@ class helper {
             $endpoint = 'http://' . $endpoint;
         }
 
-        $params = array();
+        $params = [];
         $params['iss'] = $CFG->wwwroot;
         $params['target_link_uri'] = $endpoint;
         $params['login_hint'] = $USER->id;
@@ -3361,7 +3484,7 @@ class helper {
         // Scrolling within the object element doesn't work on iOS or Android
         // Opening the popup window also had some issues in testing
         // For mobile devices, always take up the entire screen to ensure the best experience.
-        if ($devicetype === core_useragent::DEVICETYPE_MOBILE || $devicetype === core_useragent::DEVICETYPE_TABLET ) {
+        if ($devicetype === core_useragent::DEVICETYPE_MOBILE || $devicetype === core_useragent::DEVICETYPE_TABLET) {
             $launchcontainer = LTI_LAUNCH_CONTAINER_REPLACE_MOODLE_WINDOW;
         }
 
@@ -3418,7 +3541,7 @@ class helper {
      */
     public static function log_request($rawbody) {
         if ($tempdir = make_temp_directory('mod_lti', false)) {
-            if ($tempfile = tempnam($tempdir, 'mod_lti_request'.date('YmdHis'))) {
+            if ($tempfile = tempnam($tempdir, 'mod_lti_request' . date('YmdHis'))) {
                 $content  = "Request Headers:\n";
                 foreach (\core_ltix\OAuthUtil::get_headers() as $header => $value) {
                     $content .= "$header: $value\n";
@@ -3440,7 +3563,7 @@ class helper {
      */
     public static function log_response($responsexml, $e = null) {
         if ($tempdir = make_temp_directory('mod_lti', false)) {
-            if ($tempfile = tempnam($tempdir, 'mod_lti_response'.date('YmdHis'))) {
+            if ($tempfile = tempnam($tempdir, 'mod_lti_response' . date('YmdHis'))) {
                 $content = '';
                 if ($e instanceof \Exception) {
                     $info = get_exception_info($e);
@@ -3480,7 +3603,7 @@ class helper {
         if (!empty($typeid)) {
             return self::get_type_config($typeid);
         }
-        return array();
+        return [];
     }
 
     /**
@@ -3490,11 +3613,11 @@ class helper {
      * @param array $typeconfig
      */
     public static function force_type_config_settings($instance, array $typeconfig) {
-        $forced = array(
+        $forced = [
             'instructorchoicesendname'      => 'sendname',
             'instructorchoicesendemailaddr' => 'sendemailaddr',
             'instructorchoiceacceptgrades'  => 'acceptgrades',
-        );
+        ];
 
         foreach ($forced as $instanceparam => $typeconfigparam) {
             if (array_key_exists($typeconfigparam, $typeconfig) && $typeconfig[$typeconfigparam] != LTI_SETTING_DELEGATE) {
@@ -3519,7 +3642,6 @@ class helper {
         }
 
         return $service;
-
     }
 
     /**
@@ -3528,7 +3650,7 @@ class helper {
      * @param \mod_lti\local\ltiservice\service_base[] $services Array of services
      * @param string $resourceid  ID of resource
      *
-     * @return mod_lti\local\ltiservice\service_base Service
+     * @return \mod_lti\local\ltiservice\service_base Service
      */
     public static function get_service_by_resource_id($services, $resourceid) {
 
@@ -3543,7 +3665,6 @@ class helper {
         }
 
         return $service;
-
     }
 
     /**
@@ -3590,7 +3711,6 @@ class helper {
         }
 
         return $contexts;
-
     }
 
     /**
@@ -3611,7 +3731,6 @@ class helper {
         }
 
         return $id;
-
     }
 
     /**
@@ -3622,8 +3741,10 @@ class helper {
      * @return string The url to edit the tool type
      */
     public static function get_tool_type_edit_url(stdClass $type) {
-        $url = new moodle_url('/mod/lti/typessettings.php',
-                            array('action' => 'update', 'id' => $type->id, 'sesskey' => sesskey(), 'returnto' => 'toolconfigure'));
+        $url = new moodle_url(
+            '/mod/lti/typessettings.php',
+            ['action' => 'update', 'id' => $type->id, 'sesskey' => sesskey(), 'returnto' => 'toolconfigure']
+        );
         return $url->out();
     }
 
@@ -3635,8 +3756,10 @@ class helper {
      * @return string The url to edit the tool type
      */
     public static function get_tool_proxy_edit_url(stdClass $proxy) {
-        $url = new moodle_url('/mod/lti/registersettings.php',
-                            array('action' => 'update', 'id' => $proxy->id, 'sesskey' => sesskey(), 'returnto' => 'toolconfigure'));
+        $url = new moodle_url(
+            '/mod/lti/registersettings.php',
+            ['action' => 'update', 'id' => $proxy->id, 'sesskey' => sesskey(), 'returnto' => 'toolconfigure']
+        );
         return $url->out();
     }
 
@@ -3672,7 +3795,7 @@ class helper {
      */
     public static function get_tool_type_course_url(stdClass $type) {
         if ($type->course != 1) {
-            $url = new moodle_url('/course/view.php', array('id' => $type->course));
+            $url = new moodle_url('/course/view.php', ['id' => $type->course]);
             return $url->out();
         }
         return null;
@@ -3688,10 +3811,10 @@ class helper {
     public static function get_tool_type_urls(stdClass $type) {
         $courseurl = self::get_tool_type_course_url($type);
 
-        $urls = array(
+        $urls = [
             'icon' => self::get_tool_type_icon_url($type),
             'edit' => self::get_tool_type_edit_url($type),
-        );
+        ];
 
         if ($courseurl) {
             $urls['course'] = $courseurl;
@@ -3717,10 +3840,10 @@ class helper {
     public static function get_tool_proxy_urls(stdClass $proxy) {
         global $OUTPUT;
 
-        $urls = array(
+        $urls = [
             'icon' => $OUTPUT->image_url('i/lti', 'core')->out(),
             'edit' => self::get_tool_proxy_edit_url($proxy),
-        );
+        ];
 
         return $urls;
     }
@@ -3735,7 +3858,7 @@ class helper {
     public static function get_tool_type_instance_ids($type) {
         global $DB;
 
-        return array_keys($DB->get_fieldset_select('lti', 'id', 'typeid = ?', array($type->id)));
+        return array_keys($DB->get_fieldset_select('lti', 'id', 'typeid = ?', [$type->id]));
     }
 
     /**
@@ -3756,9 +3879,9 @@ class helper {
             // Clean the description. We don't want tags here.
             $description = clean_param($type->description, PARAM_NOTAGS);
         } else {
-            $description = get_string('editdescription', 'mod_lti');
+            $description = get_string('editdescription', 'core_ltix');
         }
-        return array(
+        return [
             'id' => $type->id,
             'name' => $name,
             'description' => $description,
@@ -3772,8 +3895,8 @@ class helper {
             // Course ID of 1 means it's not linked to a course.
             'courseid' => $type->course == 1 ? 0 : $type->course,
             'instanceids' => $instanceids,
-            'instancecount' => count($instanceids)
-        );
+            'instancecount' => count($instanceids),
+        ];
     }
 
     /**
@@ -3797,19 +3920,20 @@ class helper {
      * @since Moodle 3.1
      */
     public static function load_tool_from_cartridge($url, $lti) {
-        $toolinfo = self::load_cartridge($url,
-            array(
+        $toolinfo = self::load_cartridge(
+            $url,
+            [
                 "title" => "name",
                 "launch_url" => "toolurl",
                 "secure_launch_url" => "securetoolurl",
                 "description" => "intro",
                 "icon" => "icon",
-                "secure_icon" => "secureicon"
-            ),
-            array(
+                "secure_icon" => "secureicon",
+            ],
+            [
                 "icon_url" => "extension_icon",
-                "secure_icon_url" => "extension_secureicon"
-            )
+                "secure_icon_url" => "extension_secureicon",
+            ]
         );
         // If an activity name exists, unset the cartridge name so we don't override it.
         if (isset($lti->name)) {
@@ -3852,7 +3976,7 @@ class helper {
     public static function get_lti_types_from_proxy_id($toolproxyid) {
         global $DB;
 
-        return $DB->get_records('lti_types', array('toolproxyid' => $toolproxyid), 'state DESC, timemodified DESC');
+        return $DB->get_records('lti_types', ['toolproxyid' => $toolproxyid], 'state DESC, timemodified DESC');
     }
 
     /**
@@ -3873,152 +3997,165 @@ class helper {
             echo $output->render($page);
             echo $output->footer();
             return;
-    }
+        }
 
-    $scope = optional_param('scope', '', PARAM_TEXT);
-    $responsetype = optional_param('response_type', '', PARAM_TEXT);
-    $clientid = optional_param('client_id', '', PARAM_TEXT);
-    $redirecturi = optional_param('redirect_uri', '', PARAM_URL);
-    $loginhint = optional_param('login_hint', '', PARAM_TEXT);
-    $ltimessagehintenc = optional_param('lti_message_hint', '', PARAM_TEXT);
-    $state = optional_param('state', '', PARAM_TEXT);
-    $responsemode = optional_param('response_mode', '', PARAM_TEXT);
-    $nonce = optional_param('nonce', '', PARAM_TEXT);
-    $prompt = optional_param('prompt', '', PARAM_TEXT);
+        $scope = optional_param('scope', '', PARAM_TEXT);
+        $responsetype = optional_param('response_type', '', PARAM_TEXT);
+        $clientid = optional_param('client_id', '', PARAM_TEXT);
+        $redirecturi = optional_param('redirect_uri', '', PARAM_URL);
+        $loginhint = optional_param('login_hint', '', PARAM_TEXT);
+        $ltimessagehintenc = optional_param('lti_message_hint', '', PARAM_TEXT);
+        $state = optional_param('state', '', PARAM_TEXT);
+        $responsemode = optional_param('response_mode', '', PARAM_TEXT);
+        $nonce = optional_param('nonce', '', PARAM_TEXT);
+        $prompt = optional_param('prompt', '', PARAM_TEXT);
 
-    $ok = !empty($scope) && !empty($responsetype) && !empty($clientid) &&
+        $ok = !empty($scope) && !empty($responsetype) && !empty($clientid) &&
           !empty($redirecturi) && !empty($loginhint) &&
           !empty($nonce);
 
-    if (!$ok) {
-        $error = 'invalid_request';
-    }
-    $ltimessagehint = json_decode($ltimessagehintenc);
-    $ok = $ok && isset($ltimessagehint->launchid);
-    if (!$ok) {
-        $error = 'invalid_request';
-        $desc = 'No launch id in LTI hint';
-    }
-    if ($ok) {
-        // Load the tool first, as its redirect URIs are needed to return any of the errors below.
-        // If the launch is not in the session (expired, replayed or forged hint) no config is loaded, and the
-        // request is refused below as there is no trusted redirect URI.
-        $launchid = $ltimessagehint->launchid;
-        if (isset($SESSION->$launchid)) {
-            [$courseid, $typeid, $id, $messagetype, $foruserid, $titleb64, $textb64] = explode(',', $SESSION->$launchid, 7);
-            $config = \core_ltix\types_helper::get_type_type_config($typeid);
-        } else {
-            $ok = false;
-            $error = 'invalid_request';
-            $desc = 'Unknown launch id in LTI hint';
-        }
-    }
-    if ($ok && ($scope !== 'openid')) {
-        $ok = false;
-        $error = 'invalid_scope';
-    }
-    if ($ok && ($responsetype !== 'id_token')) {
-        $ok = false;
-        $error = 'unsupported_response_type';
-    }
-    if ($ok) {
-        // The launch is single use. It is only consumed once the scope and response type checks have passed,
-        // so a tool that is sent invalid_scope or unsupported_response_type can retry with the same hints.
-        unset($SESSION->$launchid);
-        $ok = ($clientid === $config->lti_clientid);
         if (!$ok) {
-            $error = 'unauthorized_client';
+            $error = 'invalid_request';
         }
-    }
-    if ($ok && ($loginhint !== $USER->id)) {
-        $ok = false;
-        $error = 'access_denied';
-    }
-
-    // If we're unable to load up config; we cannot trust the redirect uri for POSTing to.
-    if (empty($config)) {
-        throw new moodle_exception('invalidrequest', 'error');
-    } else {
-        $uris = array_map("trim", explode("\n", $config->lti_redirectionuris));
-        if (!in_array($redirecturi, $uris)) {
-            throw new moodle_exception('invalidrequest', 'error');
+        $ltimessagehint = json_decode($ltimessagehintenc);
+        $ok = $ok && isset($ltimessagehint->launchid);
+        if (!$ok) {
+            $error = 'invalid_request';
+            $desc = 'No launch id in LTI hint';
         }
-    }
-    if ($ok) {
-        if (isset($responsemode)) {
-            $ok = ($responsemode === 'form_post');
-            if (!$ok) {
+        if ($ok) {
+            // Load the tool first, as its redirect URIs are needed to return any of the errors below.
+            // If the launch is not in the session (expired, replayed or forged hint) no config is loaded, and the
+            // request is refused below as there is no trusted redirect URI.
+            $launchid = $ltimessagehint->launchid;
+            if (isset($SESSION->$launchid)) {
+                [$courseid, $typeid, $id, $messagetype, $foruserid, $titleb64, $textb64] = explode(',', $SESSION->$launchid, 7);
+                $config = self::get_type_type_config($typeid);
+            } else {
+                $ok = false;
                 $error = 'invalid_request';
-                $desc = 'Invalid response_mode';
+                $desc = 'Unknown launch id in LTI hint';
             }
+        }
+        if ($ok && ($scope !== 'openid')) {
+            $ok = false;
+            $error = 'invalid_scope';
+        }
+        if ($ok && ($responsetype !== 'id_token')) {
+            $ok = false;
+            $error = 'unsupported_response_type';
+        }
+        if ($ok) {
+            // The launch is single use. It is only consumed once the scope and response type checks have passed,
+            // so a tool that is sent invalid_scope or unsupported_response_type can retry with the same hints.
+            unset($SESSION->$launchid);
+            $ok = ($clientid === $config->lti_clientid);
+            if (!$ok) {
+                $error = 'unauthorized_client';
+            }
+        }
+        if ($ok && ($loginhint !== $USER->id)) {
+            $ok = false;
+            $error = 'access_denied';
+        }
+
+        // If we're unable to load up config; we cannot trust the redirect uri for POSTing to.
+        if (empty($config)) {
+            throw new moodle_exception('invalidrequest', 'error');
         } else {
+            $uris = array_map("trim", explode("\n", $config->lti_redirectionuris));
+            if (!in_array($redirecturi, $uris)) {
+                throw new moodle_exception('invalidrequest', 'error');
+            }
+        }
+        if ($ok) {
+            if (isset($responsemode)) {
+                $ok = ($responsemode === 'form_post');
+                if (!$ok) {
+                    $error = 'invalid_request';
+                    $desc = 'Invalid response_mode';
+                }
+            } else {
+                $ok = false;
+                $error = 'invalid_request';
+                $desc = 'Missing response_mode';
+            }
+        }
+        if ($ok && !empty($prompt) && ($prompt !== 'none')) {
             $ok = false;
             $error = 'invalid_request';
-            $desc = 'Missing response_mode';
+            $desc = 'Invalid prompt';
         }
-    }
-    if ($ok && !empty($prompt) && ($prompt !== 'none')) {
-        $ok = false;
-        $error = 'invalid_request';
-        $desc = 'Invalid prompt';
-    }
 
-    if ($ok) {
-        $course = $DB->get_record('course', array('id' => $courseid), '*', MUST_EXIST);
-        if ($id) {
-            $cm = get_coursemodule_from_id('lti', $id, 0, false, MUST_EXIST);
-            require_login($course, true, $cm);
-            // Fail closed: the user must be able to view this activity, whatever require_login() decided about visibility.
-            require_capability("mod/{$cm->modname}:view", \context_module::instance($cm->id));
-            $lti = $DB->get_record('lti', array('id' => $cm->instance), '*', MUST_EXIST);
-            $lti->cmid = $cm->id;
-            list($endpoint, $params) = \core_ltix\helper::get_launch_data($lti, $nonce, $messagetype, $foruserid);
-        } else {
-            require_login($course);
-            $context = context_course::instance($courseid);
-            require_capability('moodle/course:manageactivities', $context);
-            require_capability('mod/lti:addcoursetool', $context);
-            // Set the return URL. We send the launch container along to help us avoid frames-within-frames when the user returns.
-            $returnurlparams = [
+        if ($ok) {
+            $course = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
+            if ($id) {
+                $cm = get_coursemodule_from_id('lti', $id, 0, false, MUST_EXIST);
+                require_login($course, true, $cm);
+                // Fail closed: the user must be able to view this activity, whatever require_login() decided about visibility.
+                require_capability("mod/{$cm->modname}:view", \context_module::instance($cm->id));
+                $lti = $DB->get_record('lti', ['id' => $cm->instance], '*', MUST_EXIST);
+                $lti->cmid = $cm->id;
+                [$endpoint, $params] = self::get_launch_data($lti, $nonce, $messagetype, $foruserid);
+            } else {
+                require_login($course);
+                $context = context_course::instance($courseid);
+                require_capability('moodle/course:manageactivities', $context);
+                require_capability('mod/lti:addcoursetool', $context);
+                // Set the return URL. We send the launch container along to help us avoid frames-within-frames when the user returns.
+                $returnurlparams = [
                 'course' => $courseid,
                 'id' => $typeid,
-                'sesskey' => sesskey()
-            ];
-            $returnurl = new \moodle_url('/mod/lti/contentitem_return.php', $returnurlparams);
-            // Prepare the request.
-            $title = base64_decode($titleb64);
-            $text = base64_decode($textb64);
-            $request = \core_ltix\helper::build_content_item_selection_request($typeid, $course, $returnurl, $title, $text,
-                                                                [], [], false, true, false, false, false, $nonce);
-            $endpoint = $request->url;
-            $params = $request->params;
+                'sesskey' => sesskey(),
+                ];
+                $returnurl = new \moodle_url('/mod/lti/contentitem_return.php', $returnurlparams);
+                // Prepare the request.
+                $title = base64_decode($titleb64);
+                $text = base64_decode($textb64);
+                $request = self::build_content_item_selection_request(
+                    $typeid,
+                    $course,
+                    $returnurl,
+                    $title,
+                    $text,
+                    [],
+                    [],
+                    false,
+                    true,
+                    false,
+                    false,
+                    false,
+                    $nonce
+                );
+                $endpoint = $request->url;
+                $params = $request->params;
+            }
+        } else {
+            $params['error'] = $error;
+            if (!empty($desc)) {
+                $params['error_description'] = $desc;
+            }
         }
-    } else {
-        $params['error'] = $error;
-        if (!empty($desc)) {
-            $params['error_description'] = $desc;
+        if (isset($state)) {
+            $params['state'] = $state;
         }
-    }
-    if (isset($state)) {
-        $params['state'] = $state;
-    }
-    unset($SESSION->lti_message_hint);
-    $r = '<form action="' . $redirecturi . "\" name=\"ltiAuthForm\" id=\"ltiAuthForm\" " .
+        unset($SESSION->lti_message_hint);
+        $r = '<form action="' . $redirecturi . "\" name=\"ltiAuthForm\" id=\"ltiAuthForm\" " .
          "method=\"post\" enctype=\"application/x-www-form-urlencoded\">\n";
-    if (!empty($params)) {
-        foreach ($params as $key => $value) {
-            $key = htmlspecialchars($key, ENT_COMPAT);
-            $value = htmlspecialchars($value, ENT_COMPAT);
-            $r .= "  <input type=\"hidden\" name=\"{$key}\" value=\"{$value}\"/>\n";
+        if (!empty($params)) {
+            foreach ($params as $key => $value) {
+                $key = htmlspecialchars($key, ENT_COMPAT);
+                $value = htmlspecialchars($value, ENT_COMPAT);
+                $r .= "  <input type=\"hidden\" name=\"{$key}\" value=\"{$value}\"/>\n";
+            }
         }
-    }
-    $r .= "</form>\n";
-    $r .= "<script type=\"text/javascript\">\n" .
+        $r .= "</form>\n";
+        $r .= "<script type=\"text/javascript\">\n" .
         "//<![CDATA[\n" .
         "document.ltiAuthForm.submit();\n" .
         "//]]>\n" .
         "</script>\n";
-    echo $r;
+        echo $r;
     }
 
     /**
@@ -4057,56 +4194,56 @@ class helper {
         if ($ok) {
             $ok = !empty($clientassertion) && !empty($clientassertiontype) &&
                   !empty($granttype) && !empty($scope);
-    }
-
-    if ($ok) {
-        $ok = ($clientassertiontype === 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer') &&
-              ($granttype === 'client_credentials');
-        $error = 'unsupported_grant_type';
-    }
-
-    if ($ok) {
-        $parts = explode('.', $clientassertion);
-        $ok = (count($parts) === 3);
-        if ($ok) {
-            $payload = JWT::urlsafeB64Decode($parts[1]);
-            $claims = json_decode($payload, true);
-            $ok = !is_null($claims) && !empty($claims['sub']);
         }
-        $error = 'invalid_request';
-    }
 
-    if ($ok) {
-        $tool = $DB->get_record('lti_types', array('clientid' => $claims['sub']));
-        if ($tool) {
-            try {
-                \core_ltix\oauth_helper::verify_jwt_signature($tool->id, $claims['sub'], $clientassertion);
-                $ok = true;
-            } catch (Exception $e) {
-                $error = $e->getMessage();
+        if ($ok) {
+            $ok = ($clientassertiontype === 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer') &&
+              ($granttype === 'client_credentials');
+            $error = 'unsupported_grant_type';
+        }
+
+        if ($ok) {
+            $parts = explode('.', $clientassertion);
+            $ok = (count($parts) === 3);
+            if ($ok) {
+                $payload = JWT::urlsafeB64Decode($parts[1]);
+                $claims = json_decode($payload, true);
+                $ok = !is_null($claims) && !empty($claims['sub']);
+            }
+            $error = 'invalid_request';
+        }
+
+        if ($ok) {
+            $tool = $DB->get_record('lti_types', ['clientid' => $claims['sub']]);
+            if ($tool) {
+                try {
+                    \core_ltix\oauth_helper::verify_jwt_signature($tool->id, $claims['sub'], $clientassertion);
+                    $ok = true;
+                } catch (Exception $e) {
+                    $error = $e->getMessage();
+                    $ok = false;
+                }
+            } else {
+                $error = 'invalid_client';
                 $ok = false;
             }
-        } else {
-            $error = 'invalid_client';
-            $ok = false;
         }
-    }
 
-    if ($ok) {
-        $scopes = array();
-        $requestedscopes = explode(' ', $scope);
-        $typeconfig = \core_ltix\helper::get_type_config($tool->id);
-        $permittedscopes = \core_ltix\helper::get_permitted_service_scopes($tool, $typeconfig);
-        $scopes = array_intersect($requestedscopes, $permittedscopes);
-        $ok = !empty($scopes);
-        $error = 'invalid_scope';
-    }
+        if ($ok) {
+            $scopes = [];
+            $requestedscopes = explode(' ', $scope);
+            $typeconfig = self::get_type_config($tool->id);
+            $permittedscopes = self::get_permitted_service_scopes($tool, $typeconfig);
+            $scopes = array_intersect($requestedscopes, $permittedscopes);
+            $ok = !empty($scopes);
+            $error = 'invalid_scope';
+        }
 
-    if ($ok) {
-        $token = \core_ltix\helper::new_access_token($tool->id, $scopes);
-        $expiry = LTI_ACCESS_TOKEN_LIFE;
-        $permittedscopes = implode(' ', $scopes);
-        $body = <<< EOD
+        if ($ok) {
+            $token = self::new_access_token($tool->id, $scopes);
+            $expiry = LTI_ACCESS_TOKEN_LIFE;
+            $permittedscopes = implode(' ', $scopes);
+            $body = <<< EOD
     {
       "access_token" : "{$token->token}",
       "token_type" : "Bearer",
@@ -4114,18 +4251,18 @@ class helper {
       "scope" : "{$permittedscopes}"
     }
     EOD;
-    } else {
-        $response->set_code(400);
-        $body = <<< EOD
+        } else {
+            $response->set_code(400);
+            $body = <<< EOD
     {
       "error" : "{$error}"
     }
     EOD;
-    }
+        }
 
-    $response->set_body($body);
+        $response->set_body($body);
 
-    $response->send();
+        $response->send();
     }
 
     /**
@@ -4138,193 +4275,193 @@ class helper {
 
         $rawbody = file_get_contents("php://input");
 
-        $logrequests  = \core_ltix\helper::should_log_request($rawbody);
+        $logrequests  = self::should_log_request($rawbody);
         $errorhandler = new service_exception_handler($logrequests);
 
         // Register our own error handler so we can always send valid XML response.
-        set_exception_handler(array($errorhandler, 'handle'));
+        set_exception_handler([$errorhandler, 'handle']);
 
         if ($logrequests) {
-            \core_ltix\helper::log_request($rawbody);
-    }
-
-    $ok = true;
-    $type = null;
-    $toolproxy = false;
-
-    $consumerkey = oauth_helper::get_oauth_key_from_headers(null, array(basicoutcomes::SCOPE_BASIC_OUTCOMES));
-    if ($consumerkey === false) {
-        throw new Exception('Missing or invalid consumer key or access token.');
-    } else if (is_string($consumerkey)) {
-        $toolproxy = \core_ltix\helper::get_tool_proxy_from_guid($consumerkey);
-        if ($toolproxy !== false) {
-            $secrets = array($toolproxy->secret);
-        } else if (!empty($tool)) {
-            $secrets = array($typeconfig['password']);
-        } else {
-            $secrets = \core_ltix\helper::get_shared_secrets_by_key($consumerkey);
+            self::log_request($rawbody);
         }
-        $sharedsecret = service_helper::verify_message($consumerkey, \core_ltix\helper::get_shared_secrets_by_key($consumerkey), $rawbody);
-        if ($sharedsecret === false) {
-            throw new Exception('Message signature not valid');
+
+        $ok = true;
+        $type = null;
+        $toolproxy = false;
+
+        $consumerkey = oauth_helper::get_oauth_key_from_headers(null, [basicoutcomes::SCOPE_BASIC_OUTCOMES]);
+        if ($consumerkey === false) {
+            throw new Exception('Missing or invalid consumer key or access token.');
+        } else if (is_string($consumerkey)) {
+            $toolproxy = self::get_tool_proxy_from_guid($consumerkey);
+            if ($toolproxy !== false) {
+                $secrets = [$toolproxy->secret];
+            } else if (!empty($tool)) {
+                $secrets = [$typeconfig['password']];
+            } else {
+                $secrets = self::get_shared_secrets_by_key($consumerkey);
+            }
+            $sharedsecret = service_helper::verify_message($consumerkey, self::get_shared_secrets_by_key($consumerkey), $rawbody);
+            if ($sharedsecret === false) {
+                throw new Exception('Message signature not valid');
+            }
         }
-    }
 
-    // TODO MDL-46023 Replace this code with a call to the new library.
-    $xml = simplexml_load_string($rawbody);
-    if (!$xml) {
-        throw new Exception('Invalid XML content');
-    }
+        // TODO MDL-46023 Replace this code with a call to the new library.
+        $xml = simplexml_load_string($rawbody);
+        if (!$xml) {
+            throw new Exception('Invalid XML content');
+        }
 
-    $body = $xml->imsx_POXBody;
-    foreach ($body->children() as $child) {
-        $messagetype = $child->getName();
-    }
+        $body = $xml->imsx_POXBody;
+        foreach ($body->children() as $child) {
+            $messagetype = $child->getName();
+        }
 
-    // We know more about the message, update error handler to send better errors.
-    $errorhandler->set_message_id(service_helper::parse_message_id($xml));
-    $errorhandler->set_message_type($messagetype);
+        // We know more about the message, update error handler to send better errors.
+        $errorhandler->set_message_id(service_helper::parse_message_id($xml));
+        $errorhandler->set_message_type($messagetype);
 
-    switch ($messagetype) {
-        case 'replaceResultRequest':
-            $parsed = service_helper::parse_grade_replace_message($xml);
+        switch ($messagetype) {
+            case 'replaceResultRequest':
+                $parsed = service_helper::parse_grade_replace_message($xml);
 
-            $ltiinstance = $DB->get_record('lti', array('id' => $parsed->instanceid));
+                $ltiinstance = $DB->get_record('lti', ['id' => $parsed->instanceid]);
 
-            if (!service_helper::accepts_grades($ltiinstance)) {
-                throw new Exception('Tool does not accept grades');
-            }
+                if (!service_helper::accepts_grades($ltiinstance)) {
+                    throw new Exception('Tool does not accept grades');
+                }
 
-            service_helper::verify_sourcedid($ltiinstance, $parsed);
-            service_helper::set_session_user($parsed->userid);
+                service_helper::verify_sourcedid($ltiinstance, $parsed);
+                service_helper::set_session_user($parsed->userid);
 
-            $gradestatus = service_helper::update_grade($ltiinstance, $parsed->userid, $parsed->launchid, $parsed->gradeval);
+                $gradestatus = service_helper::update_grade($ltiinstance, $parsed->userid, $parsed->launchid, $parsed->gradeval);
 
-            if (!$gradestatus) {
-                throw new Exception('Grade replace response');
-            }
+                if (!$gradestatus) {
+                    throw new Exception('Grade replace response');
+                }
 
-            $responsexml = service_helper::get_response_xml(
+                $responsexml = service_helper::get_response_xml(
                     'success',
                     'Grade replace response',
                     $parsed->messageid,
                     'replaceResultResponse'
-            );
+                );
 
-            echo $responsexml->asXML();
+                echo $responsexml->asXML();
 
-            break;
+                break;
 
-        case 'readResultRequest':
-            $parsed = service_helper::parse_grade_read_message($xml);
+            case 'readResultRequest':
+                $parsed = service_helper::parse_grade_read_message($xml);
 
-            $ltiinstance = $DB->get_record('lti', array('id' => $parsed->instanceid));
+                $ltiinstance = $DB->get_record('lti', ['id' => $parsed->instanceid]);
 
-            if (!service_helper::accepts_grades($ltiinstance)) {
-                throw new Exception('Tool does not accept grades');
-            }
+                if (!service_helper::accepts_grades($ltiinstance)) {
+                    throw new Exception('Tool does not accept grades');
+                }
 
-            // Getting the grade requires the context is set.
-            $context = context_course::instance($ltiinstance->course);
-            $PAGE->set_context($context);
+                // Getting the grade requires the context is set.
+                $context = context_course::instance($ltiinstance->course);
+                $PAGE->set_context($context);
 
-            service_helper::verify_sourcedid($ltiinstance, $parsed);
+                service_helper::verify_sourcedid($ltiinstance, $parsed);
 
-            $grade = service_helper::read_grade($ltiinstance, $parsed->userid);
+                $grade = service_helper::read_grade($ltiinstance, $parsed->userid);
 
-            $responsexml = service_helper::get_response_xml(
-                    'success',  // Empty grade is also 'success'.
+                $responsexml = service_helper::get_response_xml(
+                    'success', // Empty grade is also 'success'.
                     'Result read',
                     $parsed->messageid,
                     'readResultResponse'
-            );
+                );
 
-            $node = $responsexml->imsx_POXBody->readResultResponse;
-            $node = $node->addChild('result')->addChild('resultScore');
-            $node->addChild('language', 'en');
-            $node->addChild('textString', isset($grade) ? $grade : '');
+                $node = $responsexml->imsx_POXBody->readResultResponse;
+                $node = $node->addChild('result')->addChild('resultScore');
+                $node->addChild('language', 'en');
+                $node->addChild('textString', isset($grade) ? $grade : '');
 
-            echo $responsexml->asXML();
+                echo $responsexml->asXML();
 
-            break;
+                break;
 
-        case 'deleteResultRequest':
-            $parsed = service_helper::parse_grade_delete_message($xml);
+            case 'deleteResultRequest':
+                $parsed = service_helper::parse_grade_delete_message($xml);
 
-            $ltiinstance = $DB->get_record('lti', array('id' => $parsed->instanceid));
+                $ltiinstance = $DB->get_record('lti', ['id' => $parsed->instanceid]);
 
-            if (!service_helper::accepts_grades($ltiinstance)) {
-                throw new Exception('Tool does not accept grades');
-            }
+                if (!service_helper::accepts_grades($ltiinstance)) {
+                    throw new Exception('Tool does not accept grades');
+                }
 
-            service_helper::verify_sourcedid($ltiinstance, $parsed);
-            service_helper::set_session_user($parsed->userid);
+                service_helper::verify_sourcedid($ltiinstance, $parsed);
+                service_helper::set_session_user($parsed->userid);
 
-            $gradestatus = service_helper::delete_grade($ltiinstance, $parsed->userid);
+                $gradestatus = service_helper::delete_grade($ltiinstance, $parsed->userid);
 
-            if (!$gradestatus) {
-                throw new Exception('Grade delete request');
-            }
+                if (!$gradestatus) {
+                    throw new Exception('Grade delete request');
+                }
 
-            $responsexml = service_helper::get_response_xml(
+                $responsexml = service_helper::get_response_xml(
                     'success',
                     'Grade delete request',
                     $parsed->messageid,
                     'deleteResultResponse'
-            );
-
-            echo $responsexml->asXML();
-
-            break;
-
-        default:
-            // Fire an event if we get a web service request which we don't support directly.
-            // This will allow others to extend the LTI services, which I expect to be a common
-            // use case, at least until the spec matures.
-            $data = new stdClass();
-            $data->body = $rawbody;
-            $data->xml = $xml;
-            $data->messageid = service_helper::parse_message_id($xml);
-            $data->messagetype = $messagetype;
-            $data->consumerkey = $consumerkey;
-            $data->sharedsecret = $sharedsecret;
-            $eventdata = array();
-            $eventdata['other'] = array();
-            $eventdata['other']['messageid'] = $data->messageid;
-            $eventdata['other']['messagetype'] = $messagetype;
-            $eventdata['other']['consumerkey'] = $consumerkey;
-
-            // Before firing the event, allow subplugins a chance to handle.
-            if (core_ltix\local\ltiservice\service_helper::extend_lti_services($data)) {
-                break;
-            }
-
-            // If an event handler handles the web service, it should set this global to true
-            // So this code knows whether to send an "operation not supported" or not.
-            global $ltiwebservicehandled;
-            $ltiwebservicehandled = false;
-
-            try {
-                $event = \core_ltix\event\unknown_service_api_called::create($eventdata);
-                $event->set_message_data($data);
-                $event->trigger();
-            } catch (Exception $e) {
-                $ltiwebservicehandled = false;
-            }
-
-            if (!$ltiwebservicehandled) {
-                $responsexml = service_helper::get_response_xml(
-                    'unsupported',
-                    'unsupported',
-                     service_helper::parse_message_id($xml),
-                     $messagetype
                 );
 
                 echo $responsexml->asXML();
-            }
 
-            break;
-    }
+                break;
+
+            default:
+                // Fire an event if we get a web service request which we don't support directly.
+                // This will allow others to extend the LTI services, which I expect to be a common
+                // use case, at least until the spec matures.
+                $data = new stdClass();
+                $data->body = $rawbody;
+                $data->xml = $xml;
+                $data->messageid = service_helper::parse_message_id($xml);
+                $data->messagetype = $messagetype;
+                $data->consumerkey = $consumerkey;
+                $data->sharedsecret = $sharedsecret;
+                $eventdata = [];
+                $eventdata['other'] = [];
+                $eventdata['other']['messageid'] = $data->messageid;
+                $eventdata['other']['messagetype'] = $messagetype;
+                $eventdata['other']['consumerkey'] = $consumerkey;
+
+                // Before firing the event, allow subplugins a chance to handle.
+                if (core_ltix\local\ltiservice\service_helper::extend_lti_services($data)) {
+                    break;
+                }
+
+                // If an event handler handles the web service, it should set this global to true
+                // So this code knows whether to send an "operation not supported" or not.
+                global $ltiwebservicehandled;
+                $ltiwebservicehandled = false;
+
+                try {
+                    $event = \core_ltix\event\unknown_service_api_called::create($eventdata);
+                    $event->set_message_data($data);
+                    $event->trigger();
+                } catch (Exception $e) {
+                    $ltiwebservicehandled = false;
+                }
+
+                if (!$ltiwebservicehandled) {
+                    $responsexml = service_helper::get_response_xml(
+                        'unsupported',
+                        'unsupported',
+                        service_helper::parse_message_id($xml),
+                        $messagetype
+                    );
+
+                    echo $responsexml->asXML();
+                }
+
+                break;
+        }
     }
 
     /**
@@ -4337,53 +4474,55 @@ class helper {
 
         $response = new \mod_lti\local\ltiservice\response();
 
-        $isget = $response->get_request_method() === mod_lti\local\ltiservice\resource_base::HTTP_GET;
-        $isdelete = $response->get_request_method() === mod_lti\local\ltiservice\resource_base::HTTP_DELETE;
+        $isget = $response->get_request_method() === \mod_lti\local\ltiservice\resource_base::HTTP_GET;
+        $isdelete = $response->get_request_method() === \mod_lti\local\ltiservice\resource_base::HTTP_DELETE;
 
         if ($isget) {
             $response->set_accept(isset($_SERVER['HTTP_ACCEPT']) ? $_SERVER['HTTP_ACCEPT'] : '');
         } else {
             $response->set_content_type(isset($_SERVER['CONTENT_TYPE']) ? explode(';', $_SERVER['CONTENT_TYPE'], 2)[0] : '');
-    }
+        }
 
-    $ok = false;
-    $path = isset($_SERVER['PATH_INFO']) ? $_SERVER['PATH_INFO'] : '';
+        $ok = false;
+        $path = isset($_SERVER['PATH_INFO']) ? $_SERVER['PATH_INFO'] : '';
 
-    $accept = $response->get_accept();
-    $contenttype = $response->get_content_type();
+        $accept = $response->get_accept();
+        $contenttype = $response->get_content_type();
 
-    $services = \core_ltix\helper::get_services();
-    foreach ($services as $service) {
-        $resources = $service->get_resources();
-        foreach ($resources as $resource) {
-            if (($isget && !empty($accept) && (strpos($accept, '*/*') === false) &&
-                 !in_array($accept, $resource->get_formats())) ||
-                ((!$isget && !$isdelete) && !in_array($contenttype, $resource->get_formats()))) {
-                continue;
-            }
-            $template = $resource->get_template();
-            $template = preg_replace('/{config_type}/', '(toolproxy|tool)', $template);
-            $template = preg_replace('/\{[a-zA-Z_]+\}/', '[^/]+', $template);
-            $template = preg_replace('/\(([0-9a-zA-Z_\-,\/]+)\)/', '(\\1|)', $template);
-            $template = str_replace('/', '\/', $template);
-            if (preg_match("/^{$template}$/", $path) === 1) {
-                $ok = true;
-                break 2;
+        $services = self::get_services();
+        foreach ($services as $service) {
+            $resources = $service->get_resources();
+            foreach ($resources as $resource) {
+                if (
+                    ($isget && !empty($accept) && (strpos($accept, '*/*') === false) &&
+                    !in_array($accept, $resource->get_formats())) ||
+                    ((!$isget && !$isdelete) && !in_array($contenttype, $resource->get_formats()))
+                ) {
+                    continue;
+                }
+                $template = $resource->get_template();
+                $template = preg_replace('/{config_type}/', '(toolproxy|tool)', $template);
+                $template = preg_replace('/\{[a-zA-Z_]+\}/', '[^/]+', $template);
+                $template = preg_replace('/\(([0-9a-zA-Z_\-,\/]+)\)/', '(\\1|)', $template);
+                $template = str_replace('/', '\/', $template);
+                if (preg_match("/^{$template}$/", $path) === 1) {
+                    $ok = true;
+                    break 2;
+                }
             }
         }
-    }
-    if (!$ok) {
-        $response->set_code(400);
-        $response->set_reason("No handler found for {$path} {$accept} {$contenttype}");
-    } else {
-        $body = file_get_contents('php://input');
-        $response->set_request_data($body);
-        if (in_array($response->get_request_method(), $resource->get_methods())) {
-            $resource->execute($response);
+        if (!$ok) {
+            $response->set_code(400);
+            $response->set_reason("No handler found for {$path} {$accept} {$contenttype}");
         } else {
-            $response->set_code(405);
+            $body = file_get_contents('php://input');
+            $response->set_request_data($body);
+            if (in_array($response->get_request_method(), $resource->get_methods())) {
+                $resource->execute($response);
+            } else {
+                $response->set_code(405);
+            }
         }
-    }
-    $response->send();
+        $response->send();
     }
 }

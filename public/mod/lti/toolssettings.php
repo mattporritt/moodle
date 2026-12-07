@@ -90,7 +90,7 @@ if (\core_ltix\helper::request_is_using_ssl() && !empty($type->lti_secureicon)) 
     $type->oldicon = $type->lti_icon;
 }
 
-$form = new \core_ltix\form\edit_types($pageurl, (object)array('isadmin' => true, 'istool' => true));
+$form = new \core_ltix\form\edit_types($pageurl, (object) ['isadmin' => true, 'istool' => true]);
 
 if ($data = $form->get_data()) {
     $type = new stdClass();

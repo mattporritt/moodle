@@ -297,10 +297,13 @@ class memberships extends \mod_lti\local\ltiservice\service_base {
 
                 if (!empty($lti->servicesalt) && $DB->record_exists('grade_items', $conditions)) {
                     $message->lis_result_sourcedid = json_encode(
-                        \core_ltix\helper::build_sourcedid($lti->id,
-                                                           $user->id,
-                                                           $lti->servicesalt,
-                                                           $lti->typeid));
+                        \core_ltix\helper::build_sourcedid(
+                            $lti->id,
+                            $user->id,
+                            $lti->servicesalt,
+                            $lti->typeid
+                        )
+                    );
                     // Not per specification but added to comply with earlier version of the service.
                     $member->resultSourcedId = $message->lis_result_sourcedid;
                 }
@@ -446,10 +449,13 @@ class memberships extends \mod_lti\local\ltiservice\service_base {
                 if (!empty($lti->servicesalt) && $DB->record_exists('grade_items', $conditions)) {
                     $basicoutcome = new \stdClass();
                     $basicoutcome->lis_result_sourcedid = json_encode(
-                        \core_ltix\helper::build_sourcedid($lti->id,
-                                                           $user->id,
-                                                           $lti->servicesalt,
-                                                           $lti->typeid));
+                        \core_ltix\helper::build_sourcedid(
+                            $lti->id,
+                            $user->id,
+                            $lti->servicesalt,
+                            $lti->typeid
+                        )
+                    );
                     // Add outcome service URL.
                     $serviceurl = new \moodle_url('/mod/lti/service.php');
                     $serviceurl = $serviceurl->out();
