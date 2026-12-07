@@ -51,7 +51,7 @@ final class gradebookservices_test extends \advanced_testcase {
         $ltiinstance = $this->create_graded_lti($typeid, $course, 'resource', 'tag');
         $this->assertEquals(1, $DB->count_records('ltiservice_gradebookservices', ['typeid' => $typeid]));
 
-        lti_delete_type($typeid);
+        \core_ltix\helper::delete_type($typeid);
         $this->assertEquals(0, $DB->count_records('ltiservice_gradebookservices', ['typeid' => $typeid]));
 
         gradebookservices::update_coupled_gradebookservices($ltiinstance, 'resource2', 'tag2', null, null);

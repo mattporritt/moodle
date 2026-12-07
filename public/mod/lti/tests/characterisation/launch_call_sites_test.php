@@ -122,7 +122,7 @@ final class launch_call_sites_test extends \advanced_testcase {
         $arguments = $this->call_arguments(file_get_contents("{$CFG->dirroot}/{$script}"), $this->lti_login_initiation_function());
         $this->assertNotNull($arguments, "$script does not call the login initiation function");
         $required = count(array_filter(
-            (new \ReflectionFunction($this->lti_login_initiation_function()))->getParameters(),
+            $this->lti_login_initiation_reflection()->getParameters(),
             fn($parameter) => !$parameter->isOptional()
         ));
         $this->assertLessThanOrEqual(count($parameters), count($arguments), "$script passes too many arguments");

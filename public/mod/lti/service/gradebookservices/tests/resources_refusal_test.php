@@ -163,7 +163,7 @@ final class resources_refusal_test extends \advanced_testcase {
             'course' => $toolcourse,
             'ltiservice_gradesynchronization' => gradebookservices::GRADEBOOKSERVICES_FULL,
         ]);
-        $token = lti_new_access_token($typeid, [$scope]);
+        $token = \core_ltix\helper::new_access_token($typeid, [$scope]);
 
         $response = $this->execute_resource(
             $resourceclass,

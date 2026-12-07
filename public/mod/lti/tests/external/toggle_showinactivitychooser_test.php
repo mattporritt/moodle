@@ -35,7 +35,6 @@ require_once($CFG->dirroot . '/webservice/tests/helpers.php');
  * @coversDefaultClass \mod_lti\external\toggle_showinactivitychooser
  */
 final class toggle_showinactivitychooser_test extends externallib_advanced_testcase {
-
     /**
      * Test toggle_showinactivitychooser for course tool.
      * @covers ::execute
@@ -52,13 +51,13 @@ final class toggle_showinactivitychooser_test extends externallib_advanced_testc
             (object) [
                 'state' => LTI_TOOL_STATE_CONFIGURED,
                 'course' => $course->id,
-                'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER
+                'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
             ],
             (object) [
                 'lti_typename' => "My course tool",
                 'lti_toolurl' => 'http://example.com',
                 'lti_ltiversion' => 'LTI-1p0',
-                'lti_coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER
+                'lti_coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
             ]
         );
         $result = toggle_showinactivitychooser::execute($typeid, $course->id, false);
@@ -100,7 +99,7 @@ final class toggle_showinactivitychooser_test extends externallib_advanced_testc
             'baseurl' => 'http://example.com/tool/1',
             'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
             'state' => LTI_TOOL_STATE_CONFIGURED,
-            'lti_coursecategories' => $coursecat1->id
+            'lti_coursecategories' => $coursecat1->id,
         ]);
 
         $result = toggle_showinactivitychooser::execute($typeid, $course->id, false);
@@ -150,14 +149,14 @@ final class toggle_showinactivitychooser_test extends externallib_advanced_testc
             'baseurl' => 'http://example.com/tool/1',
             'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
             'state' => LTI_TOOL_STATE_CONFIGURED,
-            'lti_coursecategories' => $coursecat1->id
+            'lti_coursecategories' => $coursecat1->id,
         ]);
         $tool2id = $ltigenerator->create_tool_types([
             'name' => 'site tool preconfigured and activity chooser, restricted to category 2',
             'baseurl' => 'http://example.com/tool/1',
             'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
             'state' => LTI_TOOL_STATE_CONFIGURED,
-            'lti_coursecategories' => $coursecat2->id
+            'lti_coursecategories' => $coursecat2->id,
         ]);
 
         // Teacher in course 1, category 1 is allowed to toggle the coursevisible for the tool in category 1.

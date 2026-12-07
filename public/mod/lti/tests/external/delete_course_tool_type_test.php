@@ -35,7 +35,6 @@ require_once($CFG->dirroot . '/webservice/tests/helpers.php');
  * @coversDefaultClass \mod_lti\external\delete_course_tool_type
  */
 final class delete_course_tool_type_test extends externallib_advanced_testcase {
-
     /**
      * Test delete_course_tool() for a course tool.
      * @covers ::execute
@@ -50,12 +49,12 @@ final class delete_course_tool_type_test extends externallib_advanced_testcase {
         $typeid = helper::add_type(
             (object) [
                 'state' => LTI_TOOL_STATE_CONFIGURED,
-                'course' => $course->id
+                'course' => $course->id,
             ],
             (object) [
                 'lti_typename' => "My course tool",
                 'lti_toolurl' => 'http://example.com',
-                'lti_ltiversion' => 'LTI-1p0'
+                'lti_ltiversion' => 'LTI-1p0',
             ]
         );
 
@@ -84,7 +83,7 @@ final class delete_course_tool_type_test extends externallib_advanced_testcase {
             (object) [
                 'lti_typename' => "My site tool",
                 'lti_toolurl' => 'http://example.com',
-                'lti_ltiversion' => 'LTI-1p0'
+                'lti_ltiversion' => 'LTI-1p0',
             ]
         );
         $type = helper::get_type($typeid);

@@ -42,7 +42,7 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  * Names used here and where they move to:
  *  - lti_get_launch_data()      => \core_ltix\helper::get_launch_data() (step 5, MDL-90303)
  *  - lti_add_tool_proxy(), lti_add_type() => \core_ltix\helper::add_tool_proxy(), add_type() (step 5, MDL-90303)
- *  - lti_get_service_by_name()  => \core_ltix\local\ltiservice\service_helper::get_service_by_name() (step 5, MDL-90303)
+ *  - lti_get_service_by_name()  => \core_ltix\helper::get_service_by_name() (step 5, MDL-90303)
  *  - lti_delete_type()          => \core_ltix\helper::delete_type() (step 5, MDL-90303)
  *  - mod_lti_external (WS)      => core_ltix external functions, the mod_lti ones stay as deprecated wrappers (step 5)
  *  - lti_initiate_login()       => \core_ltix\helper::initiate_login() (step 5, MDL-90303)
@@ -84,7 +84,7 @@ trait characterisation_trait {
         string $messagetype = '',
         int $foruserid = 0
     ): array {
-        return lti_get_launch_data($lti, $nonce, $messagetype, $foruserid);
+        return \core_ltix\helper::get_launch_data($lti, $nonce, $messagetype, $foruserid);
     }
 
     /**
@@ -128,7 +128,7 @@ trait characterisation_trait {
      * @param int $typeid the tool type id.
      */
     protected function lti_delete_tool(int $typeid): void {
-        lti_delete_type($typeid);
+        \core_ltix\helper::delete_type($typeid);
     }
 
     /**
@@ -168,8 +168,8 @@ trait characterisation_trait {
         string $messagetype = 'basic-lti-launch-request',
         int $foruserid = 0
     ): array {
-        $config = lti_get_type_type_config($typeid);
-        $form = lti_initiate_login(
+        $config = \core_ltix\helper::get_type_type_config($typeid);
+        $form = \core_ltix\helper::initiate_login(
             $courseid,
             $lti->cmid ?? 0,
             $lti,
@@ -414,7 +414,7 @@ trait characterisation_trait {
         string $body = '',
         array $query = []
     ): object {
-        $token = lti_new_access_token($typeid, $scopes);
+        $token = \core_ltix\helper::new_access_token($typeid, $scopes);
         $_SERVER['REQUEST_METHOD'] = $method;
         $_SERVER['PATH_INFO'] = $pathinfo;
         $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
@@ -485,17 +485,25 @@ trait characterisation_trait {
      * @return string[]
      */
     protected function lti_login_initiation_parameters(): array {
-        $function = new \ReflectionFunction($this->lti_login_initiation_function());
-        return array_map(fn($parameter) => $parameter->getName(), $function->getParameters());
+        return array_map(fn($parameter) => $parameter->getName(), $this->lti_login_initiation_reflection()->getParameters());
     }
 
     /**
-     * The name of the function that starts an LTI 1.3 login, as the launch scripts call it.
+     * The reflection of the function that starts an LTI 1.3 login.
+     *
+     * @return \ReflectionFunctionAbstract
+     */
+    protected function lti_login_initiation_reflection(): \ReflectionFunctionAbstract {
+        return new \ReflectionMethod(\core_ltix\helper::class, $this->lti_login_initiation_function());
+    }
+
+    /**
+     * The name of the method that starts an LTI 1.3 login, as the launch scripts call it.
      *
      * @return string
      */
     protected function lti_login_initiation_function(): string {
-        return 'lti_initiate_login';
+        return 'initiate_login';
     }
 
     /**
@@ -598,7 +606,7 @@ trait characterisation_trait {
      * @return object|false the service, or false when there is none of that name.
      */
     protected function lti_service_by_name(string $name) {
-        return lti_get_service_by_name($name);
+        return \core_ltix\helper::get_service_by_name($name);
     }
 
     /**
@@ -608,7 +616,7 @@ trait characterisation_trait {
      * @return int the tool proxy id.
      */
     protected function lti_add_tool_proxy(\stdClass $config): int {
-        return lti_add_tool_proxy($config);
+        return \core_ltix\helper::add_tool_proxy($config);
     }
 
     /**
@@ -619,7 +627,7 @@ trait characterisation_trait {
      * @return int the tool type id.
      */
     protected function lti_add_type(\stdClass $type, \stdClass $config): int {
-        return lti_add_type($type, $config);
+        return \core_ltix\helper::add_type($type, $config);
     }
 
     /**

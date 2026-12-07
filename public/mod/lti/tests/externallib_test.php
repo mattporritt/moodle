@@ -37,7 +37,6 @@ require_once($CFG->dirroot . '/mod/lti/lib.php');
  * @since      Moodle 3.0
  */
 final class externallib_test extends lti_testcase {
-
     /**
      * Set up for every test
      */
@@ -68,8 +67,8 @@ final class externallib_test extends lti_testcase {
         $teacher = self::getDataGenerator()->create_user();
 
         // Users enrolments.
-        $studentrole = $DB->get_record('role', array('shortname' => 'student'));
-        $teacherrole = $DB->get_record('role', array('shortname' => 'editingteacher'));
+        $studentrole = $DB->get_record('role', ['shortname' => 'student']);
+        $teacherrole = $DB->get_record('role', ['shortname' => 'editingteacher']);
         $this->getDataGenerator()->enrol_user($student->id, $course->id, $studentrole->id, 'manual');
         $this->getDataGenerator()->enrol_user($teacher->id, $course->id, $teacherrole->id, 'manual');
 
@@ -81,7 +80,7 @@ final class externallib_test extends lti_testcase {
             'student' => $student,
             'teacher' => $teacher,
             'studentrole' => $studentrole,
-            'teacherrole' => $teacherrole
+            'teacherrole' => $teacherrole,
         ];
     }
 
@@ -142,7 +141,7 @@ final class externallib_test extends lti_testcase {
         self::assertCount(36, $result['parameters']);
 
         // Check some parameters.
-        $parameters = array();
+        $parameters = [];
         foreach ($result['parameters'] as $param) {
             $parameters[$param['name']] = $param['value'];
         }
@@ -195,8 +194,8 @@ final class externallib_test extends lti_testcase {
 
         // Create what we expect to be returned when querying the two courses.
         // First for the student user.
-        $expectedfields = array('id', 'coursemodule', 'course', 'name', 'intro', 'introformat', 'introfiles', 'lang',
-            'launchcontainer', 'showtitlelaunch', 'showdescriptionlaunch', 'icon', 'secureicon');
+        $expectedfields = ['id', 'coursemodule', 'course', 'name', 'intro', 'introformat', 'introfiles', 'lang',
+            'launchcontainer', 'showtitlelaunch', 'showdescriptionlaunch', 'icon', 'secureicon'];
 
         // Add expected coursemodule and data.
         $lti1 = $lti;
@@ -229,10 +228,10 @@ final class externallib_test extends lti_testcase {
             $expected2[$field] = $lti2->{$field};
         }
 
-        $expectedltis = array($expected2, $expected1);
+        $expectedltis = [$expected2, $expected1];
 
         // Call the external function passing course ids.
-        $result = mod_lti_external::get_ltis_by_courses(array($course2->id, $course->id));
+        $result = mod_lti_external::get_ltis_by_courses([$course2->id, $course->id]);
         $result = external_api::clean_returnvalue($returndescription, $result);
 
         $this->assertEquals($expectedltis, $result['ltis']);
@@ -254,7 +253,7 @@ final class externallib_test extends lti_testcase {
         $this->assertEquals($expectedltis, $result['ltis']);
 
         // Call for the second course we unenrolled the user from, expected warning.
-        $result = mod_lti_external::get_ltis_by_courses(array($course2->id));
+        $result = mod_lti_external::get_ltis_by_courses([$course2->id]);
         $result = external_api::clean_returnvalue($returndescription, $result);
         $this->assertCount(1, $result['warnings']);
         $this->assertEquals('1', $result['warnings'][0]['warningcode']);
@@ -263,12 +262,12 @@ final class externallib_test extends lti_testcase {
         // Now, try as a teacher for getting all the additional fields.
         self::setUser($teacher);
 
-        $additionalfields = array('timecreated', 'timemodified', 'typeid', 'toolurl', 'securetoolurl',
+        $additionalfields = ['timecreated', 'timemodified', 'typeid', 'toolurl', 'securetoolurl',
             'instructorchoicesendname', 'instructorchoicesendemailaddr', 'instructorchoiceallowroster',
             'instructorchoiceallowsetting', 'instructorcustomparameters', 'instructorchoiceacceptgrades', 'grade',
             'resourcekey', 'password', 'debuglaunch', 'servicesalt', 'visible', 'groupmode', 'groupingid', 'section', 'lang',
             'enableaitools', 'enabledaiactions',
-        );
+        ];
 
         foreach ($additionalfields as $field) {
             $expectedltis[0][$field] = $lti1->{$field};
@@ -281,7 +280,7 @@ final class externallib_test extends lti_testcase {
         // Admin also should get all the information.
         self::setAdminUser();
 
-        $result = mod_lti_external::get_ltis_by_courses(array($course->id));
+        $result = mod_lti_external::get_ltis_by_courses([$course->id]);
         $result = external_api::clean_returnvalue($returndescription, $result);
         $this->assertEquals($expectedltis, $result['ltis']);
 
@@ -294,7 +293,7 @@ final class externallib_test extends lti_testcase {
         accesslib_clear_all_caches_for_unit_testing();
         \course_modinfo::clear_instance_cache();
 
-        $ltis = mod_lti_external::get_ltis_by_courses(array($course->id));
+        $ltis = mod_lti_external::get_ltis_by_courses([$course->id]);
         $ltis = external_api::clean_returnvalue(mod_lti_external::get_ltis_by_courses_returns(), $ltis);
         $this->assertCount(0, $ltis['ltis']);
     }
@@ -374,7 +373,7 @@ final class externallib_test extends lti_testcase {
         // Checking that the event contains the expected values.
         $this->assertInstanceOf('\mod_lti\event\course_module_viewed', $event);
         $this->assertEquals($context, $event->get_context());
-        $moodlelti = new \moodle_url('/mod/lti/view.php', array('id' => $cm->id));
+        $moodlelti = new \moodle_url('/mod/lti/view.php', ['id' => $cm->id]);
         $this->assertEquals($moodlelti, $event->get_url());
         $this->assertEventContextNotUsed($event);
         $this->assertNotEmpty($event->get_name());
@@ -401,10 +400,10 @@ final class externallib_test extends lti_testcase {
      */
     public function test_mod_lti_create_tool_proxy_duplicateurl(): void {
         $this->setAdminUser();
-        mod_lti_external::create_tool_proxy('Test proxy 1', $this->getExternalTestFileUrl('/test.html'), array(), array());
+        mod_lti_external::create_tool_proxy('Test proxy 1', $this->getExternalTestFileUrl('/test.html'), [], []);
         $this->assertDebuggingCalled();
         try {
-            mod_lti_external::create_tool_proxy('Test proxy 2', $this->getExternalTestFileUrl('/test.html'), array(), array());
+            mod_lti_external::create_tool_proxy('Test proxy 2', $this->getExternalTestFileUrl('/test.html'), [], []);
         } catch (\Exception $e) {
         } finally {
             $this->assertInstanceOf(\moodle_exception::class, $e);
@@ -420,7 +419,7 @@ final class externallib_test extends lti_testcase {
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
         $this->setUser($teacher);
         try {
-            mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), array(), array());
+            mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), [], []);
         } catch (\Exception $e) {
         } finally {
             $this->assertInstanceOf(\required_capability_exception::class, $e);
@@ -433,7 +432,7 @@ final class externallib_test extends lti_testcase {
      */
     public function test_mod_lti_delete_tool_proxy(): void {
         $this->setAdminUser();
-        $proxy = mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), array(), array());
+        $proxy = mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), [], []);
         $this->assertDebuggingCalled();
         $proxy = (object) external_api::clean_returnvalue(mod_lti_external::create_tool_proxy_returns(), $proxy);
         $this->assertNotEmpty(\core_ltix\helper::get_tool_proxy($proxy->id));
@@ -453,14 +452,16 @@ final class externallib_test extends lti_testcase {
      */
     public function test_mod_lti_get_tool_proxy_registration_request(): void {
         $this->setAdminUser();
-        $proxy = mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), array(), array());
+        $proxy = mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), [], []);
         $this->assertDebuggingCalled();
         $proxy = (object) external_api::clean_returnvalue(mod_lti_external::create_tool_proxy_returns(), $proxy);
 
         $request = mod_lti_external::get_tool_proxy_registration_request($proxy->id);
         $this->assertDebuggingCalled();
-        $request = external_api::clean_returnvalue(mod_lti_external::get_tool_proxy_registration_request_returns(),
-            $request);
+        $request = external_api::clean_returnvalue(
+            mod_lti_external::get_tool_proxy_registration_request_returns(),
+            $request
+        );
 
         $this->assertEquals('ToolProxyRegistrationRequest', $request['lti_message_type']);
         $this->assertEquals('LTI-2p0', $request['lti_version']);
@@ -471,7 +472,7 @@ final class externallib_test extends lti_testcase {
      */
     public function test_mod_lti_get_tool_types(): void {
         $this->setAdminUser();
-        $proxy = mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), array(), array());
+        $proxy = mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), [], []);
         $this->assertDebuggingCalled();
         $proxy = (object) external_api::clean_returnvalue(mod_lti_external::create_tool_proxy_returns(), $proxy);
 

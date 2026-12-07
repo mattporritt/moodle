@@ -45,7 +45,7 @@ final class auth_test extends \advanced_testcase {
             'lti_publickeyset' => 'https://tool.example.com/jwks',
         ]);
         $this->setAdminUser();
-        $form = lti_initiate_login($course->id, 0, null, lti_get_type_type_config($typeid), 'basic-lti-launch-request');
+        $form = \core_ltix\helper::initiate_login($course->id, 0, null, \core_ltix\helper::get_type_type_config($typeid), 'basic-lti-launch-request');
         return $this->form_fields($form);
     }
 

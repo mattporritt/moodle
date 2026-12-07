@@ -94,11 +94,11 @@ XML;
 </imsx_POXEnvelopeRequest>
 XML;
 
-        return array(
-            array(9999, $valid),
-            array('', $noheader),
-            array('', $noinfo),
-            array('', $noidentifier),
-        );
+        return [
+            [9999, $valid],
+            ['', $noheader],
+            ['', $noinfo],
+            ['', $noidentifier],
+        ];
     }
 }

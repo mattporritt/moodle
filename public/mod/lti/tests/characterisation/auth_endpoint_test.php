@@ -73,7 +73,7 @@ final class auth_endpoint_test extends \advanced_testcase {
             'lti_publickeyset' => 'https://tool.example.com/jwks', 'lti_contentitem' => 1,
         ]);
         $this->lti = $this->lti_create_activity($this->course->id, [
-            // The resource key is blanked because lti_get_launch_data() uses the activity's own consumer key as the aud claim when
+            // The resource key is blanked because \core_ltix\helper::get_launch_data() uses the activity's own consumer key as the aud claim when
             // one is set. test_activity_resource_key_is_the_audience records that case.
             'typeid' => $this->typeid, 'resourcekey' => '', 'password' => '', 'launchcontainer' => 2,
         ]);

@@ -42,9 +42,9 @@ final class tool_deletion_test extends \advanced_testcase {
     use characterisation_trait;
 
     /**
-     * Tables that keep rows for a deleted tool, because lti_delete_type() does not remove them.
+     * Tables that keep rows for a deleted tool, because \core_ltix\helper::delete_type() does not remove them.
      *
-     * Empty since MDL-90291, which made lti_delete_type() remove the rows of lti_coursevisible, lti_access_tokens and
+     * Empty since MDL-90291, which made \core_ltix\helper::delete_type() remove the rows of lti_coursevisible, lti_access_tokens and
      * lti_tool_settings. Adding a table to this list is a regression.
      */
     private const KNOWN_LEFTOVERS = [];

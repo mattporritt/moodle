@@ -88,7 +88,7 @@ trait service_calls_trait {
      * @return string the sourcedid.
      */
     protected function lti_sourcedid(\stdClass $lti, int $userid, int $launchid, int $typeid): string {
-        return json_encode(lti_build_sourcedid($lti->id, $userid, $lti->servicesalt, $typeid, $launchid));
+        return json_encode(\core_ltix\helper::build_sourcedid($lti->id, $userid, $lti->servicesalt, $typeid, $launchid));
     }
 
     /**
