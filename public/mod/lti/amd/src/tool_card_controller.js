@@ -237,7 +237,7 @@
         str.get_strings([
                 {
                     key: 'delete',
-                    component: 'mod_lti'
+                    component: 'core_ltix'
                 },
                 {
                     key: 'delete_confirmation',
@@ -245,7 +245,7 @@
                 },
                 {
                     key: 'delete',
-                    component: 'mod_lti'
+                    component: 'core_ltix'
                 },
                 {
                     key: 'cancel',
