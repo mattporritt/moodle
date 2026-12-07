@@ -187,7 +187,8 @@ class service_helper {
             }
         } else {
             $enabledcapabilities = explode("\n", $ltitype->enabledcapability);
-            $acceptsgrades = in_array('Result.autocreate', $enabledcapabilities) || in_array('BasicOutcome.url', $enabledcapabilities);
+            $acceptsgrades = in_array('Result.autocreate', $enabledcapabilities) ||
+                in_array('BasicOutcome.url', $enabledcapabilities);
         }
 
         return $acceptsgrades;
@@ -222,7 +223,16 @@ class service_helper {
         $grade->userid   = $userid;
         $grade->rawgrade = $gradeval;
 
-        $status = grade_update(LTI_SOURCE, $ltiinstance->course, LTI_ITEM_TYPE, LTI_ITEM_MODULE, $ltiinstance->id, 0, $grade, $params);
+        $status = grade_update(
+            LTI_SOURCE,
+            $ltiinstance->course,
+            LTI_ITEM_TYPE,
+            LTI_ITEM_MODULE,
+            $ltiinstance->id,
+            0,
+            $grade,
+            $params
+        );
 
         $record = $DB->get_record('lti_submission', ['ltiid' => $ltiinstance->id, 'userid' => $userid,
             'launchid' => $launchid], 'id');

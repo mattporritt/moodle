@@ -28,58 +28,41 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
 /**
  * External function to toggle showinactivitychooser setting.
  *
+ * The logic lives in \core_ltix\external\toggle_showinactivitychooser. This class is deliberately not deprecated
+ * yet, as it is converted to a deprecated wrapper in step 11 of the LTI in core slice 1 (MDL-90832).
+ *
  * @package    mod_lti
  * @copyright  2023 Ilya Tregubov <ilya.a.tregubov@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class toggle_showinactivitychooser extends external_api {
-
     /**
      * Get parameter definition.
      *
-     * @deprecated since Moodle 4.4
      * @return external_function_parameters
      */
     public static function execute_parameters(): external_function_parameters {
-        return new external_function_parameters([
-            'tooltypeid' => new external_value(PARAM_INT, 'Tool type ID'),
-            'courseid' => new external_value(PARAM_INT, 'Course ID'),
-            'showinactivitychooser' => new external_value(PARAM_BOOL, 'Show in activity chooser'),
-        ]);
+        return \core_ltix\external\toggle_showinactivitychooser::execute_parameters();
     }
 
     /**
      * Toggles showinactivitychooser setting.
      *
-     * @deprecated since Moodle 4.4
      * @param int $tooltypeid the id of the course external tool type.
      * @param int $courseid the id of the course we are in.
      * @param bool $showinactivitychooser Show in activity chooser setting.
      * @return bool true or false
      */
     public static function execute(int $tooltypeid, int $courseid, bool $showinactivitychooser): bool {
-        debugging(
-            __FUNCTION__ . '() is deprecated. Please use \core_ltix\external\toggle_showinactivitychooser instead.',
-            DEBUG_DEVELOPER
-        );
         return \core_ltix\external\toggle_showinactivitychooser::execute($tooltypeid, $courseid, $showinactivitychooser);
     }
 
     /**
      * Get service returns definition.
      *
-     * @deprecated since Moodle 4.4
      * @return external_value
      */
     public static function execute_returns(): external_value {
-        return new external_value(PARAM_BOOL, 'Success');
-    }
-
-    /**
-     * Mark the function as deprecated.
-     * @return bool
-     */
-    public static function execute_is_deprecated() {
-        return true;
+        return \core_ltix\external\toggle_showinactivitychooser::execute_returns();
     }
 }

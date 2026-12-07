@@ -59,7 +59,6 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  * @since      Moodle 3.0
  */
 class mod_lti_external extends external_api {
-
     /**
      * Returns structure be used for returning a tool type from a web service.
      *
@@ -159,9 +158,9 @@ class mod_lti_external extends external_api {
      */
     public static function get_tool_launch_data_parameters() {
         return new external_function_parameters(
-            array(
-                'toolid' => new external_value(PARAM_INT, 'external tool instance id')
-            )
+            [
+                'toolid' => new external_value(PARAM_INT, 'external tool instance id'),
+            ]
         );
     }
 
@@ -177,15 +176,17 @@ class mod_lti_external extends external_api {
         global $DB, $CFG;
         require_once($CFG->dirroot . '/mod/lti/lib.php');
 
-        $params = self::validate_parameters(self::get_tool_launch_data_parameters(),
-                                            array(
-                                                'toolid' => $toolid
-                                            ));
-        $warnings = array();
+        $params = self::validate_parameters(
+            self::get_tool_launch_data_parameters(),
+            [
+                                                'toolid' => $toolid,
+            ]
+        );
+        $warnings = [];
 
         // Request and permission validation.
-        $lti = $DB->get_record('lti', array('id' => $params['toolid']), '*', MUST_EXIST);
-        list($course, $cm) = get_course_and_cm_from_instance($lti, 'lti');
+        $lti = $DB->get_record('lti', ['id' => $params['toolid']], '*', MUST_EXIST);
+        [$course, $cm] = get_course_and_cm_from_instance($lti, 'lti');
 
         $context = context_module::instance($cm->id);
         self::validate_context($context);
@@ -195,15 +196,15 @@ class mod_lti_external extends external_api {
         $lti->cmid = $cm->id;
         [$endpoint, $parms] = \core_ltix\helper::get_launch_data($lti);
 
-        $parameters = array();
+        $parameters = [];
         foreach ($parms as $name => $value) {
-            $parameters[] = array(
+            $parameters[] = [
                 'name' => $name,
-                'value' => $value
-            );
+                'value' => $value,
+            ];
         }
 
-        $result = array();
+        $result = [];
         $result['endpoint'] = $endpoint;
         $result['parameters'] = $parameters;
         $result['warnings'] = $warnings;
@@ -218,18 +219,18 @@ class mod_lti_external extends external_api {
      */
     public static function get_tool_launch_data_returns() {
         return new external_single_structure(
-            array(
+            [
                 'endpoint' => new external_value(PARAM_RAW, 'Endpoint URL'), // Using PARAM_RAW as is defined in the module.
                 'parameters' => new external_multiple_structure(
                     new external_single_structure(
-                        array(
+                        [
                             'name' => new external_value(PARAM_NOTAGS, 'Parameter name'),
-                            'value' => new external_value(PARAM_RAW, 'Parameter value')
-                        )
+                            'value' => new external_value(PARAM_RAW, 'Parameter value'),
+                        ]
                     )
                 ),
-                'warnings' => new external_warnings()
-            )
+                'warnings' => new external_warnings(),
+            ]
         );
     }
 
@@ -240,12 +241,15 @@ class mod_lti_external extends external_api {
      * @since Moodle 3.0
      */
     public static function get_ltis_by_courses_parameters() {
-        return new external_function_parameters (
-            array(
+        return new external_function_parameters(
+            [
                 'courseids' => new external_multiple_structure(
-                    new external_value(PARAM_INT, 'course id'), 'Array of course ids', VALUE_DEFAULT, array()
+                    new external_value(PARAM_INT, 'course id'),
+                    'Array of course ids',
+                    VALUE_DEFAULT,
+                    []
                 ),
-            )
+            ]
         );
     }
 
@@ -257,15 +261,15 @@ class mod_lti_external extends external_api {
      * @return array the lti details
      * @since Moodle 3.0
      */
-    public static function get_ltis_by_courses($courseids = array()) {
+    public static function get_ltis_by_courses($courseids = []) {
         global $CFG;
 
-        $returnedltis = array();
-        $warnings = array();
+        $returnedltis = [];
+        $warnings = [];
 
-        $params = self::validate_parameters(self::get_ltis_by_courses_parameters(), array('courseids' => $courseids));
+        $params = self::validate_parameters(self::get_ltis_by_courses_parameters(), ['courseids' => $courseids]);
 
-        $mycourses = array();
+        $mycourses = [];
         if (empty($params['courseids'])) {
             $mycourses = enrol_get_my_courses();
             $params['courseids'] = array_keys($mycourses);
@@ -273,32 +277,34 @@ class mod_lti_external extends external_api {
 
         // Ensure there are courseids to loop through.
         if (!empty($params['courseids'])) {
-
-            list($courses, $warnings) = util::validate_courses($params['courseids'], $mycourses);
+            [$courses, $warnings] = util::validate_courses($params['courseids'], $mycourses);
 
             // Get the ltis in this course, this function checks users visibility permissions.
             // We can avoid then additional validate_context calls.
             $ltis = get_all_instances_in_courses("lti", $courses);
 
             foreach ($ltis as $lti) {
-
                 $context = context_module::instance($lti->coursemodule);
 
                 // Entry to return.
                 $module = helper_for_get_mods_by_courses::standard_coursemodule_element_values(
-                        $lti, 'mod_lti', 'moodle/course:manageactivities', 'mod/lti:view');
+                    $lti,
+                    'mod_lti',
+                    'moodle/course:manageactivities',
+                    'mod/lti:view'
+                );
 
                 $viewablefields = [];
                 if (has_capability('mod/lti:view', $context)) {
-                    $viewablefields = array('launchcontainer', 'showtitlelaunch', 'showdescriptionlaunch', 'icon', 'secureicon');
+                    $viewablefields = ['launchcontainer', 'showtitlelaunch', 'showdescriptionlaunch', 'icon', 'secureicon'];
                 }
 
                 // Check additional permissions for returning optional private settings.
                 if (has_capability('moodle/course:manageactivities', $context)) {
-                    $additionalfields = array('timecreated', 'timemodified', 'typeid', 'toolurl', 'securetoolurl',
+                    $additionalfields = ['timecreated', 'timemodified', 'typeid', 'toolurl', 'securetoolurl',
                         'instructorchoicesendname', 'instructorchoicesendemailaddr', 'instructorchoiceallowroster',
                         'instructorchoiceallowsetting', 'instructorcustomparameters', 'instructorchoiceacceptgrades', 'grade',
-                        'resourcekey', 'password', 'debuglaunch', 'servicesalt');
+                        'resourcekey', 'password', 'debuglaunch', 'servicesalt'];
                     $viewablefields = array_merge($viewablefields, $additionalfields);
                 }
 
@@ -310,7 +316,7 @@ class mod_lti_external extends external_api {
             }
         }
 
-        $result = array();
+        $result = [];
         $result['ltis'] = $returnedltis;
         $result['warnings'] = $warnings;
         return $result;
@@ -325,7 +331,7 @@ class mod_lti_external extends external_api {
     public static function get_ltis_by_courses_returns() {
 
         return new external_single_structure(
-            array(
+            [
                 'ltis' => new external_multiple_structure(
                     new external_single_structure(array_merge(
                         helper_for_get_mods_by_courses::standard_coursemodule_elements_returns(true),
@@ -335,18 +341,36 @@ class mod_lti_external extends external_api {
                             'typeid' => new external_value(PARAM_INT, 'Type id', VALUE_OPTIONAL),
                             'toolurl' => new external_value(PARAM_URL, 'Tool url', VALUE_OPTIONAL),
                             'securetoolurl' => new external_value(PARAM_RAW, 'Secure tool url', VALUE_OPTIONAL),
-                            'instructorchoicesendname' => new external_value(PARAM_TEXT, 'Instructor choice send name',
-                                                                               VALUE_OPTIONAL),
-                            'instructorchoicesendemailaddr' => new external_value(PARAM_INT, 'instructor choice send mail address',
-                                                                                    VALUE_OPTIONAL),
-                            'instructorchoiceallowroster' => new external_value(PARAM_INT, 'Instructor choice allow roster',
-                                                                                VALUE_OPTIONAL),
-                            'instructorchoiceallowsetting' => new external_value(PARAM_INT, 'Instructor choice allow setting',
-                                                                                 VALUE_OPTIONAL),
-                            'instructorcustomparameters' => new external_value(PARAM_RAW, 'instructor custom parameters',
-                                                                                VALUE_OPTIONAL),
-                            'instructorchoiceacceptgrades' => new external_value(PARAM_INT, 'instructor choice accept grades',
-                                                                                    VALUE_OPTIONAL),
+                            'instructorchoicesendname' => new external_value(
+                                PARAM_TEXT,
+                                'Instructor choice send name',
+                                VALUE_OPTIONAL
+                            ),
+                            'instructorchoicesendemailaddr' => new external_value(
+                                PARAM_INT,
+                                'instructor choice send mail address',
+                                VALUE_OPTIONAL
+                            ),
+                            'instructorchoiceallowroster' => new external_value(
+                                PARAM_INT,
+                                'Instructor choice allow roster',
+                                VALUE_OPTIONAL
+                            ),
+                            'instructorchoiceallowsetting' => new external_value(
+                                PARAM_INT,
+                                'Instructor choice allow setting',
+                                VALUE_OPTIONAL
+                            ),
+                            'instructorcustomparameters' => new external_value(
+                                PARAM_RAW,
+                                'instructor custom parameters',
+                                VALUE_OPTIONAL
+                            ),
+                            'instructorchoiceacceptgrades' => new external_value(
+                                PARAM_INT,
+                                'instructor choice accept grades',
+                                VALUE_OPTIONAL
+                            ),
                             'grade' => new external_value(PARAM_INT, 'Enable grades', VALUE_OPTIONAL),
                             'launchcontainer' => new external_value(PARAM_INT, 'Launch container mode', VALUE_OPTIONAL),
                             'resourcekey' => new external_value(PARAM_RAW, 'Resource key', VALUE_OPTIONAL),
@@ -361,7 +385,7 @@ class mod_lti_external extends external_api {
                     ), 'Tool')
                 ),
                 'warnings' => new external_warnings(),
-            )
+            ]
         );
     }
 
@@ -373,9 +397,9 @@ class mod_lti_external extends external_api {
      */
     public static function view_lti_parameters() {
         return new external_function_parameters(
-            array(
-                'ltiid' => new external_value(PARAM_INT, 'lti instance id')
-            )
+            [
+                'ltiid' => new external_value(PARAM_INT, 'lti instance id'),
+            ]
         );
     }
 
@@ -390,15 +414,17 @@ class mod_lti_external extends external_api {
     public static function view_lti($ltiid) {
         global $DB;
 
-        $params = self::validate_parameters(self::view_lti_parameters(),
-                                            array(
-                                                'ltiid' => $ltiid
-                                            ));
-        $warnings = array();
+        $params = self::validate_parameters(
+            self::view_lti_parameters(),
+            [
+                                                'ltiid' => $ltiid,
+            ]
+        );
+        $warnings = [];
 
         // Request and permission validation.
-        $lti = $DB->get_record('lti', array('id' => $params['ltiid']), '*', MUST_EXIST);
-        list($course, $cm) = get_course_and_cm_from_instance($lti, 'lti');
+        $lti = $DB->get_record('lti', ['id' => $params['ltiid']], '*', MUST_EXIST);
+        [$course, $cm] = get_course_and_cm_from_instance($lti, 'lti');
 
         $context = context_module::instance($cm->id);
         self::validate_context($context);
@@ -407,7 +433,7 @@ class mod_lti_external extends external_api {
         // Trigger course_module_viewed event and completion.
         lti_view($lti, $course, $cm, $context);
 
-        $result = array();
+        $result = [];
         $result['status'] = true;
         $result['warnings'] = $warnings;
         return $result;
@@ -421,10 +447,10 @@ class mod_lti_external extends external_api {
      */
     public static function view_lti_returns() {
         return new external_single_structure(
-            array(
+            [
                 'status' => new external_value(PARAM_BOOL, 'status: true if success'),
-                'warnings' => new external_warnings()
-            )
+                'warnings' => new external_warnings(),
+            ]
         );
     }
 

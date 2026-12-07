@@ -16,7 +16,6 @@
 
 namespace core_ltix;
 
-use mod_lti_external;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 defined('MOODLE_INTERNAL') || die();
@@ -571,7 +570,12 @@ MwIDAQAB
         $this->setAdminUser();
 
         // Create a tool proxy.
-        $proxy = mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), [], []);
+        $proxy = \core_ltix\external\create_tool_proxy::execute(
+            'Test proxy',
+            $this->getExternalTestFileUrl('/test.html'),
+            [],
+            [],
+        );
 
         // Create a tool type, associated with that proxy.
         $type = new \stdClass();

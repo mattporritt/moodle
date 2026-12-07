@@ -27,56 +27,15 @@
  */
 namespace mod_lti\output;
 
-defined('MOODLE_INTERNAL') || die;
-
-require_once($CFG->dirroot.'/mod/lti/locallib.php');
-
-use renderable;
-use templatable;
-use renderer_base;
-use stdClass;
-
 /**
  * Render a page containing a simple form which reposts to self via JS.
  *
- * The purpose of this form is to resend a cross-site request to self, which allows the browsers to include the Moodle
- * session cookie alongside the original POST data, allowing LTI flows to function despite browsers blocking
- * cross-site cookies.
+ * The implementation lives in \core_ltix\output\repost_crosssite_page. This class remains for the mod_lti callers
+ * until the content item return page moves to core_ltix (MDL-90832).
  *
  * @copyright  2021 Cengage
+ * @package    mod_lti
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class repost_crosssite_page implements renderable, templatable {
-
-    /** @var array POST params. */
-    protected $params;
-
-    /** @var string URL to repost to. */
-    protected string $url;
-
-    /**
-     * Constructor
-     *
-     * @param string $url moodle URL to repost to
-     * @param array $post the POST params to be re-posted
-     */
-    public function __construct(string $url, array $post) {
-        $this->params = array_map(function($k) use ($post) {
-            return ["key" => $k, "value" => $post[$k]];
-        }, array_keys($post));
-        $this->url = $url;
-    }
-
-    /**
-     * Export this data so it can be used as the context for a mustache template.
-     *
-     * @param renderer_base $output The renderer
-     * @return stdClass Data to be used by the template
-     */
-    public function export_for_template(renderer_base $output) {
-        $renderdata = new stdClass();
-        $renderdata->url = $this->url;
-        $renderdata->params = $this->params;
-        return $renderdata;
-    }
+class repost_crosssite_page extends \core_ltix\output\repost_crosssite_page {
 }

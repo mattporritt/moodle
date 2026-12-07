@@ -370,7 +370,13 @@ class helper {
      * @throws moodle_exception
      * @throws moodle\mod\lti\OAuthException
      */
-    public static function tool_configuration_from_content_item($typeid, $messagetype, $ltiversion, $consumerkey, $contentitemsjson) {
+    public static function tool_configuration_from_content_item(
+        $typeid,
+        $messagetype,
+        $ltiversion,
+        $consumerkey,
+        $contentitemsjson
+    ) {
         $tool = self::get_type($typeid);
         // Validate parameters.
         if (!$tool) {
@@ -516,7 +522,8 @@ class helper {
         $config->instructorchoicesendname = LTI_SETTING_NEVER;
         $config->instructorchoicesendemailaddr = LTI_SETTING_NEVER;
 
-        // Since 4.3, the launch container is dictated by the value set in tool configuration and isn't controllable by content items.
+        // Since 4.3, the launch container is dictated by the value set in tool configuration and isn't controllable
+        // by content items.
         $config->launchcontainer = LTI_LAUNCH_CONTAINER_DEFAULT;
 
         if (isset($item->custom)) {
@@ -1476,12 +1483,6 @@ class helper {
         global $DB;
 
         // We should probably just copy the launch URL to the tool instances in this case... using a single query.
-        /*
-        $instances = $DB->get_records('lti', array('typeid' => $id));
-        foreach ($instances as $instance) {
-            $instance->typeid = 0;
-            $DB->update_record('lti', $instance);
-        }*/
 
         // Delete the type and everything that references it together, so a failure cannot leave a half-deleted tool behind.
         // The lti activity table and grade items are deliberately left alone. That includes the per-activity line item
@@ -1953,7 +1954,12 @@ class helper {
      * @param int $toolproxyid If not 0, only return tool types that have this tool proxy id.
      * @return array list(proxies[], types[]) List containing array of tool proxies and array of tool types.
      */
-    public static function get_lti_types_and_proxies(int $limit = 0, int $offset = 0, bool $orphanedonly = false, int $toolproxyid = 0): array {
+    public static function get_lti_types_and_proxies(
+        int $limit = 0,
+        int $offset = 0,
+        bool $orphanedonly = false,
+        int $toolproxyid = 0
+    ): array {
         global $DB;
 
         if ($orphanedonly) {
@@ -2570,7 +2576,8 @@ class helper {
         if (
             !empty($instance->id) && !empty($instance->servicesalt) && ($islti2 ||
                 $typeconfig['acceptgrades'] == LTI_SETTING_ALWAYS ||
-                ($typeconfig['acceptgrades'] == LTI_SETTING_DELEGATE && $instance->instructorchoiceacceptgrades == LTI_SETTING_ALWAYS))
+                ($typeconfig['acceptgrades'] == LTI_SETTING_DELEGATE &&
+                    $instance->instructorchoiceacceptgrades == LTI_SETTING_ALWAYS))
         ) {
             $placementsecret = $instance->servicesalt;
             $sourcedid = json_encode(self::build_sourcedid($instance->id, $USER->id, $placementsecret, $typeid));
@@ -2680,7 +2687,15 @@ class helper {
      *
      * @return array                    Custom parameters
      */
-    public static function build_custom_parameters($toolproxy, $tool, $instance, $params, $customstr, $instructorcustomstr, $islti2) {
+    public static function build_custom_parameters(
+        $toolproxy,
+        $tool,
+        $instance,
+        $params,
+        $customstr,
+        $instructorcustomstr,
+        $islti2
+    ) {
 
         // Concatenate the custom parameters from the administrator and the instructor
         // Instructor parameters are only taken into consideration if the administrator
@@ -2734,7 +2749,8 @@ class helper {
      * @param moodle_url $returnurl The return URL in the tool consumer (TC) that the tool provider (TP)
      *                              will use to return the Content-Item message.
      * @param string $title The tool's title, if available.
-     * @param string $text The text to display to represent the content item. This value may be a long description of the content item.
+     * @param string $text The text to display to represent the content item. This value may be a long description of the
+     *                     content item.
      * @param array $mediatypes Array of MIME types types supported by the TC. If empty, the TC will support ltilink by default.
      * @param array $presentationtargets Array of ways in which the selected content item(s) can be requested to be opened
      *                                   (via the presentationDocumentTarget element for a returned content item).
@@ -2746,9 +2762,11 @@ class helper {
      *                       A signed message should always be required when the content item is being created automatically in the
      *                       TC without further interaction from the user. False by default.
      * @param bool $canconfirm Flag for can_confirm parameter. False by default.
-     * @param bool $copyadvice Indicates whether the TC is able and willing to make a local copy of a content item. False by default.
+     * @param bool $copyadvice Indicates whether the TC is able and willing to make a local copy of a content item.
+     *                         False by default.
      * @param string $nonce
-     * @return stdClass The object containing the signed request parameters and the URL to the TP's Content-Item selection interface.
+     * @return stdClass The object containing the signed request parameters and the URL to the TP's Content-Item selection
+     *                  interface.
      * @throws moodle_exception When the LTI tool type does not exist.`
      * @throws coding_exception For invalid media type and presentation target parameters.
      */
@@ -2887,7 +2905,12 @@ class helper {
         // Allow request params to be updated by sub-plugins.
         $plugins = core_component::get_plugin_list('ltisource');
         foreach (array_keys($plugins) as $plugin) {
-            $pluginparams = component_callback('ltisource_' . $plugin, 'before_launch', [$instance, $toolurlout, $requestparams], []);
+            $pluginparams = component_callback(
+                'ltisource_' . $plugin,
+                'before_launch',
+                [$instance, $toolurlout, $requestparams],
+                []
+            );
 
             if (!empty($pluginparams) && is_array($pluginparams)) {
                 $requestparams = array_merge($requestparams, $pluginparams);
@@ -3468,7 +3491,16 @@ class helper {
      * @param string         $text      Description of content item
      * @return array Login request parameters
      */
-    public static function build_login_request($courseid, $cmid, $instance, $config, $messagetype, $foruserid = 0, $title = '', $text = '') {
+    public static function build_login_request(
+        $courseid,
+        $cmid,
+        $instance,
+        $config,
+        $messagetype,
+        $foruserid = 0,
+        $title = '',
+        $text = ''
+    ) {
         global $USER, $CFG, $SESSION;
         $ltihint = [];
         if (!empty($instance)) {
@@ -3488,7 +3520,13 @@ class helper {
         $endpoint = trim($endpoint);
         $services = self::get_services();
         foreach ($services as $service) {
-            [$endpoint] = $service->override_endpoint($messagetype ?? 'basic-lti-launch-request', $endpoint, '', $courseid, $instance);
+            [$endpoint] = $service->override_endpoint(
+                $messagetype ?? 'basic-lti-launch-request',
+                $endpoint,
+                '',
+                $courseid,
+                $instance
+            );
         }
 
         $ltihint['launchid'] = $launchid;
@@ -4041,11 +4079,10 @@ class helper {
             header_remove("Set-Cookie");
             $PAGE->set_pagelayout('popup');
             $PAGE->set_context(context_system::instance());
-            $output = $PAGE->get_renderer('mod_lti');
-            $page = new \mod_lti\output\repost_crosssite_page($_SERVER['REQUEST_URI'], $_POST);
-            echo $output->header();
-            echo $output->render($page);
-            echo $output->footer();
+            $page = new \core_ltix\output\repost_crosssite_page($_SERVER['REQUEST_URI'], $_POST);
+            echo $OUTPUT->header();
+            echo $OUTPUT->render_from_template('core_ltix/repost_crosssite', $page->export_for_template($OUTPUT));
+            echo $OUTPUT->footer();
             return;
         }
 
@@ -4140,11 +4177,17 @@ class helper {
         if ($ok) {
             $course = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
             if ($id) {
-                $cm = get_coursemodule_from_id('lti', $id, 0, false, MUST_EXIST);
+                // The launching module is not limited to mod_lti, so the module name comes from the course module.
+                $cm = get_coursemodule_from_id('', $id, 0, false, MUST_EXIST);
                 require_login($course, true, $cm);
                 // Fail closed: the user must be able to view this activity, whatever require_login() decided about visibility.
-                require_capability("mod/{$cm->modname}:view", \context_module::instance($cm->id));
-                $lti = $DB->get_record('lti', ['id' => $cm->instance], '*', MUST_EXIST);
+                // A module that does not define a view capability cannot be launched.
+                $viewcapability = "mod/{$cm->modname}:view";
+                if (!get_capability_info($viewcapability)) {
+                    throw new moodle_exception('invalidrequest', 'error');
+                }
+                require_capability($viewcapability, \context_module::instance($cm->id));
+                $lti = $DB->get_record($cm->modname, ['id' => $cm->instance], '*', MUST_EXIST);
                 $lti->cmid = $cm->id;
                 [$endpoint, $params] = self::get_launch_data($lti, $nonce, $messagetype, $foruserid);
             } else {
@@ -4152,11 +4195,12 @@ class helper {
                 $context = context_course::instance($courseid);
                 require_capability('moodle/course:manageactivities', $context);
                 require_capability('mod/lti:addcoursetool', $context);
-                // Set the return URL. We send the launch container along to help us avoid frames-within-frames when the user returns.
+                // Set the return URL. We send the launch container along to help us avoid frames-within-frames when the
+                // user returns.
                 $returnurlparams = [
-                'course' => $courseid,
-                'id' => $typeid,
-                'sesskey' => sesskey(),
+                    'course' => $courseid,
+                    'id' => $typeid,
+                    'sesskey' => sesskey(),
                 ];
                 $returnurl = new \moodle_url('/mod/lti/contentitem_return.php', $returnurlparams);
                 // Prepare the request.

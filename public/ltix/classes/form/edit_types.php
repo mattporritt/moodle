@@ -308,7 +308,12 @@ class edit_types extends moodleform {
                     LTI_DEFAULT_ORGID_SITEHOST => get_string('sitehost', 'core_ltix'),
                 ];
 
-                $mform->addElement('select', 'lti_organizationid_default', get_string('organizationid_default', 'core_ltix'), $options);
+                $mform->addElement(
+                    'select',
+                    'lti_organizationid_default',
+                    get_string('organizationid_default', 'core_ltix'),
+                    $options
+                );
                 $mform->setType('lti_organizationid_default', PARAM_TEXT);
                 $mform->setDefault('lti_organizationid_default', LTI_DEFAULT_ORGID_SITEID);
                 $mform->addHelpButton('lti_organizationid_default', 'organizationid_default', 'lti');
@@ -322,12 +327,6 @@ class edit_types extends moodleform {
                 $mform->addHelpButton('lti_organizationurl', 'organizationurl', 'lti');
             }
         }
-
-        /* Suppress this for now - Chuck
-         * mform->addElement('text', 'lti_organizationdescr', get_string('organizationdescr', 'core_ltix'))
-         * mform->setType('lti_organizationdescr', PARAM_TEXT)
-         * mform->addHelpButton('lti_organizationdescr', 'organizationdescr', 'lti')
-         */
 
         /*
         // Add a hidden element to signal a tool fixing operation after a problematic backup - restore process
