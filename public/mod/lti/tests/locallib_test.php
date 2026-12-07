@@ -64,12 +64,19 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_lti_types_by_course')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_split_parameters()
+Test the split parameters function')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_tools_by_domain()
+Test lti_get_tools_by_domain.')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_tools_by_domain()
+Test test_lti_get_tools_by_domain_restrict_types_category.')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_tool_configuration_from_content_item()
+Test adding a single gradable item through content item with an empty subreview url.')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_tool_configuration_from_content_item()
+Test adding a single gradable item through content item.')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_ims_role')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_load_cartridge')]
 final class locallib_test extends \advanced_testcase {
-    /**
-     * @covers ::lti_split_parameters()
-     *
-     * Test the split parameters function
-     */
     public function test_split_parameters(): void {
         $this->assertEquals(lti_split_parameters(''), []);
         $this->assertDebuggingCalled();
@@ -715,22 +722,17 @@ final class locallib_test extends \advanced_testcase {
     /**
      * Test lti_get_best_tool_by_url.
      *
-     * @dataProvider lti_get_best_tool_by_url_provider
      * @param string $url The URL to test.
      * @param object $expected The expected tool matching the URL.
      * @param array $tools The pool of tools to match the URL with.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('lti_get_best_tool_by_url_provider')]
     public function test_lti_get_best_tool_by_url($url, $expected, $tools): void {
         $actual = lti_get_best_tool_by_url($url, $tools, null);
         $this->assertDebuggingCalled();
         $this->assertSame($expected, $actual);
     }
 
-    /**
-     * @covers ::lti_get_tools_by_domain()
-     *
-     * Test lti_get_tools_by_domain.
-     */
     public function test_lti_get_tools_by_domain(): void {
         $this->resetAfterTest();
 
@@ -764,11 +766,6 @@ final class locallib_test extends \advanced_testcase {
         ));
     }
 
-    /**
-     * @covers ::lti_get_tools_by_domain()
-     *
-     * Test test_lti_get_tools_by_domain_restrict_types_category.
-     */
     public function test_lti_get_tools_by_domain_restrict_types_category(): void {
         $this->resetAfterTest();
 
@@ -1618,11 +1615,6 @@ MwIDAQAB
         $this->assertEquals('', $config->lineitemsubreviewparams);
     }
 
-    /**
-     * @covers ::lti_tool_configuration_from_content_item()
-     *
-     * Test adding a single gradable item through content item with an empty subreview url.
-     */
     public function test_lti_tool_configuration_from_content_item_single_gradable_subreview_default_emptyurl(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -1665,11 +1657,6 @@ MwIDAQAB
         $this->assertEquals('', $config->lineitemsubreviewparams);
     }
 
-    /**
-     * @covers ::lti_tool_configuration_from_content_item()
-     *
-     * Test adding a single gradable item through content item.
-     */
     public function test_lti_tool_configuration_from_content_item_single_gradable_subreview_default(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -2016,11 +2003,6 @@ MwIDAQAB
         $this->assertEquals('some-type-id', $request['lti_deployment_id']);
     }
 
-    /**
-     * @covers lti_get_launch_data
-     *
-     * Test for_user is passed as parameter when specified.
-     */
     public function test_lti_get_launch_data_with_for_user(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -2128,14 +2110,13 @@ MwIDAQAB
     /**
      * Test the lti_get_ims_role helper function.
      *
-     * @dataProvider lti_get_ims_role_provider
-     * @covers ::lti_get_ims_role
      *
      * @param bool $islti2 whether the method is called with LTI 2.0 role names or not.
      * @param string $rolename the name of the role (student, teacher, admin)
      * @param null|string $switchedto the role to switch to, or false if not using the 'switch to' functionality.
      * @param string $expected the expected role name.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('lti_get_ims_role_provider')]
     public function test_lti_get_ims_role(bool $islti2, string $rolename, ?string $switchedto, string $expected): void {
         global $DB;
         $this->resetAfterTest();
@@ -2337,8 +2318,6 @@ MwIDAQAB
 
     /**
      * Verify that empty curl responses lead to the proper moodle_exception, not to XML ValueError.
-     *
-     * @covers ::lti_load_cartridge
      */
     public function test_empty_reponse_lti_load_cartridge(): void {
         // Mock the curl response to empty string, this is hardly

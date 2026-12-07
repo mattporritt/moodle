@@ -28,11 +28,11 @@ require_once($CFG->dirroot . '/ltix/tests/lti_testcase.php');
 /**
  * PHPUnit tests for delete_course_tool_type external function.
  *
- * @coversDefaultClass \core_ltix\external\delete_course_tool_type
  * @package    core_ltix
  * @copyright  2023 Jake Dallimore <jrhdallimore@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\core_ltix\external\delete_course_tool_type::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(\core_ltix\external\delete_course_tool_type::class)]
 final class delete_course_tool_type_test extends lti_testcase {
     /**

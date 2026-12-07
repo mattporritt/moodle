@@ -28,12 +28,13 @@ require_once($CFG->dirroot . '/ltix/tests/lti_testcase.php');
 /**
  * PHPUnit tests for toggle_showinactivitychooser external function.
  *
- * @coversDefaultClass \core_ltix\external\toggle_showinactivitychooser
  * @package    core_ltix
  * @copyright  2023 Ilya Tregubov <ilya.a.tregubov@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\core_ltix\external\toggle_showinactivitychooser::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\core_ltix\external\toggle_showinactivitychooser::class)]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\external\toggle_showinactivitychooser::class, 'execute')]
 final class toggle_showinactivitychooser_test extends lti_testcase {
     /**
      * Test toggle_showinactivitychooser for course tool.
@@ -122,7 +123,6 @@ final class toggle_showinactivitychooser_test extends lti_testcase {
     /**
      * Test toggle_showinactivitychooser for tools restricted to course categories
      *
-     * @covers ::execute
      * @return void
      */
     public function test_toggle_showinactivitychooser_course_category_restricted_tools(): void {
@@ -175,7 +175,6 @@ final class toggle_showinactivitychooser_test extends lti_testcase {
     /**
      * Test toggle_showinactivitychooser for a hidden site tool.
      *
-     * @covers ::execute
      * @return void
      */
     public function test_toggleshowinactivitychooser_hidden_site_tool(): void {
