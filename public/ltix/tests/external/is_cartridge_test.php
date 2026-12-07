@@ -28,11 +28,12 @@ require_once($CFG->dirroot . '/ltix/tests/lti_testcase.php');
 /**
  * Unit test for is_cartridge external function.
  *
- * @coversDefaultClass \core_ltix\external\is_cartridge
  * @package    core_ltix
  * @copyright  2024 Jake Dallimore <jrhdallimore@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\core_ltix\external\is_cartridge::class)]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\external\is_cartridge::class, 'execute')]
 final class is_cartridge_test extends lti_testcase {
     /**
      * Setup method.
@@ -47,7 +48,6 @@ final class is_cartridge_test extends lti_testcase {
     /**
      * Test is_cartridge.
      *
-     * @covers ::execute
      * @return void
      */
     public function test_is_cartridge(): void {

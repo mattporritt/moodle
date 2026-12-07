@@ -28,11 +28,12 @@ require_once($CFG->dirroot . '/ltix/tests/lti_testcase.php');
 /**
  * Unit test for delete_tool_proxy external function.
  *
- * @coversDefaultClass \core_ltix\external\delete_tool_proxy
  * @package    core_ltix
  * @copyright  2024 Jake Dallimore <jrhdallimore@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\core_ltix\external\delete_tool_proxy::class)]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\external\delete_tool_proxy::class, 'execute')]
 final class delete_tool_proxy_test extends lti_testcase {
     /**
      * Setup method.
@@ -47,7 +48,6 @@ final class delete_tool_proxy_test extends lti_testcase {
     /**
      * Test delete_tool_proxy.
      *
-     * @covers ::execute
      * @return void
      */
     public function test_delete_tool_proxy(): void {

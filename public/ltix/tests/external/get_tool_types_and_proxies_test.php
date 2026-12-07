@@ -27,12 +27,13 @@ require_once($CFG->dirroot . '/ltix/tests/lti_testcase.php');
 /**
  * PHPUnit tests for get_tool_types_and_proxies external function.
  *
- * @coversDefaultClass \core_ltix\external\get_tool_types_and_proxies
  * @package    core_ltix
  * @author     Andrew Madden <andrewmadden@catalyst-au.net>
  * @copyright  2021 Catalyst IT
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\core_ltix\external\get_tool_types_and_proxies::class)]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\external\get_tool_types_and_proxies::class, 'execute')]
 final class get_tool_types_and_proxies_test extends lti_testcase {
     /**
      * This method runs before every test.
@@ -45,7 +46,6 @@ final class get_tool_types_and_proxies_test extends lti_testcase {
 
     /**
      * Test get_tool_types_and_proxies.
-     * @covers ::execute
      */
     public function test_core_ltix_get_tool_types_and_proxies(): void {
         $proxy = $this->generate_tool_proxy(1);
@@ -67,7 +67,6 @@ final class get_tool_types_and_proxies_test extends lti_testcase {
 
     /**
      * Test get_tool_types_and_proxies with multiple pages of tool types.
-     * @covers ::execute
      */
     public function test_core_ltix_get_tool_types_and_proxies_with_multiple_pages(): void {
         for ($i = 0; $i < 3; $i++) {
@@ -86,7 +85,6 @@ final class get_tool_types_and_proxies_test extends lti_testcase {
 
     /**
      * Test get_tool_types_and_proxies with multiple pages of tool types and offset.
-     * @covers ::execute
      */
     public function test_core_ltix_get_tool_types_and_proxies_with_multiple_pages_last_page(): void {
         for ($i = 0; $i < 6; $i++) {
@@ -105,7 +103,6 @@ final class get_tool_types_and_proxies_test extends lti_testcase {
 
     /**
      * Test get_tool_types_and_proxies without pagination.
-     * @covers ::execute
      */
     public function test_core_ltix_get_tool_types_and_proxies_without_pagination(): void {
         for ($i = 0; $i < 10; $i++) {

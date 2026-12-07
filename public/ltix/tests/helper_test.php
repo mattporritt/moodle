@@ -43,16 +43,39 @@ require_once($CFG->dirroot . '/ltix/tests/lti_testcase.php');
 /**
  * Tool helper tests.
  *
- * @coversDefaultClass \core_ltix\helper
  * @package    core_ltix
  * @author     Alex Morris <alex.morris@catalyst.net.nz>
  * @copyright  2023 onwards Catalyst IT
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\core_ltix\helper::class)]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'split_parameters')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'split_custom_parameters')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'get_launch_data')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'build_custom_parameters')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'convert_content_items')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'tool_configuration_from_content_item')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'ensure_url_is_https')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'get_url_thumbprint')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'get_best_tool_by_url')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'get_tools_by_domain')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'get_course_history')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'load_cartridge')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'override_type_showinactivitychooser')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'prepare_type_for_save')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'load_type_if_cartridge')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'get_lti_types_and_proxies')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'get_lti_types_and_proxies_count')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'build_request')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'load_tool_from_cartridge')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'build_content_item_selection_request')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'build_standard_message')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'get_permitted_service_scopes')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'build_login_request')]
+#[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\helper::class, 'get_ims_role')]
 final class helper_test extends lti_testcase {
     /**
      * Test the split parameters function
-     * @covers ::split_parameters
      */
     public function test_split_parameters(): void {
         $this->assertEquals(helper::split_parameters(''), []);
@@ -89,8 +112,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * An activity with no tool type has no tool, so splitting its custom parameters must not read the tool.
-     *
-     * @covers ::split_custom_parameters
      */
     public function test_split_custom_parameters_without_tool(): void {
         $this->resetAfterTest();
@@ -105,9 +126,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * The launch data of an activity with no tool type is built without a PHP warning.
-     *
-     * @covers ::get_launch_data
-     * @covers ::build_custom_parameters
      */
     public function test_get_launch_data_for_activity_without_tool_type(): void {
         $this->resetAfterTest();
@@ -131,7 +149,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test split_custom_parameters.
-     * @covers ::split_custom_parameters
      */
     public function test_split_custom_parameters(): void {
         $this->resetAfterTest();
@@ -184,7 +201,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test convert_content_items().
-     * @covers ::convert_content_items
      */
     public function test_convert_content_items(): void {
         $contentitems = [];
@@ -270,7 +286,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test adding a single gradable item through content item.
-     * @covers ::tool_configuration_from_content_item
      */
     public function test_tool_configuration_from_content_item_single_gradable(): void {
         $this->resetAfterTest();
@@ -317,7 +332,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test adding a single gradable item through content item with an empty subreview url.
-     * @covers ::tool_configuration_from_content_item
      */
     public function test_tool_configuration_from_content_item_single_gradable_subreview_default_emptyurl(): void {
         $this->resetAfterTest();
@@ -362,7 +376,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test adding a single gradable item through content item.
-     * @covers ::tool_configuration_from_content_item
      */
     public function test_tool_configuration_from_content_item_single_gradable_subreview_default(): void {
         $this->resetAfterTest();
@@ -411,7 +424,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test adding multiple gradable items through content item.
-     * @covers ::tool_configuration_from_content_item
      */
     public function test_tool_configuration_from_content_item_multiple(): void {
         $this->resetAfterTest();
@@ -477,7 +489,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test adding a single non gradable item through content item.
-     * @covers ::tool_configuration_from_content_item
      */
     public function test_tool_configuration_from_content_item_single(): void {
         $this->resetAfterTest();
@@ -520,7 +531,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test ensure_url_is_https().
-     * @covers ::ensure_url_is_https
      */
     public function test_ensure_url_is_https(): void {
         $this->assertEquals('https://moodle.org', helper::ensure_url_is_https('http://moodle.org'));
@@ -530,7 +540,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test lti_get_url_thumbprint against various URLs.
-     * @covers ::get_url_thumbprint
      */
     public function test_get_url_thumbprint(): void {
         // Note: trailing and double slash are expected right now.  Must evaluate if it must be removed at some point.
@@ -646,12 +655,11 @@ final class helper_test extends lti_testcase {
     /**
      * Test get_best_tool_by_url().
      *
-     * @covers ::get_best_tool_by_url
-     * @dataProvider get_best_tool_by_url_provider
      * @param string $url The URL to test.
      * @param object $expected The expected tool matching the URL.
      * @param array $tools The pool of tools to match the URL with.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('get_best_tool_by_url_provider')]
     public function test_get_best_tool_by_url($url, $expected, $tools): void {
         $actual = helper::get_best_tool_by_url($url, $tools, null);
         $this->assertSame($expected, $actual);
@@ -659,7 +667,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_tools_by_domain.
-     * @covers ::get_tools_by_domain
      */
     public function test_get_tools_by_domain(): void {
         $this->resetAfterTest();
@@ -695,7 +702,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test test_get_tools_by_domain using course category restrictions.
-     * @covers ::get_tools_by_domain
      */
     public function test_get_tools_by_domain_restrict_types_category(): void {
         $this->resetAfterTest();
@@ -762,7 +768,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_course_history().
-     * @covers ::get_course_history
      */
     public function test_get_course_history(): void {
         global $DB;
@@ -785,8 +790,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Verify that empty curl responses lead to the proper moodle_exception, not to XML ValueError.
-     *
-     * @covers ::load_cartridge
      */
     public function test_empty_response_load_cartridge(): void {
         // Mock the curl response to empty string, this is hardly
@@ -800,7 +803,6 @@ final class helper_test extends lti_testcase {
     /**
      * Test fetching tool types for a given course and user.
      *
-     * @covers ::override_type_showinactivitychooser
      * @return void.
      */
     public function test_override_type_showinactivitychooser(): void {
@@ -905,7 +907,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Tests prepare_type_for_save's handling of the "Force SSL" configuration.
-     * @covers ::prepare_type_for_save
      */
     public function test_prepare_type_for_save_forcessl(): void {
         $type = new \stdClass();
@@ -934,7 +935,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Tests load_type_from_cartridge and lti_load_type_if_cartridge
-     * @covers ::load_type_if_cartridge
      */
     public function test_load_type_from_cartridge(): void {
         $type = new \stdClass();
@@ -951,7 +951,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_lti_types_and_proxies with no limit or offset.
-     * @covers ::get_lti_types_and_proxies
      */
     public function test_get_lti_types_and_proxies_with_no_limit(): void {
         $this->resetAfterTest();
@@ -965,7 +964,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_lti_types_and_proxies with limits.
-     * @covers ::get_lti_types_and_proxies
      */
     public function test_get_lti_types_and_proxies_with_limit(): void {
         $this->resetAfterTest();
@@ -993,7 +991,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_lti_types_and_proxies with limits and only fetching orphaned proxies.
-     * @covers ::get_lti_types_and_proxies
      */
     public function test_get_lti_types_and_proxies_with_limit_and_orphaned_proxies(): void {
         $this->resetAfterTest();
@@ -1021,7 +1018,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_lti_types_and_proxies_count.
-     * @covers ::get_lti_types_and_proxies_count
      */
     public function test_get_lti_types_and_proxies_count_with_no_filters(): void {
         $this->resetAfterTest();
@@ -1034,7 +1030,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_lti_types_and_proxies_count only counting orphaned proxies.
-     * @covers ::get_lti_types_and_proxies_count
      */
     public function test_get_lti_types_and_proxies_count_with_only_orphaned_proxies(): void {
         $this->resetAfterTest();
@@ -1047,7 +1042,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_lti_types_and_proxies_count only matching tool type with toolproxyid.
-     * @covers ::get_lti_types_and_proxies_count
      */
     public function test_get_lti_types_and_proxies_count_type_with_proxyid(): void {
         $this->resetAfterTest();
@@ -1060,7 +1054,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Verify that build_request does handle resource_link_id as expected.
-     * @covers ::build_request
      */
     public function test_build_request_resource_link_id(): void {
         $this->resetAfterTest();
@@ -1100,7 +1093,6 @@ final class helper_test extends lti_testcase {
     /**
      * Test lti_build_request's resource_link_description and ensure
      * that the newlines in the description are correct.
-     * @covers ::build_request
      */
     public function test_build_request_description(): void {
         $this->resetAfterTest();
@@ -1139,7 +1131,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Tests load_tool_from_cartridge and load_tool_if_cartridge.
-     * @covers ::load_tool_from_cartridge
      */
     public function test_load_tool_from_cartridge(): void {
         $lti = new \stdClass();
@@ -1156,7 +1147,6 @@ final class helper_test extends lti_testcase {
     }
     /**
      * Test for build_content_item_selection_request() with nonexistent tool type ID parameter.
-     * @covers ::build_content_item_selection_request
      */
     public function test_build_content_item_selection_request_invalid_tooltype(): void {
         $this->resetAfterTest();
@@ -1172,7 +1162,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test for build_content_item_selection_request() with invalid media types parameter.
-     * @covers ::build_content_item_selection_request
      */
     public function test_build_content_item_selection_request_invalid_mediatypes(): void {
         $this->resetAfterTest();
@@ -1200,7 +1189,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test for build_content_item_selection_request() with invalid presentation targets parameter.
-     * @covers ::build_content_item_selection_request
      */
     public function test_build_content_item_selection_request_invalid_presentationtargets(): void {
         $this->resetAfterTest();
@@ -1228,7 +1216,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test build_standard_message() with institution name set.
-     * @covers ::build_standard_message
      */
     public function test_build_standard_message_institution_name_set(): void {
         global $CFG;
@@ -1259,7 +1246,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test build_standard_message() with institution name not set.
-     * @covers ::build_standard_message
      */
     public function test_build_standard_message_institution_name_not_set(): void {
         $this->resetAfterTest();
@@ -1285,7 +1271,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test get_permitted_service_scopes().
-     * @covers ::get_permitted_service_scopes
      */
     public function test_get_permitted_service_scopes(): void {
         $this->resetAfterTest();
@@ -1317,7 +1302,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * Test build_login_request().
-     * @covers ::build_login_request
      */
     public function test_lti_build_login_request(): void {
         global $USER, $CFG;
@@ -1353,13 +1337,12 @@ final class helper_test extends lti_testcase {
     /**
      * Test the get_ims_role() helper function.
      *
-     * @covers ::get_ims_role
-     * @dataProvider get_ims_role_provider
      * @param bool $islti2 whether the method is called with LTI 2.0 role names or not.
      * @param string $rolename the name of the role (student, teacher, admin)
      * @param null|string $switchedto the role to switch to, or false if not using the 'switch to' functionality.
      * @param string $expected the expected role name.
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('get_ims_role_provider')]
     public function test_get_ims_role(bool $islti2, string $rolename, ?string $switchedto, string $expected): void {
         global $DB;
         $this->resetAfterTest();
