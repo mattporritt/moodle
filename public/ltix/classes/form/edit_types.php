@@ -35,6 +35,11 @@
 namespace core_ltix\form;
 
 use moodleform;
+
+global $CFG;
+require_once($CFG->libdir . '/formslib.php');
+require_once($CFG->dirroot . '/ltix/constants.php');
+
 /**
  * LTI Edit Form
  *
