@@ -15,19 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * LTI data generator
- *
- * @package    core_ltix
- * @category   test
- * @copyright  Copyright (c) 2012 Moodlerooms Inc. (http://www.moodlerooms.com)
- * @author     Mark Nielsen
- * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */
-
-defined('MOODLE_INTERNAL') || die();
-
-/**
- * LTI module data generator class
+ * Data generator class for core_ltix.
  *
  * @package    core_ltix
  * @category   test
@@ -36,7 +24,6 @@ defined('MOODLE_INTERNAL') || die();
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class core_ltix_generator extends testing_module_generator {
-
     /**
      * Create a tool proxy.
      *
@@ -49,7 +36,7 @@ class core_ltix_generator extends testing_module_generator {
         if (!isset($config['serviceoffered'])) {
             $config['serviceoffered'] = '';
         }
-        \core_ltix\tool_helper::add_tool_proxy((object) $config);
+        \core_ltix\helper::add_tool_proxy((object) $config);
     }
 
     /**
@@ -59,7 +46,7 @@ class core_ltix_generator extends testing_module_generator {
      * two params (type, config) based on the array key prefixes ({@see lti_add_type()} for how the two params are handled):
      * - NO prefix: denotes 'type' data.
      * - 'lti_' prefix: denotes 'config' data.
-     * - 'ltiservice_' prefix: denotes 'config' data, specifically config for service plugins.
+     * - 'ltixservice_' prefix: denotes 'config' data, specifically config for service plugins.
      *
      * @param array $data array of type and config data containing prefixed keys.
      * @return array containing separated objects for type and config data. E.g. ['type' = stdClass, 'config' => stdClass]
@@ -68,7 +55,7 @@ class core_ltix_generator extends testing_module_generator {
         // Grab any non-prefixed fields; these are the type fields. The rest is considered config.
         $type = array_filter(
             $data,
-            fn($val, $key) => !str_contains($key, 'lti_') && !str_contains($key, 'ltiservice_'),
+            fn($val, $key) => !str_contains($key, 'lti_') && !str_contains($key, 'ltixservice_'),
             ARRAY_FILTER_USE_BOTH
         );
         $config = array_diff_key($data, $type);
@@ -83,6 +70,9 @@ class core_ltix_generator extends testing_module_generator {
      * @return int ID of created tool
      */
     public function create_tool_types(array $data): int {
+        global $CFG;
+        require_once($CFG->dirroot . '/ltix/constants.php');
+
         if (!isset($data['baseurl'])) {
             throw new coding_exception('Must specify baseurl when creating a LTI tool type.');
         }
@@ -107,7 +97,8 @@ class core_ltix_generator extends testing_module_generator {
      * @throws coding_exception if any required fields are missing.
      */
     public function create_course_tool_types(array $type): int {
-        global $SITE;
+        global $SITE, $CFG;
+        require_once($CFG->dirroot . '/ltix/constants.php');
 
         if (!isset($type['baseurl'])) {
             throw new coding_exception('Must specify baseurl when creating a course tool type.');
@@ -141,5 +132,4 @@ class core_ltix_generator extends testing_module_generator {
         \core_ltix\helper::load_type_if_cartridge($config);
         return \core_ltix\helper::add_type(type: $type, config: $config);
     }
-
 }

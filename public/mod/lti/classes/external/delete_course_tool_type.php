@@ -31,15 +31,26 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  * @package    mod_lti
  * @copyright  2023 Jake Dallimore <jrhdallimore@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @deprecated since Moodle 6.0 use \core_ltix\external\delete_course_tool_type instead
  */
+#[\core\attribute\deprecated(
+    reason: 'Use \core_ltix\external\delete_course_tool_type instead',
+    since: '6.0',
+    mdl: 'MDL-90303',
+)]
 class delete_course_tool_type extends external_api {
 
     /**
      * Get parameter definition.
      *
-     * @deprecated since Moodle 4.4
+     * @deprecated since Moodle 6.0
      * @return external_function_parameters
      */
+    #[\core\attribute\deprecated(
+        reason: 'Use \core_ltix\external\delete_course_tool_type::execute_parameters() instead',
+        since: '6.0',
+        mdl: 'MDL-90303',
+    )]
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
             'tooltypeid' => new external_value(PARAM_INT, 'Tool type ID'),
@@ -49,23 +60,32 @@ class delete_course_tool_type extends external_api {
     /**
      * Delete a course tool type.
      *
-     * @deprecated since Moodle 4.4
+     * @deprecated since Moodle 6.0
      * @param int $tooltypeid the id of the course external tool type.
      * @return bool true
      * @throws \invalid_parameter_exception if the provided id refers to a site level tool which cannot be deleted.
      */
+    #[\core\attribute\deprecated(
+        reason: 'Use \core_ltix\external\delete_course_tool_type::execute() instead',
+        since: '6.0',
+        mdl: 'MDL-90303',
+    )]
     public static function execute(int $tooltypeid): bool {
-        debugging(__FUNCTION__ . '() is deprecated. Please use \core_ltix\external\delete_course_tool_type instead.',
-                  DEBUG_DEVELOPER);
+        \core\deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);
         return \core_ltix\external\delete_course_tool_type::execute($tooltypeid);
     }
 
     /**
      * Get service returns definition.
      *
-     * @deprecated since Moodle 4.4
+     * @deprecated since Moodle 6.0
      * @return external_value
      */
+    #[\core\attribute\deprecated(
+        reason: 'Use \core_ltix\external\delete_course_tool_type::execute_returns() instead',
+        since: '6.0',
+        mdl: 'MDL-90303',
+    )]
     public static function execute_returns(): external_value {
         return new external_value(PARAM_BOOL, 'Success');
     }

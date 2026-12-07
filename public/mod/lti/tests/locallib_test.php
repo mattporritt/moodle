@@ -48,15 +48,13 @@
  */
 namespace mod_lti;
 
-use mod_lti_external;
-use mod_lti_testcase;
+use core_ltix\helper;
+use core_ltix\oauth_helper;
 
 defined('MOODLE_INTERNAL') || die;
 
 global $CFG;
 require_once($CFG->dirroot . '/mod/lti/locallib.php');
-require_once($CFG->dirroot . '/mod/lti/servicelib.php');
-require_once($CFG->dirroot . '/mod/lti/tests/mod_lti_testcase.php');
 
 /**
  * Local library tests
@@ -65,20 +63,11 @@ require_once($CFG->dirroot . '/mod/lti/tests/mod_lti_testcase.php');
  * @copyright  Copyright (c) 2012 Moodlerooms Inc. (http://www.moodlerooms.com)
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[\PHPUnit\Framework\Attributes\CoversFunction('lti_split_parameters')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('lti_split_custom_parameters')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_tools_by_domain')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('lti_tool_configuration_from_content_item')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_launch_data')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_ims_role')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('lti_load_cartridge')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_lti_types_by_course')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('lti_delete_type')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('lti_delete_tool_proxy')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('lti_set_tool_settings')]
-#[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_tool_settings')]
-final class locallib_test extends mod_lti_testcase {
+final class locallib_test extends \advanced_testcase {
     /**
+     * @covers ::lti_split_parameters()
+     *
      * Test the split parameters function
      */
     public function test_split_parameters(): void {
@@ -134,63 +123,43 @@ final class locallib_test extends mod_lti_testcase {
     }
 
     /**
-     * Custom parameters can be split for a manual instance with no tool type (null tool) without a warning.
+     * This test has been disabled because the test-tool is
+     * being moved and probably it won't work anymore for this.
+     * We should be testing here local stuff only and leave
+     * outside-checks to the conformance tests. MDL-30347
      */
-    public function test_split_custom_parameters_without_tool(): void {
-        $this->resetAfterTest();
+    public function disabled_test_sign_parameters(): void {
+        $correct = array ( 'context_id' => '12345', 'context_label' => 'SI124', 'context_title' => 'Social Computing',
+            'ext_submit' => 'Click Me', 'lti_message_type' => 'basic-lti-launch-request', 'lti_version' => 'LTI-1p0',
+            'oauth_consumer_key' => 'lmsng.school.edu', 'oauth_nonce' => '47458148e33a8f9dafb888c3684cf476',
+            'oauth_signature' => 'qWgaBIezihCbeHgcwUy14tZcyDQ=', 'oauth_signature_method' => 'HMAC-SHA1',
+            'oauth_timestamp' => '1307141660', 'oauth_version' => '1.0', 'resource_link_id' => '123',
+            'resource_link_title' => 'Weekly Blog', 'roles' => 'Learner', 'tool_consumer_instance_guid' => 'lmsng.school.edu',
+            'user_id' => '789');
 
-        $actual = lti_split_custom_parameters(null, null, [], "param=test\nparam2=test2", false);
-        $this->assertEquals(['custom_param' => 'test', 'custom_param2' => 'test2'], $actual);
+        $requestparams = array('resource_link_id' => '123', 'resource_link_title' => 'Weekly Blog', 'user_id' => '789',
+            'roles' => 'Learner', 'context_id' => '12345', 'context_label' => 'SI124', 'context_title' => 'Social Computing');
 
-        // A key changed by lti_map_keyname() only gets the mapped name, as for any non LTI 1.3 launch.
-        $actual = lti_split_custom_parameters(null, null, [], "my-key=test", false);
-        $this->assertEquals(['custom_my_key' => 'test'], $actual);
-    }
+        $parms = oauth_helper::sign_parameters(
+            $requestparams,
+            'http://www.imsglobal.org/developer/LTI/tool.php',
+            'POST',
+            'lmsng.school.edu',
+            'secret',
+            'Click Me',
+            'lmsng.school.edu' /*, $org_desc*/
+        );
+        $this->assertTrue(isset($parms['oauth_nonce']));
+        $this->assertTrue(isset($parms['oauth_signature']));
+        $this->assertTrue(isset($parms['oauth_timestamp']));
 
-    /**
-     * An LTI 1.3 tool, or any LTI 2 launch, also gets the original key when it differs from the mapped key.
-     */
-    public function test_split_custom_parameters_original_key_by_ltiversion(): void {
-        $this->resetAfterTest();
-
-        $tool = new \stdClass();
-        $tool->enabledcapability = '';
-        $tool->parameter = '';
-
-        $tool->ltiversion = LTI_VERSION_1P3;
-        $actual = lti_split_custom_parameters(null, $tool, [], "my-key=test", false);
-        $this->assertEquals(['custom_my_key' => 'test', 'custom_my-key' => 'test'], $actual);
-
-        $tool->ltiversion = LTI_VERSION_1;
-        $actual = lti_split_custom_parameters(null, $tool, [], "my-key=test", false);
-        $this->assertEquals(['custom_my_key' => 'test'], $actual);
-
-        $actual = lti_split_custom_parameters(null, null, [], "my-key=test", true);
-        $this->assertEquals(['custom_my_key' => 'test', 'custom_my-key' => 'test'], $actual);
-    }
-
-    /**
-     * Service custom parameter variables resolve for a manual instance with no tool type (null tool) without an error.
-     */
-    public function test_split_custom_parameters_service_variables_without_tool(): void {
-        global $COURSE, $USER;
-
-        $this->resetAfterTest();
-        $this->setAdminUser();
-        $COURSE = $this->getDataGenerator()->create_course();
-
-        $params = ['lis_person_name_full' => fullname($USER)];
-        $custom = "svc=\$ToolProxyBinding.memberships.url\n" .
-            "settings=\$ToolProxyBinding.custom.url\n" .
-            "plain=\$Person.name.full";
-        $values = lti_split_custom_parameters(null, null, $params, $custom, false);
-
-        $this->assertStringContainsString('/mod/lti/services.php/', $values['custom_svc']);
-        $this->assertStringContainsString('/memberships', $values['custom_svc']);
-        $this->assertStringNotContainsString('$ToolProxyBinding', $values['custom_svc']);
-        $this->assertStringContainsString('/mod/lti/services.php/', $values['custom_settings']);
-        $this->assertStringNotContainsString('$ToolProxyBinding', $values['custom_settings']);
-        $this->assertSame(fullname($USER), $values['custom_plain']);
+        // Those things that are hard to mock.
+        $correct['oauth_nonce'] = $parms['oauth_nonce'];
+        $correct['oauth_signature'] = $parms['oauth_signature'];
+        $correct['oauth_timestamp'] = $parms['oauth_timestamp'];
+        ksort($parms);
+        ksort($correct);
+        $this->assertEquals($parms, $correct);
     }
 
     /**
@@ -199,7 +168,7 @@ final class locallib_test extends mod_lti_testcase {
      * Some day these should be replaced by proper tests, but until then
      * conformance tests say this is working. MDL-30347
      */
-    public function disabled_test_parse_grade_replace_message() {
+    public function disabled_test_parse_grade_replace_message(): void {
         $message = '
             <imsx_POXEnvelopeRequest xmlns = "http://www.imsglobal.org/services/ltiv1p1/xsd/imsoms_v1p0">
               <imsx_POXHeader>
@@ -297,18 +266,21 @@ final class locallib_test extends mod_lti_testcase {
         );
 
         // Normal call, we expect $instance->id to be used as resource_link_id.
-        $params = \core_ltix\helper::build_request($instance, $typeconfig, $course, null);
+        $params = lti_build_request($instance, $typeconfig, $course, null);
+        $this->assertDebuggingCalled();
         $this->assertSame($instance->id, $params['resource_link_id']);
 
         // If there is a resource_link_id set, it gets precedence.
         $instance->resource_link_id = $instance->id + 99;
-        $params = \core_ltix\helper::build_request($instance, $typeconfig, $course, null);
+        $params = lti_build_request($instance, $typeconfig, $course, null);
+        $this->assertDebuggingCalled();
         $this->assertSame($instance->resource_link_id, $params['resource_link_id']);
 
         // With none set, resource_link_id is not set either.
         unset($instance->id);
         unset($instance->resource_link_id);
-        $params = \core_ltix\helper::build_request($instance, $typeconfig, $course, null);
+        $params = lti_build_request($instance, $typeconfig, $course, null);
+        $this->assertDebuggingCalled();
         $this->assertArrayNotHasKey('resource_link_id', $params);
     }
 
@@ -335,7 +307,8 @@ final class locallib_test extends mod_lti_testcase {
             'customparameters' => '',
         );
 
-        $params = \core_ltix\helper::build_request($instance, $typeconfig, $course, null);
+        $params = lti_build_request($instance, $typeconfig, $course, null);
+        $this->assertDebuggingCalled();
 
         $ncount = substr_count($params['resource_link_description'], "\n");
         $this->assertGreaterThan(0, $ncount);
@@ -359,21 +332,24 @@ final class locallib_test extends mod_lti_testcase {
         $config = new \stdClass();
 
         // Try when the forcessl config property is not set.
-        \core_ltix\helper::prepare_type_for_save($type, $config);
+        lti_prepare_type_for_save($type, $config);
+        $this->assertDebuggingCalled();
         $this->assertObjectHasProperty('lti_forcessl', $config);
         $this->assertEquals(0, $config->lti_forcessl);
         $this->assertEquals(0, $type->forcessl);
 
         // Try when forcessl config property is set.
         $config->lti_forcessl = 1;
-        \core_ltix\helper::prepare_type_for_save($type, $config);
+        lti_prepare_type_for_save($type, $config);
+        $this->assertDebuggingCalled();
         $this->assertObjectHasProperty('lti_forcessl', $config);
         $this->assertEquals(1, $config->lti_forcessl);
         $this->assertEquals(1, $type->forcessl);
 
         // Try when forcessl config property is set to 0.
         $config->lti_forcessl = 0;
-        \core_ltix\helper::prepare_type_for_save($type, $config);
+        lti_prepare_type_for_save($type, $config);
+        $this->assertDebuggingCalled();
         $this->assertObjectHasProperty('lti_forcessl', $config);
         $this->assertEquals(0, $config->lti_forcessl);
         $this->assertEquals(0, $type->forcessl);
@@ -386,7 +362,8 @@ final class locallib_test extends mod_lti_testcase {
         $type = new \stdClass();
         $type->lti_toolurl = $this->getExternalTestFileUrl('/ims_cartridge_basic_lti_link.xml');
 
-        \core_ltix\helper::load_type_if_cartridge($type);
+        lti_load_type_if_cartridge($type);
+        $this->assertDebuggingCalled();
 
         $this->assertEquals('Example tool', $type->lti_typename);
         $this->assertEquals('Example tool description', $type->lti_description);
@@ -402,7 +379,8 @@ final class locallib_test extends mod_lti_testcase {
         $lti = new \stdClass();
         $lti->toolurl = $this->getExternalTestFileUrl('/ims_cartridge_basic_lti_link.xml');
 
-        \core_ltix\helper::load_tool_if_cartridge($lti);
+        lti_load_tool_if_cartridge($lti);
+        $this->assertDebuggingCalled();
 
         $this->assertEquals('Example tool', $lti->name);
         $this->assertEquals('Example tool description', $lti->intro);
@@ -420,7 +398,12 @@ final class locallib_test extends mod_lti_testcase {
 
         $this->setAdminUser();
         // Create a tool proxy.
-        $proxy = mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), array(), array());
+        $config = (object) [
+            'lti_registrationurl' => $this->getExternalTestFileUrl('/test.html'),
+            'lti_registrationname' => 'Test proxy',
+        ];
+        $id = helper::add_tool_proxy($config);
+        $proxy = helper::get_tool_proxy($id);
 
         // Create a tool type, associated with that proxy.
         $type = new \stdClass();
@@ -432,15 +415,16 @@ final class locallib_test extends mod_lti_testcase {
         $type->toolproxyid = $proxy->id;
         $type->baseurl = $this->getExternalTestFileUrl('/test.html');
 
-        $typeid = \core_ltix\helper::add_type($type, $data);
+        $typeid = helper::add_type($type, $data);
 
-        $typeconfig = \core_ltix\helper::get_type_config($typeid);
+        $typeconfig = helper::get_type_config($typeid);
 
         $course = $this->getDataGenerator()->create_course();
         $returnurl = new \moodle_url('/');
 
         // Default parameters.
-        $result = \core_ltix\helper::build_content_item_selection_request($typeid, $course, $returnurl);
+        $result = lti_build_content_item_selection_request($typeid, $course, $returnurl);
+        $this->assertDebuggingCalled();
         $this->assertNotEmpty($result);
         $this->assertNotEmpty($result->params);
         $this->assertNotEmpty($result->url);
@@ -469,8 +453,9 @@ final class locallib_test extends mod_lti_testcase {
         $text = 'This is the tool description';
         $mediatypes = ['image/*', 'video/*'];
         $targets = ['embed', 'iframe'];
-        $result = \core_ltix\helper::build_content_item_selection_request($typeid, $course, $returnurl, $title, $text, $mediatypes, $targets,
+        $result = lti_build_content_item_selection_request($typeid, $course, $returnurl, $title, $text, $mediatypes, $targets,
             true, true, true, true, true);
+        $this->assertDebuggingCalled();
         $this->assertNotEmpty($result);
         $this->assertNotEmpty($result->params);
         $this->assertNotEmpty($result->url);
@@ -485,8 +470,9 @@ final class locallib_test extends mod_lti_testcase {
         $this->assertEquals($text, $params['text']);
 
         // Invalid flag values.
-        $result = \core_ltix\helper::build_content_item_selection_request($typeid, $course, $returnurl, $title, $text, $mediatypes, $targets,
+        $result = lti_build_content_item_selection_request($typeid, $course, $returnurl, $title, $text, $mediatypes, $targets,
             'aa', -1, 0, 1, 0xabc);
+        $this->assertDebuggingCalled();
         $this->assertNotEmpty($result);
         $this->assertNotEmpty($result->params);
         $this->assertNotEmpty($result->url);
@@ -512,8 +498,14 @@ final class locallib_test extends mod_lti_testcase {
         $returnurl = new \moodle_url('/');
 
         // Should throw Exception on non-existent tool type.
-        $this->expectException('moodle_exception');
-        \core_ltix\helper::build_content_item_selection_request(1, $course, $returnurl);
+        $caught = null;
+        try {
+            lti_build_content_item_selection_request(1, $course, $returnurl);
+        } catch (\Exception $e) {
+            $caught = $e;
+        }
+        $this->assertInstanceOf(\moodle_exception::class, $caught);
+        $this->assertDebuggingCalled();
     }
 
     /**
@@ -533,14 +525,21 @@ final class locallib_test extends mod_lti_testcase {
         $type->description = "Example description";
         $type->baseurl = $this->getExternalTestFileUrl('/test.html');
 
-        $typeid = \core_ltix\helper::add_type($type, $data);
+        $typeid = helper::add_type($type, $data);
         $course = $this->getDataGenerator()->create_course();
         $returnurl = new \moodle_url('/');
 
         // Should throw coding_exception on non-array media types.
         $mediatypes = 'image/*,video/*';
-        $this->expectException('coding_exception');
-        \core_ltix\helper::build_content_item_selection_request($typeid, $course, $returnurl, '', '', $mediatypes);
+
+        $caught = null;
+        try {
+            lti_build_content_item_selection_request($typeid, $course, $returnurl, '', '', $mediatypes);
+        } catch (\Exception $e) {
+            $caught = $e;
+        }
+        $this->assertInstanceOf(\coding_exception::class, $caught);
+        $this->assertDebuggingCalled();
     }
 
     /**
@@ -560,14 +559,20 @@ final class locallib_test extends mod_lti_testcase {
         $type->description = "Example description";
         $type->baseurl = $this->getExternalTestFileUrl('/test.html');
 
-        $typeid = \core_ltix\helper::add_type($type, $data);
+        $typeid = helper::add_type($type, $data);
         $course = $this->getDataGenerator()->create_course();
         $returnurl = new \moodle_url('/');
 
         // Should throw coding_exception on non-array presentation targets.
         $targets = 'frame,iframe';
-        $this->expectException('coding_exception');
-        \core_ltix\helper::build_content_item_selection_request($typeid, $course, $returnurl, '', '', [], $targets);
+        $caught = null;
+        try {
+            lti_build_content_item_selection_request($typeid, $course, $returnurl, '', '', [], $targets);
+        } catch (\Exception $e) {
+            $caught = $e;
+        }
+        $this->assertInstanceOf(\coding_exception::class, $caught);
+        $this->assertDebuggingCalled();
     }
 
     /**
@@ -663,7 +668,7 @@ final class locallib_test extends mod_lti_testcase {
         // Construct the final array as required by the provider API. Each row
         // of the array contains the URL to test, the expected tool, and
         // the complete list of tools.
-        return array_map(function($data) use ($tools): array {
+        return array_map(function ($data) use ($tools) {
             return [$data['url'], $data['expected'], $tools];
         }, $data);
     }
@@ -671,16 +676,22 @@ final class locallib_test extends mod_lti_testcase {
     /**
      * Test lti_get_best_tool_by_url.
      *
+     * @dataProvider lti_get_best_tool_by_url_provider
      * @param string $url The URL to test.
      * @param object $expected The expected tool matching the URL.
      * @param array $tools The pool of tools to match the URL with.
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('lti_get_best_tool_by_url_provider')]
     public function test_lti_get_best_tool_by_url($url, $expected, $tools): void {
-        $actual = \core_ltix\helper::get_best_tool_by_url($url, $tools, null);
+        $actual = lti_get_best_tool_by_url($url, $tools, null);
+        $this->assertDebuggingCalled();
         $this->assertSame($expected, $actual);
     }
 
+    /**
+     * @covers ::lti_get_tools_by_domain()
+     *
+     * Test lti_get_tools_by_domain.
+     */
     public function test_lti_get_tools_by_domain(): void {
         $this->resetAfterTest();
 
@@ -705,7 +716,8 @@ final class locallib_test extends mod_lti_testcase {
             'state' => LTI_TOOL_STATE_CONFIGURED
         ]);
 
-        $records = \core_ltix\helper::get_tools_by_domain('example.com', LTI_TOOL_STATE_CONFIGURED);
+        $records = \lti_get_tools_by_domain('example.com', LTI_TOOL_STATE_CONFIGURED);
+        $this->assertDebuggingCalled();
         $this->assertCount(1, $records);
         $this->assertEmpty(array_diff(
             ['https://example.com/i/am/?where=here'],
@@ -713,6 +725,11 @@ final class locallib_test extends mod_lti_testcase {
         ));
     }
 
+    /**
+     * @covers ::lti_get_tools_by_domain()
+     *
+     * Test test_lti_get_tools_by_domain_restrict_types_category.
+     */
     public function test_lti_get_tools_by_domain_restrict_types_category(): void {
         $this->resetAfterTest();
 
@@ -756,7 +773,8 @@ final class locallib_test extends mod_lti_testcase {
         ]);
 
         // Get tool types for domain 'exampleone' in course 1 and verify only the one result under course category 1 is included.
-        $records = \core_ltix\helper::get_tools_by_domain('exampleone.com', LTI_TOOL_STATE_CONFIGURED, $course1->id);
+        $records = lti_get_tools_by_domain('exampleone.com', LTI_TOOL_STATE_CONFIGURED, $course1->id);
+        $this->assertDebuggingCalled();
         $this->assertCount(1, $records);
         $this->assertEmpty(array_diff(
             ['https://exampleone.com/tool/1'],
@@ -764,7 +782,8 @@ final class locallib_test extends mod_lti_testcase {
         ));
 
         // Get tool types for domain 'exampleone' in course 2 and verify only the one result under course category 2 is included.
-        $records = \core_ltix\helper::get_tools_by_domain('exampleone.com', LTI_TOOL_STATE_CONFIGURED, $course2->id);
+        $records = lti_get_tools_by_domain('exampleone.com', LTI_TOOL_STATE_CONFIGURED, $course2->id);
+        $this->assertDebuggingCalled();
         $this->assertCount(1, $records);
         $this->assertEmpty(array_diff(
             ['https://exampleone.com/tool/2'],
@@ -772,8 +791,418 @@ final class locallib_test extends mod_lti_testcase {
         ));
 
         // Get tool types for domain 'exampletwo' in course 1 and verify that no results are found.
-        $records = \core_ltix\helper::get_tools_by_domain('exampletwo.com', LTI_TOOL_STATE_CONFIGURED, $course1->id);
+        $records = lti_get_tools_by_domain('exampletwo.com', LTI_TOOL_STATE_CONFIGURED, $course1->id);
+        $this->assertDebuggingCalled();
         $this->assertCount(0, $records);
+    }
+
+    /**
+     * Test lti_get_jwt_message_type_mapping().
+     */
+    public function test_lti_get_jwt_message_type_mapping(): void {
+        $mapping = [
+            'basic-lti-launch-request' => 'LtiResourceLinkRequest',
+            'ContentItemSelectionRequest' => 'LtiDeepLinkingRequest',
+            'LtiDeepLinkingResponse' => 'ContentItemSelection',
+            'LtiSubmissionReviewRequest' => 'LtiSubmissionReviewRequest'
+        ];
+
+        $this->assertEquals($mapping, lti_get_jwt_message_type_mapping());
+        $this->assertDebuggingCalled();
+    }
+
+    /**
+     * Test lti_get_jwt_claim_mapping()
+     */
+    public function test_lti_get_jwt_claim_mapping(): void {
+        $mapping = [
+            'accept_copy_advice' => [
+                'suffix' => 'dl',
+                'group' => 'deep_linking_settings',
+                'claim' => 'accept_copy_advice',
+                'isarray' => false,
+                'type' => 'boolean'
+            ],
+            'accept_media_types' => [
+                'suffix' => 'dl',
+                'group' => 'deep_linking_settings',
+                'claim' => 'accept_media_types',
+                'isarray' => true
+            ],
+            'accept_multiple' => [
+                'suffix' => 'dl',
+                'group' => 'deep_linking_settings',
+                'claim' => 'accept_multiple',
+                'isarray' => false,
+                'type' => 'boolean'
+            ],
+            'accept_presentation_document_targets' => [
+                'suffix' => 'dl',
+                'group' => 'deep_linking_settings',
+                'claim' => 'accept_presentation_document_targets',
+                'isarray' => true
+            ],
+            'accept_types' => [
+                'suffix' => 'dl',
+                'group' => 'deep_linking_settings',
+                'claim' => 'accept_types',
+                'isarray' => true
+            ],
+            'accept_unsigned' => [
+                'suffix' => 'dl',
+                'group' => 'deep_linking_settings',
+                'claim' => 'accept_unsigned',
+                'isarray' => false,
+                'type' => 'boolean'
+            ],
+            'auto_create' => [
+                'suffix' => 'dl',
+                'group' => 'deep_linking_settings',
+                'claim' => 'auto_create',
+                'isarray' => false,
+                'type' => 'boolean'
+            ],
+            'can_confirm' => [
+                'suffix' => 'dl',
+                'group' => 'deep_linking_settings',
+                'claim' => 'can_confirm',
+                'isarray' => false,
+                'type' => 'boolean'
+            ],
+            'content_item_return_url' => [
+                'suffix' => 'dl',
+                'group' => 'deep_linking_settings',
+                'claim' => 'deep_link_return_url',
+                'isarray' => false
+            ],
+            'content_items' => [
+                'suffix' => 'dl',
+                'group' => '',
+                'claim' => 'content_items',
+                'isarray' => true
+            ],
+            'data' => [
+                'suffix' => 'dl',
+                'group' => 'deep_linking_settings',
+                'claim' => 'data',
+                'isarray' => false
+            ],
+            'text' => [
+                'suffix' => 'dl',
+                'group' => 'deep_linking_settings',
+                'claim' => 'text',
+                'isarray' => false
+            ],
+            'title' => [
+                'suffix' => 'dl',
+                'group' => 'deep_linking_settings',
+                'claim' => 'title',
+                'isarray' => false
+            ],
+            'lti_msg' => [
+                'suffix' => 'dl',
+                'group' => '',
+                'claim' => 'msg',
+                'isarray' => false
+            ],
+            'lti_log' => [
+                'suffix' => 'dl',
+                'group' => '',
+                'claim' => 'log',
+                'isarray' => false
+            ],
+            'lti_errormsg' => [
+                'suffix' => 'dl',
+                'group' => '',
+                'claim' => 'errormsg',
+                'isarray' => false
+            ],
+            'lti_errorlog' => [
+                'suffix' => 'dl',
+                'group' => '',
+                'claim' => 'errorlog',
+                'isarray' => false
+            ],
+            'context_id' => [
+                'suffix' => '',
+                'group' => 'context',
+                'claim' => 'id',
+                'isarray' => false
+            ],
+            'context_label' => [
+                'suffix' => '',
+                'group' => 'context',
+                'claim' => 'label',
+                'isarray' => false
+            ],
+            'context_title' => [
+                'suffix' => '',
+                'group' => 'context',
+                'claim' => 'title',
+                'isarray' => false
+            ],
+            'context_type' => [
+                'suffix' => '',
+                'group' => 'context',
+                'claim' => 'type',
+                'isarray' => true
+            ],
+            'lis_course_offering_sourcedid' => [
+                'suffix' => '',
+                'group' => 'lis',
+                'claim' => 'course_offering_sourcedid',
+                'isarray' => false
+            ],
+            'lis_course_section_sourcedid' => [
+                'suffix' => '',
+                'group' => 'lis',
+                'claim' => 'course_section_sourcedid',
+                'isarray' => false
+            ],
+            'launch_presentation_css_url' => [
+                'suffix' => '',
+                'group' => 'launch_presentation',
+                'claim' => 'css_url',
+                'isarray' => false
+            ],
+            'launch_presentation_document_target' => [
+                'suffix' => '',
+                'group' => 'launch_presentation',
+                'claim' => 'document_target',
+                'isarray' => false
+            ],
+            'launch_presentation_height' => [
+                'suffix' => '',
+                'group' => 'launch_presentation',
+                'claim' => 'height',
+                'isarray' => false
+            ],
+            'launch_presentation_locale' => [
+                'suffix' => '',
+                'group' => 'launch_presentation',
+                'claim' => 'locale',
+                'isarray' => false
+            ],
+            'launch_presentation_return_url' => [
+                'suffix' => '',
+                'group' => 'launch_presentation',
+                'claim' => 'return_url',
+                'isarray' => false
+            ],
+            'launch_presentation_width' => [
+                'suffix' => '',
+                'group' => 'launch_presentation',
+                'claim' => 'width',
+                'isarray' => false
+            ],
+            'lis_person_contact_email_primary' => [
+                'suffix' => '',
+                'group' => null,
+                'claim' => 'email',
+                'isarray' => false
+            ],
+            'lis_person_name_family' => [
+                'suffix' => '',
+                'group' => null,
+                'claim' => 'family_name',
+                'isarray' => false
+            ],
+            'lis_person_name_full' => [
+                'suffix' => '',
+                'group' => null,
+                'claim' => 'name',
+                'isarray' => false
+            ],
+            'lis_person_name_given' => [
+                'suffix' => '',
+                'group' => null,
+                'claim' => 'given_name',
+                'isarray' => false
+            ],
+            'lis_person_sourcedid' => [
+                'suffix' => '',
+                'group' => 'lis',
+                'claim' => 'person_sourcedid',
+                'isarray' => false
+            ],
+            'user_id' => [
+                'suffix' => '',
+                'group' => null,
+                'claim' => 'sub',
+                'isarray' => false
+            ],
+            'user_image' => [
+                'suffix' => '',
+                'group' => null,
+                'claim' => 'picture',
+                'isarray' => false
+            ],
+            'roles' => [
+                'suffix' => '',
+                'group' => '',
+                'claim' => 'roles',
+                'isarray' => true
+            ],
+            'role_scope_mentor' => [
+                'suffix' => '',
+                'group' => '',
+                'claim' => 'role_scope_mentor',
+                'isarray' => false
+            ],
+            'deployment_id' => [
+                'suffix' => '',
+                'group' => '',
+                'claim' => 'deployment_id',
+                'isarray' => false
+            ],
+            'lti_message_type' => [
+                'suffix' => '',
+                'group' => '',
+                'claim' => 'message_type',
+                'isarray' => false
+            ],
+            'lti_version' => [
+                'suffix' => '',
+                'group' => '',
+                'claim' => 'version',
+                'isarray' => false
+            ],
+            'resource_link_description' => [
+                'suffix' => '',
+                'group' => 'resource_link',
+                'claim' => 'description',
+                'isarray' => false
+            ],
+            'resource_link_id' => [
+                'suffix' => '',
+                'group' => 'resource_link',
+                'claim' => 'id',
+                'isarray' => false
+            ],
+            'resource_link_title' => [
+                'suffix' => '',
+                'group' => 'resource_link',
+                'claim' => 'title',
+                'isarray' => false
+            ],
+            'tool_consumer_info_product_family_code' => [
+                'suffix' => '',
+                'group' => 'tool_platform',
+                'claim' => 'product_family_code',
+                'isarray' => false
+            ],
+            'tool_consumer_info_version' => [
+                'suffix' => '',
+                'group' => 'tool_platform',
+                'claim' => 'version',
+                'isarray' => false
+            ],
+            'tool_consumer_instance_contact_email' => [
+                'suffix' => '',
+                'group' => 'tool_platform',
+                'claim' => 'contact_email',
+                'isarray' => false
+            ],
+            'tool_consumer_instance_description' => [
+                'suffix' => '',
+                'group' => 'tool_platform',
+                'claim' => 'description',
+                'isarray' => false
+            ],
+            'tool_consumer_instance_guid' => [
+                'suffix' => '',
+                'group' => 'tool_platform',
+                'claim' => 'guid',
+                'isarray' => false
+            ],
+            'tool_consumer_instance_name' => [
+                'suffix' => '',
+                'group' => 'tool_platform',
+                'claim' => 'name',
+                'isarray' => false
+            ],
+            'tool_consumer_instance_url' => [
+                'suffix' => '',
+                'group' => 'tool_platform',
+                'claim' => 'url',
+                'isarray' => false
+            ],
+            'custom_context_memberships_v2_url' => [
+                'suffix' => 'nrps',
+                'group' => 'namesroleservice',
+                'claim' => 'context_memberships_url',
+                'isarray' => false
+            ],
+            'custom_context_memberships_versions' => [
+                'suffix' => 'nrps',
+                'group' => 'namesroleservice',
+                'claim' => 'service_versions',
+                'isarray' => true
+            ],
+            'custom_gradebookservices_scope' => [
+                'suffix' => 'ags',
+                'group' => 'endpoint',
+                'claim' => 'scope',
+                'isarray' => true
+            ],
+            'custom_lineitems_url' => [
+                'suffix' => 'ags',
+                'group' => 'endpoint',
+                'claim' => 'lineitems',
+                'isarray' => false
+            ],
+            'custom_lineitem_url' => [
+                'suffix' => 'ags',
+                'group' => 'endpoint',
+                'claim' => 'lineitem',
+                'isarray' => false
+            ],
+            'custom_results_url' => [
+                'suffix' => 'ags',
+                'group' => 'endpoint',
+                'claim' => 'results',
+                'isarray' => false
+            ],
+            'custom_result_url' => [
+                'suffix' => 'ags',
+                'group' => 'endpoint',
+                'claim' => 'result',
+                'isarray' => false
+            ],
+            'custom_scores_url' => [
+                'suffix' => 'ags',
+                'group' => 'endpoint',
+                'claim' => 'scores',
+                'isarray' => false
+            ],
+            'custom_score_url' => [
+                'suffix' => 'ags',
+                'group' => 'endpoint',
+                'claim' => 'score',
+                'isarray' => false
+            ],
+            'lis_outcome_service_url' => [
+                'suffix' => 'bo',
+                'group' => 'basicoutcome',
+                'claim' => 'lis_outcome_service_url',
+                'isarray' => false
+            ],
+            'lis_result_sourcedid' => [
+                'suffix' => 'bo',
+                'group' => 'basicoutcome',
+                'claim' => 'lis_result_sourcedid',
+                'isarray' => false
+            ],
+            'for_user_id' => [
+                'suffix' => '',
+                'group' => 'for_user',
+                'claim' => 'user_id',
+                'isarray' => false
+            ],
+        ];
+        $actual = lti_get_jwt_claim_mapping();
+        $this->assertDebuggingCalled();
+        $this->assertEquals($mapping, $actual);
     }
 
     /**
@@ -785,6 +1214,7 @@ final class locallib_test extends mod_lti_testcase {
         $this->resetAfterTest();
 
         $CFG->mod_lti_institution_name = 'some institution name lols';
+        $CFG->ltix_institution_name = 'some institution name lols';
 
         $course   = $this->getDataGenerator()->create_course();
         $instance = $this->getDataGenerator()->create_module('lti',
@@ -793,7 +1223,8 @@ final class locallib_test extends mod_lti_testcase {
             ]
         );
 
-        $message = \core_ltix\helper::build_standard_message($instance, '2', LTI_VERSION_1);
+        $message = lti_build_standard_message($instance, '2', LTI_VERSION_1);
+        $this->assertDebuggingCalled();
 
         $this->assertEquals('moodle-2', $message['ext_lms']);
         $this->assertEquals('moodle', $message['tool_consumer_info_product_family_code']);
@@ -817,7 +1248,8 @@ final class locallib_test extends mod_lti_testcase {
             ]
         );
 
-        $message = \core_ltix\helper::build_standard_message($instance, '2', LTI_VERSION_2);
+        $message = lti_build_standard_message($instance, '2', LTI_VERSION_2);
+        $this->assertDebuggingCalled();
 
         $this->assertEquals('moodle-2', $message['ext_lms']);
         $this->assertEquals('moodle', $message['tool_consumer_info_product_family_code']);
@@ -826,6 +1258,189 @@ final class locallib_test extends mod_lti_testcase {
         $this->assertEquals('2', $message['tool_consumer_instance_guid']);
         $this->assertEquals('phpunit', $message['tool_consumer_instance_name']);
         $this->assertEquals('PHPUnit test site', $message['tool_consumer_instance_description']);
+    }
+
+    /**
+     * Test lti_verify_jwt_signature().
+     */
+    public function test_lti_verify_jwt_signature(): void {
+        $this->resetAfterTest();
+
+        $this->setAdminUser();
+
+        // Create a tool type, associated with that proxy.
+        $type = new \stdClass();
+        $type->state = LTI_TOOL_STATE_CONFIGURED;
+        $type->name = "Test tool";
+        $type->description = "Example description";
+        $type->baseurl = $this->getExternalTestFileUrl('/test.html');
+
+        $config = new \stdClass();
+        $config->lti_publickey = '-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnzyis1ZjfNB0bBgKFMSv
+vkTtwlvBsaJq7S5wA+kzeVOVpVWwkWdVha4s38XM/pa/yr47av7+z3VTmvDRyAHc
+aT92whREFpLv9cj5lTeJSibyr/Mrm/YtjCZVWgaOYIhwrXwKLqPr/11inWsAkfIy
+tvHWTxZYEcXLgAXFuUuaS3uF9gEiNQwzGTU1v0FqkqTBr4B8nW3HCN47XUu0t8Y0
+e+lf4s4OxQawWD79J9/5d3Ry0vbV3Am1FtGJiJvOwRsIfVChDpYStTcHTCMqtvWb
+V6L11BWkpzGXSW4Hv43qa+GSYOD2QU68Mb59oSk2OB+BtOLpJofmbGEGgvmwyCI9
+MwIDAQAB
+-----END PUBLIC KEY-----';
+
+        $config->lti_keytype = LTI_RSA_KEY;
+
+        $typeid = helper::add_type($type, $config);
+
+        $tooltype = lti_verify_jwt_signature(
+            $typeid,
+            '',
+            'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4g' .
+            'RG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.POstGetfAytaZS82wHcjoTyoqhMyxXiWdR7Nn7A29DNSl0EiXLdwJ6xC6AfgZWF1bOs' .
+            'S_TuYI3OG85AmiExREkrS6tDfTQ2B3WXlrr-wp5AokiRbz3_oB4OxG-W9KcEEbDRcZc0nH3L7LzYptiy1PtAylQGxHTWZXtGz4ht0bAecBgmpdgXMgu' .
+            'EIcoqPJ1n3pIWk_dUZegpqx0Lka21H6XxUTxiy8OcaarA8zdnPUnV6AmNP3ecFawIFYdvJB_cm-GvpCSbr8G8y_Mllj8f4x9nBH8pQux89_6gUY618iY' .
+            'v7tuPWBFfEbLxtF2pZS6YC1aSfLQxeNe8djT9YjpvRZA');
+        $this->assertDebuggingCalled();
+        $this->assertIsObject($tooltype);
+        $this->assertEquals($typeid, $tooltype->id);
+    }
+
+    /**
+     * Test lti_verify_jwt_signature_jwk().
+     */
+    public function test_lti_verify_jwt_signature_jwk(): void {
+        $this->resetAfterTest();
+
+        $this->setAdminUser();
+
+        // Create a tool type, associated with that proxy.
+        $type = new \stdClass();
+        $type->state = LTI_TOOL_STATE_CONFIGURED;
+        $type->name = "Test tool";
+        $type->description = "Example description";
+        $type->baseurl = $this->getExternalTestFileUrl('/test.html');
+
+        $config = new \stdClass();
+        $config->lti_publickeyset = $this->getExternalTestFileUrl('/lti_keyset.json');
+
+        $config->lti_keytype = LTI_JWK_KEYSET;
+
+        $typeid = helper::add_type($type, $config);
+
+        $jwt = 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IjU3YzExNzdkMmQ1M2EwMjFjNzM';
+        $jwt .= '3NTY0OTFjMTM3YjE3In0.eyJpc3MiOiJnclJvbkd3RTd1WjRwZ28iLCJzdWIiOiJnclJvb';
+        $jwt .= 'kd3RTd1WjRwZ28iLCJhdWQiOiJodHRwOi8vbG9jYWxob3N0L21vb2RsZS9tb2QvbHRpL3R';
+        $jwt .= 'va2VuLnBocCIsImp0aSI6IjFlMUJPVEczVFJjbFdUem00dERsMGc9PSIsImlhdCI6MTU4M';
+        $jwt .= 'Dg1NTUwNX0.Lowhc9ovNAXRb2rkAnv1oozDXlRD54Mz2JS1i8Zx4yGWQzmXzam-La19_g0';
+        $jwt .= 'CTnwlKM6gxaInnRKFRAcwhJVcWec389liLAjMbna6d6iTWYTZr7q_4BIe3CT_oTMWASGta';
+        $jwt .= 'Paaq53ch1rO4YdueEtmtd1K47ibo4Lhu1jmP_icc3lxjfnqiv4vIYdy7W2JQEzpk1ImuQr';
+        $jwt .= 'AlO1xR3fZ6bgcJhVIaw5xoaZD3ZgEjuZOQXMkywv1bL-mL17RX336CzHd8rYZg82QXrBzb';
+        $jwt .= 'NWzAlaZxv9VSug8t6mORvM6TkYYWjqEBKemgkD5rNh1BHrPcjWP7vy2Jz7YMjLsmuvDuLK';
+        $jwt .= '_PHYIKL--s4gcXWoYmOu1vj-SgoPczTJPoiBD35hAKqVHy5ggHaYHBy95_bbcFd8H1smHw';
+        $jwt .= 'pejrAFj1QAwGyTISLzUm08oq7Ak0tSxRKKXw4lpZAka1MmYxO3tJ_3-MXw6Bwz12bNgitJ';
+        $jwt .= 'lQd6n3kkGLCJAmANeRkPsH6eZVwF0n2cjh2O1JAwyNcMD2vs4I8ftM1EqqoE2M3r6kt3AC';
+        $jwt .= 'EscmqzizI3j80USBCLUUb1UTsfJb2g7oyApJAp-13Q3InR3QyvWO8unG5VraFE7IL5I28h';
+        $jwt .= 'MkQAHuCI90DFmXB4leflAu7wNlIK_U8xkGl8X8Mnv6MWgg94Ki8jgIq_kA85JAqI';
+
+        $tooltype = lti_verify_jwt_signature($typeid, '', $jwt);
+        $this->assertDebuggingCalled();
+        $this->assertIsObject($tooltype);
+        $this->assertEquals($typeid, $tooltype->id);
+    }
+
+    /**
+     * Test lti_verify_jwt_signature().
+     */
+    public function test_lti_verify_jwt_signature_with_lti2(): void {
+        $this->resetAfterTest();
+
+        $this->setAdminUser();
+
+        // Create a tool proxy.
+        $config = (object) [
+            'lti_registrationurl' => $this->getExternalTestFileUrl('/test.html'),
+            'lti_registrationname' => 'Test proxy',
+        ];
+        $id = helper::add_tool_proxy($config);
+        $proxy = helper::get_tool_proxy($id);
+
+        // Create a tool type, associated with that proxy.
+        $type = new \stdClass();
+        $type->state = LTI_TOOL_STATE_CONFIGURED;
+        $type->name = "Test tool";
+        $type->description = "Example description";
+        $type->toolproxyid = $proxy->id;
+        $type->baseurl = $this->getExternalTestFileUrl('/test.html');
+
+        $data = new \stdClass();
+        $data->lti_contentitem = true;
+
+        $typeid = helper::add_type($type, $data);
+
+        $caught = null;
+        try {
+            lti_verify_jwt_signature($typeid, '', '');
+        } catch (\Exception $e) {
+            $caught = $e;
+        }
+        $this->assertStringContainsString('JWT security not supported with LTI 2', $caught->getMessage());
+        $this->assertDebuggingCalled();
+    }
+
+    /**
+     * Test lti_verify_jwt_signature().
+     */
+    public function test_lti_verify_jwt_signature_no_consumer_key(): void {
+        $this->resetAfterTest();
+
+        $this->setAdminUser();
+
+        // Create a tool type, associated with that proxy.
+        $type = new \stdClass();
+        $type->state = LTI_TOOL_STATE_CONFIGURED;
+        $type->name = "Test tool";
+        $type->description = "Example description";
+        $type->clientid = 'consumerkey';
+        $type->baseurl = $this->getExternalTestFileUrl('/test.html');
+
+        $config = new \stdClass();
+        $typeid = helper::add_type($type, $config);
+
+        $caught = null;
+        try {
+            lti_verify_jwt_signature($typeid, '', '');
+        } catch (\Exception $e) {
+            $caught = $e;
+        }
+        $this->assertStringContainsString(get_string('errorincorrectconsumerkey', 'core_ltix'), $caught->getMessage());
+        $this->assertDebuggingCalled();
+    }
+
+    /**
+     * Test lti_verify_jwt_signature().
+     */
+    public function test_lti_verify_jwt_signature_no_public_key(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        // Create a tool type, associated with that proxy.
+        $type = new \stdClass();
+        $type->state = LTI_TOOL_STATE_CONFIGURED;
+        $type->name = "Test tool";
+        $type->description = "Example description";
+        $type->clientid = 'consumerkey';
+        $type->baseurl = $this->getExternalTestFileUrl('/test.html');
+
+        $config = new \stdClass();
+        $config->lti_keytype = LTI_RSA_KEY;
+        $typeid = helper::add_type($type, $config);
+
+        $caught = null;
+        try {
+            lti_verify_jwt_signature($typeid, 'consumerkey', '');
+        } catch (\Exception $e) {
+            $caught = $e;
+        }
+        $this->assertStringContainsString('No public key configured', $caught->getMessage());
+        $this->assertDebuggingCalled();
     }
 
     /**
@@ -864,7 +1479,8 @@ final class locallib_test extends mod_lti_testcase {
 
         $contentitems = json_encode($contentitems);
 
-        $json = \core_ltix\helper::convert_content_items($contentitems);
+        $json = lti_convert_content_items($contentitems);
+        $this->assertDebuggingCalled();
 
         $jsondecode = json_decode($json);
 
@@ -925,9 +1541,8 @@ final class locallib_test extends mod_lti_testcase {
         $type->baseurl = "http://example.com";
         $config = new \stdClass();
         $config->lti_acceptgrades = LTI_SETTING_DELEGATE;
-        $typeid = \core_ltix\helper::add_type($type, $config);
+        $typeid = helper::add_type($type, $config);
 
-        $generator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
         $contentitems = [];
         $contentitems[] = [
             'type' => 'ltiResourceLink',
@@ -941,13 +1556,16 @@ final class locallib_test extends mod_lti_testcase {
             'frame' => []
         ];
         $contentitemsjson13 = json_encode($contentitems);
-        $json11 = \core_ltix\helper::convert_content_items($contentitemsjson13);
+        $json11 = helper::convert_content_items($contentitemsjson13);
 
-        $config = \core_ltix\helper::tool_configuration_from_content_item($typeid,
-                                                                          'ContentItemSelection',
-                                                                          $type->ltiversion,
-                                                                          'ConsumerKey',
-                                                                          $json11);
+        $config = lti_tool_configuration_from_content_item(
+            $typeid,
+            'ContentItemSelection',
+            $type->ltiversion,
+            'ConsumerKey',
+            $json11
+        );
+        $this->assertDebuggingCalled();
 
         $this->assertEquals($contentitems[0]['url'], $config->toolurl);
         $this->assertEquals(LTI_SETTING_ALWAYS, $config->instructorchoiceacceptgrades);
@@ -959,6 +1577,8 @@ final class locallib_test extends mod_lti_testcase {
     }
 
     /**
+     * @covers ::lti_tool_configuration_from_content_item()
+     *
      * Test adding a single gradable item through content item with an empty subreview url.
      */
     public function test_lti_tool_configuration_from_content_item_single_gradable_subreview_default_emptyurl(): void {
@@ -970,7 +1590,7 @@ final class locallib_test extends mod_lti_testcase {
         $type->baseurl = "http://example.com";
         $config = new \stdClass();
         $config->lti_acceptgrades = LTI_SETTING_DELEGATE;
-        $typeid = \core_ltix\helper::add_type($type, $config);
+        $typeid = helper::add_type($type, $config);
 
         $contentitems = [];
         $contentitems[] = [
@@ -988,19 +1608,24 @@ final class locallib_test extends mod_lti_testcase {
             'frame' => []
         ];
         $contentitemsjson13 = json_encode($contentitems);
-        $json11 = \core_ltix\helper::convert_content_items($contentitemsjson13);
+        $json11 = helper::convert_content_items($contentitemsjson13);
 
-        $config = \core_ltix\helper::tool_configuration_from_content_item($typeid,
-                                                                          'ContentItemSelection',
-                                                                          $type->ltiversion,
-                                                                          'ConsumerKey',
-                                                                          $json11);
+        $config = lti_tool_configuration_from_content_item(
+            $typeid,
+            'ContentItemSelection',
+            $type->ltiversion,
+            'ConsumerKey',
+            $json11
+        );
+        $this->assertDebuggingCalled();
 
         $this->assertEquals('DEFAULT', $config->lineitemsubreviewurl);
         $this->assertEquals('', $config->lineitemsubreviewparams);
     }
 
     /**
+     * @covers ::lti_tool_configuration_from_content_item()
+     *
      * Test adding a single gradable item through content item.
      */
     public function test_lti_tool_configuration_from_content_item_single_gradable_subreview_default(): void {
@@ -1012,7 +1637,7 @@ final class locallib_test extends mod_lti_testcase {
         $type->baseurl = "http://example.com";
         $config = new \stdClass();
         $config->lti_acceptgrades = LTI_SETTING_DELEGATE;
-        $typeid = \core_ltix\helper::add_type($type, $config);
+        $typeid = helper::add_type($type, $config);
 
         $contentitems = [];
         $contentitems[] = [
@@ -1028,13 +1653,16 @@ final class locallib_test extends mod_lti_testcase {
             'frame' => []
         ];
         $contentitemsjson13 = json_encode($contentitems);
-        $json11 = \core_ltix\helper::convert_content_items($contentitemsjson13);
+        $json11 = helper::convert_content_items($contentitemsjson13);
 
-        $config = \core_ltix\helper::tool_configuration_from_content_item($typeid,
-                                                                          'ContentItemSelection',
-                                                                          $type->ltiversion,
-                                                                          'ConsumerKey',
-                                                                          $json11);
+        $config = lti_tool_configuration_from_content_item(
+            $typeid,
+            'ContentItemSelection',
+            $type->ltiversion,
+            'ConsumerKey',
+            $json11
+        );
+        $this->assertDebuggingCalled();
 
         $this->assertEquals($contentitems[0]['url'], $config->toolurl);
         $this->assertEquals(LTI_SETTING_ALWAYS, $config->instructorchoiceacceptgrades);
@@ -1057,9 +1685,8 @@ final class locallib_test extends mod_lti_testcase {
         $type->baseurl = "http://example.com";
         $config = new \stdClass();
         $config->lti_acceptgrades = LTI_SETTING_DELEGATE;
-        $typeid = \core_ltix\helper::add_type($type, $config);
+        $typeid = helper::add_type($type, $config);
 
-        $generator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
         $contentitems = [];
         $contentitems[] = [
             'type' => 'ltiResourceLink',
@@ -1088,13 +1715,16 @@ final class locallib_test extends mod_lti_testcase {
             'frame' => []
         ];
         $contentitemsjson13 = json_encode($contentitems);
-        $json11 = \core_ltix\helper::convert_content_items($contentitemsjson13);
+        $json11 = helper::convert_content_items($contentitemsjson13);
 
-        $config = \core_ltix\helper::tool_configuration_from_content_item($typeid,
-                                                                          'ContentItemSelection',
-                                                                           $type->ltiversion,
-                                                                           'ConsumerKey',
-                                                                           $json11);
+        $config = lti_tool_configuration_from_content_item(
+            $typeid,
+            'ContentItemSelection',
+            $type->ltiversion,
+            'ConsumerKey',
+            $json11
+        );
+        $this->assertDebuggingCalled();
         $this->assertNotNull($config->multiple);
         $this->assertEquals(2, count( $config->multiple ));
         $this->assertEquals($contentitems[0]['title'], $config->multiple[0]->name);
@@ -1120,9 +1750,8 @@ final class locallib_test extends mod_lti_testcase {
         $type->name = "Test tool";
         $type->baseurl = "http://example.com";
         $config = new \stdClass();
-        $typeid = \core_ltix\helper::add_type($type, $config);
+        $typeid = helper::add_type($type, $config);
 
-        $generator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
         $contentitems = [];
         $contentitems[] = [
             'type' => 'ltiResourceLink',
@@ -1136,19 +1765,110 @@ final class locallib_test extends mod_lti_testcase {
             'frame' => []
         ];
         $contentitemsjson13 = json_encode($contentitems);
-        $json11 = \core_ltix\helper::convert_content_items($contentitemsjson13);
+        $json11 = helper::convert_content_items($contentitemsjson13);
 
-        $config = \core_ltix\helper::tool_configuration_from_content_item($typeid,
-                                                                         'ContentItemSelection',
-                                                                         $type->ltiversion,
-                                                                         'ConsumerKey',
-                                                                         $json11);
+        $config = lti_tool_configuration_from_content_item(
+            $typeid,
+            'ContentItemSelection',
+            $type->ltiversion,
+            'ConsumerKey',
+            $json11
+        );
+        $this->assertDebuggingCalled();
         $this->assertEquals($contentitems[0]['title'], $config->name);
         $this->assertEquals($contentitems[0]['text'], $config->introeditor['text']);
         $this->assertEquals($contentitems[0]['url'], $config->toolurl);
         $this->assertEquals($contentitems[0]['icon']['url'], $config->icon);
         $this->assertEquals(LTI_SETTING_NEVER, $config->instructorchoiceacceptgrades);
 
+    }
+
+    /**
+     * Test lti_sign_jwt().
+     */
+    public function test_lti_sign_jwt(): void {
+        $this->resetAfterTest();
+
+        $this->setAdminUser();
+
+        // Create a tool type, associated with that proxy.
+        $type = new \stdClass();
+        $type->state = LTI_TOOL_STATE_CONFIGURED;
+        $type->name = "Test tool";
+        $type->description = "Example description";
+        $type->clientid = 'consumerkey';
+        $type->baseurl = $this->getExternalTestFileUrl('/test.html');
+
+        $config = new \stdClass();
+        $typeid = helper::add_type($type, $config);
+
+        $params = [];
+        $params['roles'] = 'urn:lti:role:ims/lis/testrole,' .
+            'urn:lti:instrole:ims/lis/testinstrole,' .
+            'urn:lti:sysrole:ims/lis/testsysrole,' .
+            'hi';
+        $params['accept_copy_advice'] = [
+            'suffix' => 'dl',
+            'group' => 'deep_linking_settings',
+            'claim' => 'accept_copy_advice',
+            'isarray' => false
+        ];
+        $params['lis_result_sourcedid'] = [
+            'suffix' => 'bos',
+            'group' => 'basicoutcomesservice',
+            'claim' => 'lis_result_sourcedid',
+            'isarray' => false
+        ];
+        $endpoint = 'https://www.example.com/moodle';
+        $oauthconsumerkey = 'consumerkey';
+        $nonce = '';
+
+        $jwt = lti_sign_jwt($params, $endpoint, $oauthconsumerkey, $typeid, $nonce);
+        $this->assertDebuggingCalled();
+
+        $this->assertArrayHasKey('id_token', $jwt);
+        $this->assertNotEmpty($jwt['id_token']);
+    }
+
+    /**
+     * Test lti_convert_from_jwt()
+     */
+    public function test_lti_convert_from_jwt(): void {
+        $this->resetAfterTest();
+
+        $this->setAdminUser();
+
+        // Create a tool type, associated with that proxy.
+        $type = new \stdClass();
+        $type->state = LTI_TOOL_STATE_CONFIGURED;
+        $type->name = "Test tool";
+        $type->description = "Example description";
+        $type->clientid = 'sso.example.com';
+        $type->baseurl = $this->getExternalTestFileUrl('/test.html');
+
+        $config = new \stdClass();
+        $config->lti_publickey = '-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnzyis1ZjfNB0bBgKFMSv
+vkTtwlvBsaJq7S5wA+kzeVOVpVWwkWdVha4s38XM/pa/yr47av7+z3VTmvDRyAHc
+aT92whREFpLv9cj5lTeJSibyr/Mrm/YtjCZVWgaOYIhwrXwKLqPr/11inWsAkfIy
+tvHWTxZYEcXLgAXFuUuaS3uF9gEiNQwzGTU1v0FqkqTBr4B8nW3HCN47XUu0t8Y0
+e+lf4s4OxQawWD79J9/5d3Ry0vbV3Am1FtGJiJvOwRsIfVChDpYStTcHTCMqtvWb
+V6L11BWkpzGXSW4Hv43qa+GSYOD2QU68Mb59oSk2OB+BtOLpJofmbGEGgvmwyCI9
+MwIDAQAB
+-----END PUBLIC KEY-----';
+        $config->lti_keytype = LTI_RSA_KEY;
+
+        $typeid = helper::add_type($type, $config);
+
+        $params = lti_convert_from_jwt($typeid, 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwib' .
+            'mFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMiwiaXNzIjoic3NvLmV4YW1wbGUuY29tIn0.XURVvEb5ueAvFsn-S9EB' .
+            'BSfKbsgUzfRQqmJ6evlrYdx7sXWoZXw1nYjaLTg-mawvBr7MVvrdG9qh6oN8OfkQ7bfMwiz4tjBMJ4B4q_sig5BDYIKwMNjZL5GGCBs89FQrgqZBhxw' .
+            '3exTjPBEn69__w40o0AhCsBohPMh0ZsAyHug5dhm8vIuOP667repUJzM8uKCD6L4bEL6vQE8EwU6WQOmfJ2SDmRs-1pFkiaFd6hmPn6AVX7ETtzQmlT' .
+            'X-nXe9weQjU1lH4AQG2Yfnn-7lS94bt6E76Zt-XndP3IY7W48EpnRfUK9Ff1fZlomT4MPahdNP1eP8gT2iMz7vYpCfmA');
+
+        $this->assertDebuggingCalled();
+        $this->assertEquals('sso.example.com', $params['oauth_consumer_key']);
+        $this->assertEquals('John Doe', $params['lis_person_name_full']);
     }
 
     /**
@@ -1169,12 +1889,13 @@ final class locallib_test extends mod_lti_testcase {
         $typeconfig = new \stdClass();
         $typeconfig->lti_acceptgrades = true;
 
-        $typeid = \core_ltix\helper::add_type($type, $typeconfig);
+        $typeid = helper::add_type($type, $typeconfig);
 
-        $tool = \core_ltix\helper::get_type($typeid);
+        $tool = helper::get_type($typeid);
 
-        $config = \core_ltix\helper::get_type_config($typeid);
-        $permittedscopes = \core_ltix\helper::get_permitted_service_scopes($tool, $config);
+        $config = helper::get_type_config($typeid);
+        $permittedscopes = lti_get_permitted_service_scopes($tool, $config);
+        $this->assertDebuggingCalled();
 
         $expected = [
             'https://purl.imsglobal.org/spec/lti-bo/scope/basicoutcome'
@@ -1202,11 +1923,12 @@ final class locallib_test extends mod_lti_testcase {
 
         $config = new \stdClass();
 
-        $typeid = \core_ltix\helper::add_type($type, $config);
+        $typeid = helper::add_type($type, $config);
 
         $scopes = ['lti_some_scope', 'lti_another_scope'];
 
-        \core_ltix\helper::new_access_token($typeid, $scopes);
+        lti_new_access_token($typeid, $scopes);
+        $this->assertDebuggingCalled();
 
         $token = $DB->get_records('lti_access_tokens');
         $this->assertEquals(1, count($token));
@@ -1241,7 +1963,8 @@ final class locallib_test extends mod_lti_testcase {
         $config->typeid = 'some-type-id';
         $config->lti_toolurl = 'some-lti-tool-url';
 
-        $request = \core_ltix\helper::build_login_request($course->id, $instance->cmid, $instance, $config, 'basic-lti-launch-request');
+        $request = lti_build_login_request($course->id, $instance->cmid, $instance, $config, 'basic-lti-launch-request');
+        $this->assertDebuggingCalled();
         $this->assertEquals($CFG->wwwroot, $request['iss']);
         $this->assertEquals('http://some-lti-tool-url', $request['target_link_uri']);
         $this->assertEquals(123456789, $request['login_hint']);
@@ -1252,10 +1975,11 @@ final class locallib_test extends mod_lti_testcase {
     }
 
     /**
+     * @covers lti_get_launch_data
+     *
      * Test for_user is passed as parameter when specified.
      */
     public function test_lti_get_launch_data_with_for_user(): void {
-        global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
         $config = new \stdClass();
@@ -1263,7 +1987,8 @@ final class locallib_test extends mod_lti_testcase {
         $course = $this->getDataGenerator()->create_course();
         $type = $this->create_type($config);
         $link = $this->create_instance($type, $course);
-        $launchdata = \core_ltix\helper::get_launch_data($link, '', '', 345);
+        $launchdata = lti_get_launch_data($link, '', '', 345);
+        $this->assertDebuggingCalled();
         $this->assertEquals($launchdata[1]['lti_message_type'], 'basic-lti-launch-request');
         $this->assertEquals($launchdata[1]['for_user_id'], 345);
     }
@@ -1272,7 +1997,6 @@ final class locallib_test extends mod_lti_testcase {
      * Test default orgid is host if not specified in config (tool installed in earlier version of Moodle).
      */
     public function test_lti_get_launch_data_default_organizationid_unset_usehost(): void {
-        global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
         $config = new \stdClass();
@@ -1280,7 +2004,8 @@ final class locallib_test extends mod_lti_testcase {
         $course = $this->getDataGenerator()->create_course();
         $type = $this->create_type($config);
         $link = $this->create_instance($type, $course);
-        $launchdata = \core_ltix\helper::get_launch_data($link);
+        $launchdata = lti_get_launch_data($link);
+        $this->assertDebuggingCalled();
         $this->assertEquals($launchdata[1]['tool_consumer_instance_guid'], 'www.example.com');
     }
 
@@ -1288,7 +2013,6 @@ final class locallib_test extends mod_lti_testcase {
      * Test default org id is set to host when config is usehost.
      */
     public function test_lti_get_launch_data_default_organizationid_set_usehost(): void {
-        global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
         $config = new \stdClass();
@@ -1297,7 +2021,8 @@ final class locallib_test extends mod_lti_testcase {
         $course = $this->getDataGenerator()->create_course();
         $type = $this->create_type($config);
         $link = $this->create_instance($type, $course);
-        $launchdata = \core_ltix\helper::get_launch_data($link);
+        $launchdata = lti_get_launch_data($link);
+        $this->assertDebuggingCalled();
         $this->assertEquals($launchdata[1]['tool_consumer_instance_guid'], 'www.example.com');
     }
 
@@ -1305,7 +2030,6 @@ final class locallib_test extends mod_lti_testcase {
      * Test default org id is set to site id when config is usesiteid.
      */
     public function test_lti_get_launch_data_default_organizationid_set_usesiteid(): void {
-        global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
         $config = new \stdClass();
@@ -1314,7 +2038,8 @@ final class locallib_test extends mod_lti_testcase {
         $course = $this->getDataGenerator()->create_course();
         $type = $this->create_type($config);
         $link = $this->create_instance($type, $course);
-        $launchdata = \core_ltix\helper::get_launch_data($link);
+        $launchdata = lti_get_launch_data($link);
+        $this->assertDebuggingCalled();
         $this->assertEquals($launchdata[1]['tool_consumer_instance_guid'], md5(get_site_identifier()));
     }
 
@@ -1322,7 +2047,6 @@ final class locallib_test extends mod_lti_testcase {
      * Test orgid can be overridden in which case default is ignored.
      */
     public function test_lti_get_launch_data_default_organizationid_orgid_override(): void {
-        global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
         $config = new \stdClass();
@@ -1331,7 +2055,8 @@ final class locallib_test extends mod_lti_testcase {
         $course = $this->getDataGenerator()->create_course();
         $type = $this->create_type($config);
         $link = $this->create_instance($type, $course);
-        $launchdata = \core_ltix\helper::get_launch_data($link);
+        $launchdata = lti_get_launch_data($link);
+        $this->assertDebuggingCalled();
         $this->assertEquals($launchdata[1]['tool_consumer_instance_guid'], 'overridden!');
     }
 
@@ -1346,24 +2071,29 @@ final class locallib_test extends mod_lti_testcase {
         $course = $this->getDataGenerator()->create_course();
         $course->originalcourseid = $parentcourse->id;
         $DB->update_record('course', $course);
-        $this->assertEquals(\core_ltix\helper::get_course_history($parentparentcourse), []);
-        $this->assertEquals(\core_ltix\helper::get_course_history($parentcourse), [$parentparentcourse->id]);
-        $this->assertEquals(\core_ltix\helper::get_course_history($course), [$parentcourse->id, $parentparentcourse->id]);
+        $this->assertEquals(get_course_history($parentparentcourse), []);
+        $this->assertDebuggingCalled();
+        $this->assertEquals(get_course_history($parentcourse), [$parentparentcourse->id]);
+        $this->assertDebuggingCalled();
+        $this->assertEquals(get_course_history($course), [$parentcourse->id, $parentparentcourse->id]);
+        $this->assertDebuggingCalled();
         $course->originalcourseid = 38903;
         $DB->update_record('course', $course);
-        $this->assertEquals(\core_ltix\helper::get_course_history($course), [38903]);
+        $this->assertEquals(get_course_history($course), [38903]);
+        $this->assertDebuggingCalled();
     }
 
     /**
      * Test the lti_get_ims_role helper function.
      *
+     * @dataProvider lti_get_ims_role_provider
+     * @covers ::lti_get_ims_role
      *
      * @param bool $islti2 whether the method is called with LTI 2.0 role names or not.
      * @param string $rolename the name of the role (student, teacher, admin)
      * @param null|string $switchedto the role to switch to, or false if not using the 'switch to' functionality.
      * @param string $expected the expected role name.
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('lti_get_ims_role_provider')]
     public function test_lti_get_ims_role(bool $islti2, string $rolename, ?string $switchedto, string $expected): void {
         global $DB;
         $this->resetAfterTest();
@@ -1377,7 +2107,8 @@ final class locallib_test extends mod_lti_testcase {
             role_switch($role->id, \context_course::instance($course->id));
         }
 
-        $this->assertEquals($expected, \core_ltix\helper::get_ims_role($user, 0, $course->id, $islti2));
+        $this->assertEquals($expected, lti_get_ims_role($user, 0, $course->id, $islti2));
+        $this->assertDebuggingCalled();
     }
 
     /**
@@ -1457,7 +2188,8 @@ final class locallib_test extends mod_lti_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         $this->generate_tool_types_and_proxies(10);
-        list($proxies, $types) = \core_ltix\helper::get_lti_types_and_proxies();
+        list($proxies, $types) = lti_get_lti_types_and_proxies();
+        $this->assertDebuggingCalled();
 
         $this->assertCount(10, $proxies);
         $this->assertCount(10, $types);
@@ -1472,19 +2204,22 @@ final class locallib_test extends mod_lti_testcase {
         $this->generate_tool_types_and_proxies(10);
 
         // Get the middle 10 data sets (of 20 total).
-        list($proxies, $types) = \core_ltix\helper::get_lti_types_and_proxies(10, 5);
+        list($proxies, $types) = lti_get_lti_types_and_proxies(10, 5);
+        $this->assertDebuggingCalled();
 
         $this->assertCount(5, $proxies);
         $this->assertCount(5, $types);
 
         // Get the last 5 data sets with large limit (of 20 total).
-        list($proxies, $types) = \core_ltix\helper::get_lti_types_and_proxies(50, 15);
+        list($proxies, $types) = lti_get_lti_types_and_proxies(50, 15);
+        $this->assertDebuggingCalled();
 
         $this->assertCount(0, $proxies);
         $this->assertCount(5, $types);
 
         // Get the last 13 data sets with large limit (of 20 total).
-        list($proxies, $types) = \core_ltix\helper::get_lti_types_and_proxies(50, 7);
+        list($proxies, $types) = lti_get_lti_types_and_proxies(50, 7);
+        $this->assertDebuggingCalled();
 
         $this->assertCount(3, $proxies);
         $this->assertCount(10, $types);
@@ -1499,18 +2234,21 @@ final class locallib_test extends mod_lti_testcase {
         $this->generate_tool_types_and_proxies(10, 5);
 
         // Get the first 10 data sets (of 15 total).
-        list($proxies, $types) = \core_ltix\helper::get_lti_types_and_proxies(10, 0, true);
+        list($proxies, $types) = lti_get_lti_types_and_proxies(10, 0, true);
+        $this->assertDebuggingCalled();
 
         $this->assertCount(5, $proxies);
         $this->assertCount(5, $types);
 
         // Get the middle 10 data sets with large limit (of 15 total).
-        list($proxies, $types) = \core_ltix\helper::get_lti_types_and_proxies(10, 2, true);
+        list($proxies, $types) = lti_get_lti_types_and_proxies(10, 2, true);
+        $this->assertDebuggingCalled();
         $this->assertCount(3, $proxies);
         $this->assertCount(7, $types);
 
         // Get the last 5 data sets with large limit (of 15 total).
-        list($proxies, $types) = \core_ltix\helper::get_lti_types_and_proxies(50, 10, true);
+        list($proxies, $types) = lti_get_lti_types_and_proxies(50, 10, true);
+        $this->assertDebuggingCalled();
 
         $this->assertCount(0, $proxies);
         $this->assertCount(5, $types);
@@ -1524,7 +2262,8 @@ final class locallib_test extends mod_lti_testcase {
         $this->setAdminUser();
         $this->generate_tool_types_and_proxies(10, 5);
 
-        $totalcount = \core_ltix\helper::get_lti_types_and_proxies_count();
+        $totalcount = lti_get_lti_types_and_proxies_count();
+        $this->assertDebuggingCalled();
         $this->assertEquals(25, $totalcount); // 10 types, 15 proxies.
     }
 
@@ -1536,7 +2275,8 @@ final class locallib_test extends mod_lti_testcase {
         $this->setAdminUser();
         $this->generate_tool_types_and_proxies(10, 5);
 
-        $orphanedcount = \core_ltix\helper::get_lti_types_and_proxies_count(true);
+        $orphanedcount = lti_get_lti_types_and_proxies_count(true);
+        $this->assertDebuggingCalled();
         $this->assertEquals(15, $orphanedcount); // 10 types, 5 proxies.
     }
 
@@ -1548,20 +2288,29 @@ final class locallib_test extends mod_lti_testcase {
         $this->setAdminUser();
         ['proxies' => $proxies, 'types' => $types] = $this->generate_tool_types_and_proxies(10, 5);
 
-        $countwithproxyid = \core_ltix\helper::get_lti_types_and_proxies_count(false, $proxies[0]->id);
+        $countwithproxyid = lti_get_lti_types_and_proxies_count(false, $proxies[0]->id);
+        $this->assertDebuggingCalled();
         $this->assertEquals(16, $countwithproxyid); // 1 type, 15 proxies.
     }
 
     /**
      * Verify that empty curl responses lead to the proper moodle_exception, not to XML ValueError.
+     *
+     * @covers ::lti_load_cartridge
      */
     public function test_empty_reponse_lti_load_cartridge(): void {
         // Mock the curl response to empty string, this is hardly
         // reproducible in real life (only Windows + GHA).
         \curl::mock_response('');
 
-        $this->expectException(\moodle_exception::class);
-        \core_ltix\helper::load_cartridge('http://example.com/mocked/empty/response', []);
+        $caught = null;
+        try {
+            lti_load_cartridge('http://example.com/mocked/empty/response', []);
+        } catch (\Exception $e) {
+            $caught = $e;
+        }
+        $this->assertInstanceOf(\moodle_exception::class, $caught);
+        $this->assertDebuggingCalled();
     }
 
     /**
@@ -1584,8 +2333,8 @@ final class locallib_test extends mod_lti_testcase {
         $configbase->lti_sendname = LTI_SETTING_NEVER;
         $configbase->lti_sendemailaddr = LTI_SETTING_NEVER;
         $mergedconfig = (object) array_merge( (array) $configbase, (array) $config);
-        $typeid = \core_ltix\helper::add_type($type, $mergedconfig);
-        return \core_ltix\helper::get_type($typeid);
+        $typeid = helper::add_type($type, $mergedconfig);
+        return helper::get_type($typeid);
     }
 
     /**
@@ -1613,22 +2362,49 @@ final class locallib_test extends mod_lti_testcase {
      * @return array[]
      */
     private function generate_tool_types_and_proxies(int $toolandproxycount = 0, int $orphanproxycount = 0) {
+
+        // Local helper to create a proxy.
+        $genproxy = function (string $uniqueid): \stdClass {
+            $config = (object) [
+                'lti_registrationurl' => $this->getExternalTestFileUrl("/proxy$uniqueid.html"),
+                'lti_registrationname' => "Test proxy $uniqueid",
+            ];
+            $id = helper::add_tool_proxy($config);
+            return helper::get_tool_proxy($id);
+        };
+
+        // Local helper to create tool type.
+        $gentool = function (string $uniqueid, ?int $toolproxyid): \stdClass {
+            $type = new \stdClass();
+            $type->state = LTI_TOOL_STATE_CONFIGURED;
+            $type->name = "Test tool $uniqueid";
+            $type->description = "Example description $uniqueid";
+            $type->toolproxyid = $toolproxyid;
+            $type->baseurl = $this->getExternalTestFileUrl("/test$uniqueid.html");
+            $type->coursevisible = LTI_COURSEVISIBLE_ACTIVITYCHOOSER;
+            $config = new \stdClass();
+            $config->lti_coursevisible = LTI_COURSEVISIBLE_ACTIVITYCHOOSER;
+
+            $type->id = helper::add_type($type, $config);
+            return $type;
+        };
+
         $proxies = [];
         $types = [];
         for ($i = 0; $i < $toolandproxycount; $i++) {
-            $proxies[$i] = $this->generate_tool_proxy($i);
-            $types[$i] = $this->generate_tool_type($i, $proxies[$i]->id);
+            $proxies[$i] = $genproxy($i);
+            $types[$i] = $gentool($i, $proxies[$i]->id);
 
         }
         for ($i = $toolandproxycount; $i < ($toolandproxycount + $orphanproxycount); $i++) {
-            $proxies[$i] = $this->generate_tool_proxy($i);
+            $proxies[$i] = $genproxy($i);
         }
 
         return ['proxies' => $proxies, 'types' => $types];
     }
 
     /**
-     * Test for \core_ltix\helper::get_lti_types_by_course.
+     * Test for lti_get_lti_types_by_course.
      *
      * Note: This includes verification of the broken legacy behaviour in which the inclusion of course and site tools could be
      * controlled independently, based on the capabilities 'mod/lti:addmanualinstance' (to include course tools) and
@@ -1691,7 +2467,8 @@ final class locallib_test extends mod_lti_testcase {
         $this->setUser($teacher); // Important: this deprecated method depends on the global user for cap checks.
 
         // Request using the default 'coursevisible' param will include all tools except the one configured as "Do not show".
-        $coursetooltypes = \core_ltix\helper::get_lti_types_by_course($course->id, $teacher->id);
+        $coursetooltypes = lti_get_lti_types_by_course($course->id);
+        $this->assertDebuggingCalled();
         $this->assertCount(3, $coursetooltypes);
         $this->assertEmpty(array_diff(
             ['http://example.com/tool/2', 'http://example.com/tool/3', 'http://example.com/tool/4'],
@@ -1699,7 +2476,8 @@ final class locallib_test extends mod_lti_testcase {
         ));
 
         // Request for only those tools configured to show in the activity chooser for the teacher.
-        $coursetooltypes = \core_ltix\helper::get_lti_types_by_course($course->id, $teacher->id, [LTI_COURSEVISIBLE_ACTIVITYCHOOSER]);
+        $coursetooltypes = lti_get_lti_types_by_course($course->id, [LTI_COURSEVISIBLE_ACTIVITYCHOOSER]);
+        $this->assertDebuggingCalled();
         $this->assertCount(2, $coursetooltypes);
         $this->assertEmpty(array_diff(
             ['http://example.com/tool/3', 'http://example.com/tool/4'],
@@ -1707,7 +2485,8 @@ final class locallib_test extends mod_lti_testcase {
         ));
 
         // Request for only those tools configured to show as a preconfigured tool for the teacher.
-        $coursetooltypes = \core_ltix\helper::get_lti_types_by_course($course->id, $teacher->id, [LTI_COURSEVISIBLE_PRECONFIGURED]);
+        $coursetooltypes = lti_get_lti_types_by_course($course->id, [LTI_COURSEVISIBLE_PRECONFIGURED]);
+        $this->assertDebuggingCalled();
         $this->assertCount(1, $coursetooltypes);
         $this->assertEmpty(array_diff(
             ['http://example.com/tool/2'],
@@ -1716,7 +2495,8 @@ final class locallib_test extends mod_lti_testcase {
 
         // Request for teacher2 in course2 (course category 2).
         $this->setUser($teacher2);
-        $coursetooltypes = \core_ltix\helper::get_lti_types_by_course($course2->id, $teacher2->id);
+        $coursetooltypes = lti_get_lti_types_by_course($course2->id);
+        $this->assertDebuggingCalled();
         $this->assertCount(3, $coursetooltypes);
         $this->assertEmpty(array_diff(
             ['http://example.com/tool/2', 'http://example.com/tool/3', 'http://example.com/tool/5'],
@@ -1729,245 +2509,8 @@ final class locallib_test extends mod_lti_testcase {
         $teacherrole = $DB->get_record('role', array('shortname' => 'editingteacher'));
         assign_capability('mod/lti:addpreconfiguredinstance', CAP_PROHIBIT, $teacherrole->id,
             \core\context\course::instance($course->id));
-        $coursetooltypes = \core_ltix\helper::get_lti_types_by_course($course->id, $teacher->id);
+        $coursetooltypes = lti_get_lti_types_by_course($course->id);
+        $this->assertDebuggingCalled();
         $this->assertCount(0, $coursetooltypes);
-        $this->unassignUserCapability('mod/lti:addpreconfiguredinstance', (\core\context\course::instance($course->id))->id,
-            $teacherrole->id);
-    }
-
-    /**
-     * Test that deleting a tool type removes the rows that reference it, and only those.
-     */
-    public function test_lti_delete_type_removes_referencing_rows(): void {
-        global $DB;
-        $this->resetAfterTest();
-
-        $course = $this->getDataGenerator()->create_course();
-        $generator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
-        $tables = ['lti_coursevisible', 'lti_access_tokens', 'lti_tool_settings', 'ltiservice_gradebookservices'];
-
-        $typeids = [];
-        foreach ([1, 2] as $i) {
-            $typeid = $generator->create_tool_types([
-                'name' => "Tool $i",
-                'baseurl' => "https://example.com/tool/$i",
-                'state' => LTI_TOOL_STATE_CONFIGURED,
-            ]);
-            $DB->insert_record('lti_coursevisible', ['typeid' => $typeid, 'courseid' => $course->id, 'coursevisible' => 1]);
-            $DB->insert_record('lti_access_tokens', [
-                'typeid' => $typeid,
-                'scope' => '[]',
-                'token' => "token$i",
-                'validuntil' => time() + HOURSECS,
-                'timecreated' => time(),
-                'lastaccess' => null,
-            ]);
-            $DB->insert_record('lti_tool_settings', [
-                'toolproxyid' => 0,
-                'typeid' => $typeid,
-                'course' => $course->id,
-                'coursemoduleid' => null,
-                'settings' => '{}',
-                'timecreated' => time(),
-                'timemodified' => time(),
-            ]);
-            $DB->insert_record('ltiservice_gradebookservices', [
-                'gradeitemid' => $i,
-                'courseid' => $course->id,
-                'typeid' => $typeid,
-            ]);
-            $typeids[$i] = $typeid;
-        }
-
-        lti_delete_type($typeids[1]);
-
-        foreach ($tables as $table) {
-            $this->assertEquals(0, $DB->count_records($table, ['typeid' => $typeids[1]]), "Rows left in $table");
-            $this->assertEquals(1, $DB->count_records($table, ['typeid' => $typeids[2]]), "Other tool's row removed from $table");
-        }
-        $this->assertFalse($DB->record_exists('lti_types', ['id' => $typeids[1]]));
-        $this->assertTrue($DB->record_exists('lti_types', ['id' => $typeids[2]]));
-    }
-
-    /**
-     * Test that deleting a tool proxy removes the rows of the tool types it owns, and leaves other tools alone.
-     */
-    public function test_lti_delete_tool_proxy_removes_referencing_rows(): void {
-        global $DB;
-        $this->resetAfterTest();
-
-        $course = $this->getDataGenerator()->create_course();
-        $generator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
-        $tables = ['lti_coursevisible', 'lti_access_tokens', 'lti_tool_settings', 'ltiservice_gradebookservices'];
-
-        $proxyid = $DB->insert_record('lti_tool_proxies', (object) [
-            'name' => 'Proxy',
-            'state' => LTI_TOOL_PROXY_STATE_ACCEPTED,
-            'capabilityoffered' => '',
-            'serviceoffered' => '',
-            'createdby' => 2,
-            'timecreated' => time(),
-            'timemodified' => time(),
-        ]);
-
-        $typeids = [];
-        foreach ([1, 2] as $i) {
-            $typeid = $generator->create_tool_types([
-                'name' => "Tool $i",
-                'baseurl' => "https://example.com/tool/$i",
-                'state' => LTI_TOOL_STATE_CONFIGURED,
-            ]);
-            // Only the first tool belongs to the proxy that is deleted.
-            $DB->set_field('lti_types', 'toolproxyid', $i === 1 ? $proxyid : 0, ['id' => $typeid]);
-            $DB->insert_record('lti_coursevisible', ['typeid' => $typeid, 'courseid' => $course->id, 'coursevisible' => 1]);
-            $DB->insert_record('lti_access_tokens', [
-                'typeid' => $typeid,
-                'scope' => '[]',
-                'token' => "token$i",
-                'validuntil' => time() + HOURSECS,
-                'timecreated' => time(),
-                'lastaccess' => null,
-            ]);
-            $DB->insert_record('lti_tool_settings', [
-                'toolproxyid' => 0,
-                'typeid' => $typeid,
-                'course' => $course->id,
-                'coursemoduleid' => null,
-                'settings' => '{}',
-                'timecreated' => time(),
-                'timemodified' => time(),
-            ]);
-            $DB->insert_record('ltiservice_gradebookservices', [
-                'gradeitemid' => $i,
-                'courseid' => $course->id,
-                'typeid' => $typeid,
-            ]);
-            $typeids[$i] = $typeid;
-        }
-        // Settings stored against the proxy itself, rather than a tool type.
-        $DB->insert_record('lti_tool_settings', [
-            'toolproxyid' => $proxyid,
-            'typeid' => null,
-            'course' => $course->id,
-            'coursemoduleid' => null,
-            'settings' => '{}',
-            'timecreated' => time(),
-            'timemodified' => time(),
-        ]);
-
-        lti_delete_tool_proxy($proxyid);
-
-        foreach ($tables as $table) {
-            $this->assertEquals(0, $DB->count_records($table, ['typeid' => $typeids[1]]), "Rows left in $table");
-            $this->assertEquals(1, $DB->count_records($table, ['typeid' => $typeids[2]]), "Other tool's row removed from $table");
-        }
-        $this->assertEquals(0, $DB->count_records('lti_tool_settings', ['toolproxyid' => $proxyid]));
-        $this->assertFalse($DB->record_exists('lti_tool_proxies', ['id' => $proxyid]));
-        $this->assertTrue($DB->record_exists('lti_types', ['id' => $typeids[2]]));
-    }
-
-    /**
-     * Test that deleting a tool type leaves the lti activity and its grade item in place.
-     */
-    public function test_lti_delete_type_keeps_activity_and_grade_item(): void {
-        global $DB;
-        $this->resetAfterTest();
-        $this->setAdminUser();
-
-        $course = $this->getDataGenerator()->create_course();
-        $generator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
-        $typeid = $generator->create_tool_types([
-            'name' => 'Tool',
-            'baseurl' => 'https://example.com/tool',
-            'state' => LTI_TOOL_STATE_CONFIGURED,
-        ]);
-        $lti = $this->getDataGenerator()->create_module('lti', [
-            'course' => $course->id,
-            'typeid' => $typeid,
-            'instructorchoiceacceptgrades' => LTI_SETTING_ALWAYS,
-            'grade' => 10,
-        ]);
-
-        lti_delete_type($typeid);
-
-        $this->assertEquals($typeid, $DB->get_field('lti', 'typeid', ['id' => $lti->id]));
-        $this->assertTrue($DB->record_exists('grade_items', ['itemmodule' => 'lti', 'iteminstance' => $lti->id]));
-        $this->assertFalse($DB->record_exists('lti_types', ['id' => $typeid]));
-    }
-
-
-    /**
-     * Test saving tool settings for an LTI 1.x tool, which has no tool proxy.
-     */
-    public function test_lti_set_tool_settings_without_tool_proxy(): void {
-        global $DB;
-        $this->resetAfterTest();
-
-        $course = $this->getDataGenerator()->create_course();
-        /** @var \mod_lti_generator $ltigenerator */
-        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
-        $typeid = $ltigenerator->create_tool_types(['baseurl' => 'http://example.com/tool']);
-
-        // A negative id identifies a tool type rather than a tool proxy.
-        lti_set_tool_settings(['key' => 'value'], -$typeid);
-        lti_set_tool_settings(['coursekey' => 'coursevalue'], -$typeid, $course->id);
-
-        $record = $DB->get_record('lti_tool_settings', ['typeid' => $typeid, 'course' => null], '*', MUST_EXIST);
-        $this->assertNull($record->toolproxyid);
-        $this->assertEquals(['key' => 'value'], lti_get_tool_settings(-$typeid));
-        $this->assertEquals(['coursekey' => 'coursevalue'], lti_get_tool_settings(-$typeid, $course->id));
-
-        // Saving again updates the existing record.
-        lti_set_tool_settings(['key' => 'updated'], -$typeid);
-        $this->assertEquals(['key' => 'updated'], lti_get_tool_settings(-$typeid));
-        $this->assertEquals(2, $DB->count_records('lti_tool_settings', ['typeid' => $typeid]));
-    }
-
-    /**
-     * Test saving instance-level (course module) tool settings for an LTI 1.x tool, which has no tool proxy.
-     */
-    public function test_lti_set_tool_settings_instance_without_tool_proxy(): void {
-        global $DB;
-        $this->resetAfterTest();
-
-        $course = $this->getDataGenerator()->create_course();
-        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
-        $typeid = $ltigenerator->create_tool_types(['baseurl' => 'http://example.com/tool']);
-        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $typeid]);
-
-        lti_set_tool_settings(['instkey' => 'one'], -$typeid, $course->id, $lti->cmid);
-
-        $record = $DB->get_record('lti_tool_settings', [
-            'typeid' => $typeid,
-            'course' => $course->id,
-            'coursemoduleid' => $lti->cmid,
-        ], '*', MUST_EXIST);
-        $this->assertNull($record->toolproxyid);
-        $this->assertEquals(['instkey' => 'one'], lti_get_tool_settings(-$typeid, $course->id, $lti->cmid));
-
-        // Instance settings are independent of the system and course settings.
-        $this->assertEquals([], lti_get_tool_settings(-$typeid));
-        $this->assertEquals([], lti_get_tool_settings(-$typeid, $course->id));
-
-        // Saving again updates the existing record.
-        lti_set_tool_settings(['instkey' => 'two'], -$typeid, $course->id, $lti->cmid);
-        $this->assertEquals(['instkey' => 'two'], lti_get_tool_settings(-$typeid, $course->id, $lti->cmid));
-        $this->assertEquals(1, $DB->count_records('lti_tool_settings', ['typeid' => $typeid]));
-    }
-
-    /**
-     * Test that tool settings cannot be saved against id 0, which is neither a tool proxy nor a tool type.
-     */
-    public function test_lti_set_tool_settings_rejects_zero_id(): void {
-        global $DB;
-        $this->resetAfterTest();
-
-        try {
-            lti_set_tool_settings(['a' => 1], 0);
-            $this->fail('Expected a coding_exception for an id of 0');
-        } catch (\coding_exception $e) {
-            $this->assertStringContainsString('tool proxy id', $e->getMessage());
-        }
-        $this->assertEquals(0, $DB->count_records('lti_tool_settings'));
     }
 }
