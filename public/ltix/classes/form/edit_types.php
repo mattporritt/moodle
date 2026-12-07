@@ -36,6 +36,8 @@ namespace core_ltix\form;
 
 use moodleform;
 
+defined('MOODLE_INTERNAL') || die();
+
 global $CFG;
 require_once($CFG->libdir . '/formslib.php');
 require_once($CFG->dirroot . '/ltix/constants.php');
@@ -422,6 +424,9 @@ class edit_types extends moodleform {
         return $branch;
     }
 
+    /**
+     * Definition after data.
+     */
     public function definition_after_data() {
         // Add the deprecated "Delegate to teacher" option to the "Share launcher's name" and "Share launcher's email" fields for
         // existing types which are already using this setting value. This ensures that editing the tool type won't result in a

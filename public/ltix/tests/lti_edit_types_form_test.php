@@ -72,10 +72,10 @@ final class lti_edit_types_form_test extends \advanced_testcase {
                                         "parent" => $coursecategories['subcata']->id,
                                         "name" => $coursecategories['subcatca']->name,
                                         "nodes" => "",
-                                        "haschildren" => ""
-                                    ]
+                                        "haschildren" => "",
+                                    ],
                                 ],
-                                "haschildren" => "1"
+                                "haschildren" => "1",
                             ],
                             [
                                 "id" => $coursecategories['subcatb']->id,
@@ -87,13 +87,13 @@ final class lti_edit_types_form_test extends \advanced_testcase {
                                         "parent" => $coursecategories['subcatb']->id,
                                         "name" => $coursecategories['subcatcb']->name,
                                         "nodes" => "",
-                                        "haschildren" => ""
-                                    ]
+                                        "haschildren" => "",
+                                    ],
                                 ],
-                                "haschildren" => "1"
-                            ]
+                                "haschildren" => "1",
+                            ],
                     ],
-            "haschildren" => "1"
+            "haschildren" => "1",
         ];
 
         $records = $DB->get_records('course_categories', [], 'sortorder, id', 'id, parent, name');
@@ -102,5 +102,4 @@ final class lti_edit_types_form_test extends \advanced_testcase {
 
         $this->assertEquals($categoryarray, $coursecategoriesarray);
     }
-
 }

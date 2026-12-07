@@ -61,10 +61,10 @@ final class unknown_service_api_called_test extends \advanced_testcase {
      * @covers ::get_message_data
      */
     public function test_get_message_data(): void {
-        $data = (object) array(
+        $data = (object) [
             'foo' => 'bar',
             'bat' => 'baz',
-        );
+        ];
 
         /*
          * @var unknown_service_api_called $event

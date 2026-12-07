@@ -91,7 +91,6 @@ final class delete_course_tool_type_test extends externallib_advanced_testcase {
         try {
             delete_course_tool_type::execute($type->id);
         } catch (\Exception $e) {
-        } finally {
             $this->assertInstanceOf(\invalid_parameter_exception::class, $e);
         }
         $this->assertDebuggingCalled();

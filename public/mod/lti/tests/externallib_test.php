@@ -405,7 +405,6 @@ final class externallib_test extends lti_testcase {
         try {
             mod_lti_external::create_tool_proxy('Test proxy 2', $this->getExternalTestFileUrl('/test.html'), [], []);
         } catch (\Exception $e) {
-        } finally {
             $this->assertInstanceOf(\moodle_exception::class, $e);
         }
         $this->assertDebuggingCalled();
@@ -421,7 +420,6 @@ final class externallib_test extends lti_testcase {
         try {
             mod_lti_external::create_tool_proxy('Test proxy', $this->getExternalTestFileUrl('/test.html'), [], []);
         } catch (\Exception $e) {
-        } finally {
             $this->assertInstanceOf(\required_capability_exception::class, $e);
         }
         $this->assertDebuggingCalled();
@@ -524,7 +522,6 @@ final class externallib_test extends lti_testcase {
         try {
             mod_lti_external::create_tool_type($this->getExternalTestFileUrl('/doesntexist.xml'), '', '');
         } catch (\Exception $e) {
-        } finally {
             $this->assertInstanceOf(\moodle_exception::class, $e);
         }
         $this->assertDebuggingCalled();
@@ -537,7 +534,6 @@ final class externallib_test extends lti_testcase {
         try {
             mod_lti_external::create_tool_type($this->getExternalTestFileUrl('/rsstest.xml'), '', '');
         } catch (\Exception $e) {
-        } finally {
             $this->assertInstanceOf(\moodle_exception::class, $e);
         }
         $this->assertDebuggingCalled();
@@ -553,7 +549,6 @@ final class externallib_test extends lti_testcase {
         try {
             mod_lti_external::create_tool_type($this->getExternalTestFileUrl('/ims_cartridge_basic_lti_link.xml'), '', '');
         } catch (\Exception $e) {
-        } finally {
             $this->assertInstanceOf(\required_capability_exception::class, $e);
         }
         $this->assertDebuggingCalled();
@@ -609,7 +604,6 @@ final class externallib_test extends lti_testcase {
         try {
             mod_lti_external::delete_tool_type($type['id']);
         } catch (\Exception $e) {
-        } finally {
             $this->assertInstanceOf(\required_capability_exception::class, $e);
         }
         $this->assertDebuggingCalled();
