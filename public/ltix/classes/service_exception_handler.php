@@ -90,7 +90,7 @@ class service_exception_handler {
 
         // Add the exception backtrace for developers.
         if (debugging('', DEBUG_DEVELOPER)) {
-            $message .= "\n".format_backtrace(get_exception_info($exception)->backtrace, true);
+            $message .= "\n" . format_backtrace(get_exception_info($exception)->backtrace, true);
         }
 
         // Switch to response.

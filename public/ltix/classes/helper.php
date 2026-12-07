@@ -52,6 +52,9 @@ use Firebase\JWT\JWT;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class helper {
+    /**
+     * Get tools by domain.
+     */
     public static function get_tools_by_domain($domain, $state = null, $courseid = null) {
         global $DB, $SITE;
 
@@ -84,6 +87,9 @@ class helper {
         ]);
     }
 
+    /**
+     * Get domain from url.
+     */
     public static function get_domain_from_url($url) {
         $matches = [];
 
@@ -92,18 +98,27 @@ class helper {
         }
     }
 
+    /**
+     * Get tools by url.
+     */
     public static function get_tools_by_url($url, $state, $courseid = null) {
         $domain = self::get_domain_from_url($url);
 
         return self::get_tools_by_domain($domain, $state, $courseid);
     }
 
+    /**
+     * Get tool by url match.
+     */
     public static function get_tool_by_url_match($url, $courseid = null, $state = LTI_TOOL_STATE_CONFIGURED) {
         $possibletools = self::get_tools_by_url($url, $state, $courseid);
 
         return self::get_best_tool_by_url($url, $possibletools, $courseid);
     }
 
+    /**
+     * Get best tool by url.
+     */
     public static function get_best_tool_by_url($url, $tools, $courseid = null) {
         if (count($tools) === 0) {
             return null;
@@ -149,6 +164,9 @@ class helper {
         return $bestmatch;
     }
 
+    /**
+     * Get url thumbprint.
+     */
     public static function get_url_thumbprint($url) {
         // Parse URL requires a schema otherwise everything goes into 'path'.  Fixed 5.4.7 or later.
         if (preg_match('/https?:\/\//', $url) !== 1) {
@@ -1063,6 +1081,9 @@ class helper {
         }
     }
 
+    /**
+     * Ensure url is https.
+     */
     public static function ensure_url_is_https($url) {
         if (!strstr($url, '://')) {
             $url = 'https://' . $url;
@@ -1076,6 +1097,9 @@ class helper {
         return $url;
     }
 
+    /**
+     * Request is using ssl.
+     */
     public static function request_is_using_ssl() {
         global $CFG;
         return (stripos($CFG->wwwroot, 'https://') === 0);
@@ -1411,6 +1435,9 @@ class helper {
         return $typeconfig;
     }
 
+    /**
+     * Get type.
+     */
     public static function get_type($typeid) {
         global $DB;
 
@@ -1471,12 +1498,18 @@ class helper {
         $transaction->allow_commit();
     }
 
+    /**
+     * Set state for type.
+     */
     public static function set_state_for_type($id, $state) {
         global $DB;
 
         $DB->update_record('lti_types', (object) ['id' => $id, 'state' => $state]);
     }
 
+    /**
+     * Update type.
+     */
     public static function update_type($type, $config) {
         global $DB, $CFG;
 
@@ -1542,6 +1575,9 @@ class helper {
         }
     }
 
+    /**
+     * Prepare type for save.
+     */
     public static function prepare_type_for_save($type, $config) {
         if (isset($config->lti_toolurl)) {
             $type->baseurl = $config->lti_toolurl;
@@ -1641,6 +1677,9 @@ class helper {
         }
     }
 
+    /**
+     * Add type.
+     */
     public static function add_type($type, $config) {
         global $USER, $SITE, $DB;
 
@@ -1713,7 +1752,9 @@ class helper {
         return $DB->insert_record('lti_types_config', $config);
     }
 
-    /** get Organization ID using default if no value provided
+    /**
+     * Get the organization ID, using the default if no value is provided.
+     *
      * @param object $typeconfig
      * @return string
      */
@@ -2544,7 +2585,7 @@ class helper {
                 $forcessl = true;
             }
 
-            if ((isset($typeconfig['forcessl']) && ($typeconfig['forcessl'] == '1')) or $forcessl) {
+            if ((isset($typeconfig['forcessl']) && ($typeconfig['forcessl'] == '1')) || $forcessl) {
                 $serviceurl = self::ensure_url_is_https($serviceurl);
             }
 
@@ -2595,7 +2636,7 @@ class helper {
 
         if ($instance) {
             $requestparams['resource_link_id'] = $instance->id;
-            if (property_exists($instance, 'resource_link_id') and !empty($instance->resource_link_id)) {
+            if (property_exists($instance, 'resource_link_id') && !empty($instance->resource_link_id)) {
                 $requestparams['resource_link_id'] = $instance->resource_link_id;
             }
         }
@@ -2938,6 +2979,9 @@ class helper {
         return implode("\n", $customparameters);
     }
 
+    /**
+     * Get tool table.
+     */
     public static function get_tool_table($tools, $id) {
         global $OUTPUT;
         $html = '';
@@ -3203,6 +3247,9 @@ class helper {
         return join(',', $roles);
     }
 
+    /**
+     * Get shared secrets by key.
+     */
     public static function get_shared_secrets_by_key($key) {
         global $DB;
 
@@ -3462,6 +3509,9 @@ class helper {
         return $params;
     }
 
+    /**
+     * Get launch container.
+     */
     public static function get_launch_container($lti, $toolconfig) {
         if (empty($lti->launchcontainer)) {
             $lti->launchcontainer = LTI_LAUNCH_CONTAINER_DEFAULT;
@@ -3527,7 +3577,7 @@ class helper {
             return false;
         }
 
-        if (empty($requestuserid) or !in_array($requestuserid, $logusers)) {
+        if (empty($requestuserid) || !in_array($requestuserid, $logusers)) {
             return false;
         }
 

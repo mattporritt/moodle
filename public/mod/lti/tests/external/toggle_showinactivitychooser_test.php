@@ -178,7 +178,6 @@ final class toggle_showinactivitychooser_test extends externallib_advanced_testc
         try {
             toggle_showinactivitychooser::execute($tool2id, $course->id, true);
         } catch (\Exception $e) {
-        } finally {
             $this->assertInstanceOf(\moodle_exception::class, $e);
             $this->assertStringContainsString('You are not allowed to change this setting for this tool.', $e->getMessage());
         }

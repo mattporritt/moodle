@@ -31,6 +31,9 @@ use core_ltix\oauth_helper;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class service_helper {
+    /**
+     * Get contexts.
+     */
     public static function get_contexts($json) {
 
         $contexts = [];
@@ -45,6 +48,9 @@ class service_helper {
         return $contexts;
     }
 
+    /**
+     * Get response xml.
+     */
     public static function get_response_xml($codemajor, $description, $messageref, $messagetype) {
         $xml = new SimpleXMLElement('<?xml version="1.0" encoding="UTF-8"?><imsx_POXEnvelopeResponse />');
         $xml->addAttribute('xmlns', 'http://www.imsglobal.org/services/ltiv1p1/xsd/imsoms_v1p0');
@@ -67,6 +73,9 @@ class service_helper {
         return $xml;
     }
 
+    /**
+     * Parse message id.
+     */
     public static function parse_message_id($xml) {
         if (empty($xml->imsx_POXHeader)) {
             return '';
@@ -78,6 +87,9 @@ class service_helper {
         return $messageid;
     }
 
+    /**
+     * Parse grade replace message.
+     */
     public static function parse_grade_replace_message($xml) {
         $node = $xml->imsx_POXBody->replaceResultRequest->resultRecord->sourcedGUID->sourcedId;
         $resultjson = json_decode((string)$node);
@@ -109,6 +121,9 @@ class service_helper {
         return $parsed;
     }
 
+    /**
+     * Parse grade read message.
+     */
     public static function parse_grade_read_message($xml) {
         $node = $xml->imsx_POXBody->readResultRequest->resultRecord->sourcedGUID->sourcedId;
         $resultjson = json_decode((string)$node);
@@ -128,6 +143,9 @@ class service_helper {
         return $parsed;
     }
 
+    /**
+     * Parse grade delete message.
+     */
     public static function parse_grade_delete_message($xml) {
         $node = $xml->imsx_POXBody->deleteResultRequest->resultRecord->sourcedGUID->sourcedId;
         $resultjson = json_decode((string)$node);
@@ -147,6 +165,9 @@ class service_helper {
         return $parsed;
     }
 
+    /**
+     * Accepts grades.
+     */
     public static function accepts_grades($ltiinstance) {
         global $DB;
 
@@ -185,6 +206,9 @@ class service_helper {
         }
     }
 
+    /**
+     * Update grade.
+     */
     public static function update_grade($ltiinstance, $userid, $launchid, $gradeval) {
         global $CFG, $DB;
         require_once($CFG->libdir . '/gradelib.php');
@@ -231,6 +255,9 @@ class service_helper {
         return $status == GRADE_UPDATE_OK;
     }
 
+    /**
+     * Read grade.
+     */
     public static function read_grade($ltiinstance, $userid) {
         global $CFG;
         require_once($CFG->libdir . '/gradelib.php');
@@ -249,6 +276,9 @@ class service_helper {
         }
     }
 
+    /**
+     * Delete grade.
+     */
     public static function delete_grade($ltiinstance, $userid) {
         global $CFG;
         require_once($CFG->libdir . '/gradelib.php');
@@ -262,6 +292,9 @@ class service_helper {
         return $status == GRADE_UPDATE_OK;
     }
 
+    /**
+     * Verify message.
+     */
     public static function verify_message($key, $sharedsecrets, $body, $headers = null) {
         foreach ($sharedsecrets as $secret) {
             $signaturefailed = false;

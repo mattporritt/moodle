@@ -23,7 +23,6 @@
  * @since      Moodle 4.3
  */
 trait lti_course_categories_trait {
-
     /**
      * Setup course categories.
      *
@@ -51,8 +50,7 @@ trait lti_course_categories_trait {
             'subcata' => $subcatadbrecord,
             'subcatca' => $subcatcadbrecord,
             'subcatb' => $subcatb,
-            'subcatcb' => $subcatcbdbrecord
+            'subcatcb' => $subcatcbdbrecord,
         ];
     }
-
 }

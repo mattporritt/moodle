@@ -23,7 +23,6 @@
  * @since      Moodle 4.3
  */
 class test_edit_types_form extends \core_ltix\form\edit_types {
-
     /**
      * Expose the internal moodleform's MoodleQuickForm
      *
