@@ -1,0 +1,17 @@
+issueNumber: MDL-90303
+notes:
+  mod_lti:
+    - message: >-
+        The lti_* tool, tool type, tool proxy, launch and service functions in
+        mod/lti/locallib.php and mod/lti/servicelib.php are deprecated and call
+        their core_ltix\helper or core_ltix\local\ltiservice\service_helper
+        replacements, named in each deprecation message. The mod_lti_external
+        methods that create, read, update and delete tool types and tool
+        proxies, mod_lti\external\delete_course_tool_type,
+        get_tool_types_and_proxies and get_tool_types_and_proxies_count,
+        mod_lti\event\unknown_service_api_called, mod_lti\helper and
+        mod_lti\local\types_helper methods are deprecated in favour of the
+        core_ltix\external classes, core_ltix\event\unknown_service_api_called
+        and core_ltix\helper. mod_lti_edit_types_form is removed. Use
+        core_ltix\form\edit_types instead.
+      type: deprecated
