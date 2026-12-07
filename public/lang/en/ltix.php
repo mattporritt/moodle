@@ -23,9 +23,20 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+$string['active'] = 'Active';
 $string['cleanaccesstokens'] = 'External tool removal of expired access tokens';
+$string['contentselected'] = 'Content selected';
+$string['courseactivitiesorresources'] = 'Course activities or resources';
+$string['courseinformation'] = 'Course information';
 $string['errorincorrectconsumerkey'] = 'Consumer key is incorrect.';
+$string['errorinvaliddata'] = 'Invalid data: {$a}';
+$string['errorinvalidresponseformat'] = 'Invalid Content-Item response format.';
 $string['errortooltypenotfound'] = 'LTI tool type not found.';
 $string['ltix'] = 'LTIx';
 $string['opensslconfiginvalid'] = 'LTI 1.3 requires a valid openssl.cnf to be configured and available to your web server. Please contact the site administrator to configure and enable openssl for this site.';
+$string['pending'] = 'Pending';
 $string['privacy:metadata'] = 'The LTIx subsystem does not store any personal data.';
+$string['rejected'] = 'Rejected';
+$string['unknownstate'] = 'Unknown state';
+$string['useraccountinformation'] = 'User account information';
+$string['userpersonalinformation'] = 'User personal information';
