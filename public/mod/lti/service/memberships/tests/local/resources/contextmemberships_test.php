@@ -102,7 +102,7 @@ final class contextmemberships_test extends \advanced_testcase {
             'course' => $othercourse->id,
             'ltiservice_memberships' => memberships::SERVICE_ENABLED,
         ]);
-        $token = lti_new_access_token($typeid, [memberships::SCOPE_MEMBERSHIPS_READ]);
+        $token = \core_ltix\helper::new_access_token($typeid, [memberships::SCOPE_MEMBERSHIPS_READ]);
 
         $response = $this->execute_resource($course->id, $typeid, 'Bearer ' . $token->token);
 

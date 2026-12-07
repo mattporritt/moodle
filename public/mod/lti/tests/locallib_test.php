@@ -71,15 +71,15 @@ final class locallib_test extends \advanced_testcase {
      * Test the split parameters function
      */
     public function test_split_parameters(): void {
-        $this->assertEquals(lti_split_parameters(''), array());
+        $this->assertEquals(lti_split_parameters(''), []);
         $this->assertDebuggingCalled();
-        $this->assertEquals(lti_split_parameters('a=1'), array('a' => '1'));
+        $this->assertEquals(lti_split_parameters('a=1'), ['a' => '1']);
         $this->assertDebuggingCalled();
-        $this->assertEquals(lti_split_parameters("a=1\nb=2"), array('a' => '1', 'b' => '2'));
+        $this->assertEquals(lti_split_parameters("a=1\nb=2"), ['a' => '1', 'b' => '2']);
         $this->assertDebuggingCalled();
-        $this->assertEquals(lti_split_parameters("a=1\n\rb=2"), array('a' => '1', 'b' => '2'));
+        $this->assertEquals(lti_split_parameters("a=1\n\rb=2"), ['a' => '1', 'b' => '2']);
         $this->assertDebuggingCalled();
-        $this->assertEquals(lti_split_parameters("a=1\r\nb=2"), array('a' => '1', 'b' => '2'));
+        $this->assertEquals(lti_split_parameters("a=1\r\nb=2"), ['a' => '1', 'b' => '2']);
         $this->assertDebuggingCalled();
     }
 
@@ -90,35 +90,50 @@ final class locallib_test extends \advanced_testcase {
         $tool->enabledcapability = '';
         $tool->parameter = '';
         $tool->ltiversion = 'LTI-1p0';
-        $this->assertEquals(lti_split_custom_parameters(null, $tool, array(), "x=1\ny=2", false),
-            array('custom_x' => '1', 'custom_y' => '2'));
+        $this->assertEquals(
+            lti_split_custom_parameters(null, $tool, [], "x=1\ny=2", false),
+            ['custom_x' => '1', 'custom_y' => '2']
+        );
         $this->assertDebuggingCalled();
 
         // Check params with caps.
-        $this->assertEquals(lti_split_custom_parameters(null, $tool, array(), "X=1", true),
-            array('custom_x' => '1', 'custom_X' => '1'));
+        $this->assertEquals(
+            lti_split_custom_parameters(null, $tool, [], "X=1", true),
+            ['custom_x' => '1', 'custom_X' => '1']
+        );
         $this->assertDebuggingCalled();
 
         // Removed repeat of previous test with a semicolon separator.
 
-        $this->assertEquals(lti_split_custom_parameters(null, $tool, array(), 'Review:Chapter=1.2.56', true),
-            array(
+        $this->assertEquals(
+            lti_split_custom_parameters(null, $tool, [], 'Review:Chapter=1.2.56', true),
+            [
                 'custom_review_chapter' => '1.2.56',
-                'custom_Review:Chapter' => '1.2.56'));
+            'custom_Review:Chapter' => '1.2.56']
+        );
         $this->assertDebuggingCalled();
 
-        $this->assertEquals(lti_split_custom_parameters(null, $tool, array(),
-            'Complex!@#$^*(){}[]KEY=Complex!@#$^*;(){}[]½Value', true),
-            array(
+        $this->assertEquals(
+            lti_split_custom_parameters(
+                null,
+                $tool,
+                [],
+                'Complex!@#$^*(){}[]KEY=Complex!@#$^*;(){}[]½Value',
+                true
+            ),
+            [
                 'custom_complex____________key' => 'Complex!@#$^*;(){}[]½Value',
-                'custom_Complex!@#$^*(){}[]KEY' => 'Complex!@#$^*;(){}[]½Value'));
+            'custom_Complex!@#$^*(){}[]KEY' => 'Complex!@#$^*;(){}[]½Value']
+        );
         $this->assertDebuggingCalled();
 
         // Test custom parameter that returns $USER property.
-        $user = $this->getDataGenerator()->create_user(array('middlename' => 'SOMETHING'));
+        $user = $this->getDataGenerator()->create_user(['middlename' => 'SOMETHING']);
         $this->setUser($user);
-        $this->assertEquals(array('custom_x' => '1', 'custom_y' => 'SOMETHING'),
-            lti_split_custom_parameters(null, $tool, array(), "x=1\ny=\$Person.name.middle", false));
+        $this->assertEquals(
+            ['custom_x' => '1', 'custom_y' => 'SOMETHING'],
+            lti_split_custom_parameters(null, $tool, [], "x=1\ny=\$Person.name.middle", false)
+        );
         $this->assertDebuggingCalled();
     }
 
@@ -129,16 +144,16 @@ final class locallib_test extends \advanced_testcase {
      * outside-checks to the conformance tests. MDL-30347
      */
     public function disabled_test_sign_parameters(): void {
-        $correct = array ( 'context_id' => '12345', 'context_label' => 'SI124', 'context_title' => 'Social Computing',
+        $correct = [ 'context_id' => '12345', 'context_label' => 'SI124', 'context_title' => 'Social Computing',
             'ext_submit' => 'Click Me', 'lti_message_type' => 'basic-lti-launch-request', 'lti_version' => 'LTI-1p0',
             'oauth_consumer_key' => 'lmsng.school.edu', 'oauth_nonce' => '47458148e33a8f9dafb888c3684cf476',
             'oauth_signature' => 'qWgaBIezihCbeHgcwUy14tZcyDQ=', 'oauth_signature_method' => 'HMAC-SHA1',
             'oauth_timestamp' => '1307141660', 'oauth_version' => '1.0', 'resource_link_id' => '123',
             'resource_link_title' => 'Weekly Blog', 'roles' => 'Learner', 'tool_consumer_instance_guid' => 'lmsng.school.edu',
-            'user_id' => '789');
+            'user_id' => '789'];
 
-        $requestparams = array('resource_link_id' => '123', 'resource_link_title' => 'Weekly Blog', 'user_id' => '789',
-            'roles' => 'Learner', 'context_id' => '12345', 'context_label' => 'SI124', 'context_title' => 'Social Computing');
+        $requestparams = ['resource_link_id' => '123', 'resource_link_title' => 'Weekly Blog', 'user_id' => '789',
+            'roles' => 'Learner', 'context_id' => '12345', 'context_label' => 'SI124', 'context_title' => 'Social Computing'];
 
         $parms = oauth_helper::sign_parameters(
             $requestparams,
@@ -204,7 +219,7 @@ final class locallib_test extends \advanced_testcase {
         $this->assertEquals($parsed->instanceid, '2');
         $this->assertEquals($parsed->sourcedidhash, '0b5078feab59b9938c333ceaae21d8e003a7b295e43cdf55338445254421076b');
 
-        $ltiinstance = (object)array('servicesalt' => '4e5fcc06de1d58.44963230');
+        $ltiinstance = (object)['servicesalt' => '4e5fcc06de1d58.44963230'];
 
         lti_verify_sourcedid($ltiinstance, $parsed);
     }
@@ -251,19 +266,19 @@ final class locallib_test extends \advanced_testcase {
 
         self::setUser($this->getDataGenerator()->create_user());
         $course   = $this->getDataGenerator()->create_course();
-        $instance = $this->getDataGenerator()->create_module('lti', array(
+        $instance = $this->getDataGenerator()->create_module('lti', [
             'intro'       => "<p>This</p>\nhas\r\n<p>some</p>\nnew\n\rlines",
             'introformat' => FORMAT_HTML,
             'course'      => $course->id,
-        ));
+        ]);
 
-        $typeconfig = array(
+        $typeconfig = [
             'acceptgrades'     => 1,
             'forcessl'         => 0,
             'sendname'         => 2,
             'sendemailaddr'    => 2,
             'customparameters' => '',
-        );
+        ];
 
         // Normal call, we expect $instance->id to be used as resource_link_id.
         $params = lti_build_request($instance, $typeconfig, $course, null);
@@ -293,19 +308,19 @@ final class locallib_test extends \advanced_testcase {
 
         self::setUser($this->getDataGenerator()->create_user());
         $course   = $this->getDataGenerator()->create_course();
-        $instance = $this->getDataGenerator()->create_module('lti', array(
+        $instance = $this->getDataGenerator()->create_module('lti', [
             'intro'       => "<p>This</p>\nhas\r\n<p>some</p>\nnew\n\rlines",
             'introformat' => FORMAT_HTML,
             'course'      => $course->id,
-        ));
+        ]);
 
-        $typeconfig = array(
+        $typeconfig = [
             'acceptgrades'     => 1,
             'forcessl'         => 0,
             'sendname'         => 2,
             'sendemailaddr'    => 2,
             'customparameters' => '',
-        );
+        ];
 
         $params = lti_build_request($instance, $typeconfig, $course, null);
         $this->assertDebuggingCalled();
@@ -453,8 +468,20 @@ final class locallib_test extends \advanced_testcase {
         $text = 'This is the tool description';
         $mediatypes = ['image/*', 'video/*'];
         $targets = ['embed', 'iframe'];
-        $result = lti_build_content_item_selection_request($typeid, $course, $returnurl, $title, $text, $mediatypes, $targets,
-            true, true, true, true, true);
+        $result = lti_build_content_item_selection_request(
+            $typeid,
+            $course,
+            $returnurl,
+            $title,
+            $text,
+            $mediatypes,
+            $targets,
+            true,
+            true,
+            true,
+            true,
+            true
+        );
         $this->assertDebuggingCalled();
         $this->assertNotEmpty($result);
         $this->assertNotEmpty($result->params);
@@ -470,8 +497,20 @@ final class locallib_test extends \advanced_testcase {
         $this->assertEquals($text, $params['text']);
 
         // Invalid flag values.
-        $result = lti_build_content_item_selection_request($typeid, $course, $returnurl, $title, $text, $mediatypes, $targets,
-            'aa', -1, 0, 1, 0xabc);
+        $result = lti_build_content_item_selection_request(
+            $typeid,
+            $course,
+            $returnurl,
+            $title,
+            $text,
+            $mediatypes,
+            $targets,
+            'aa',
+            -1,
+            0,
+            1,
+            0xabc
+        );
         $this->assertDebuggingCalled();
         $this->assertNotEmpty($result);
         $this->assertNotEmpty($result->params);
@@ -587,42 +626,42 @@ final class locallib_test extends \advanced_testcase {
                 'baseurl' => 'https://example.com/i/am/?where=here',
                 'tooldomain' => 'example.com',
                 'state' => LTI_TOOL_STATE_CONFIGURED,
-                'course' => SITEID
+                'course' => SITEID,
             ],
             (object) [
                 'name' => 'There',
                 'baseurl' => 'https://example.com/i/am/?where=there',
                 'tooldomain' => 'example.com',
                 'state' => LTI_TOOL_STATE_CONFIGURED,
-                'course' => SITEID
+                'course' => SITEID,
             ],
             (object) [
                 'name' => 'Not here',
                 'baseurl' => 'https://example.com/i/am/?where=not/here',
                 'tooldomain' => 'example.com',
                 'state' => LTI_TOOL_STATE_CONFIGURED,
-                'course' => SITEID
+                'course' => SITEID,
             ],
             (object) [
                 'name' => 'Here',
                 'baseurl' => 'https://example.com/i/am/',
                 'tooldomain' => 'example.com',
                 'state' => LTI_TOOL_STATE_CONFIGURED,
-                'course' => SITEID
+                'course' => SITEID,
             ],
             (object) [
                 'name' => 'Here',
                 'baseurl' => 'https://example.com/i/was',
                 'tooldomain' => 'example.com',
                 'state' => LTI_TOOL_STATE_CONFIGURED,
-                'course' => SITEID
+                'course' => SITEID,
             ],
             (object) [
                 'name' => 'Here',
                 'baseurl' => 'https://badexample.com/i/am/?where=here',
                 'tooldomain' => 'badexample.com',
                 'state' => LTI_TOOL_STATE_CONFIGURED,
-                'course' => SITEID
+                'course' => SITEID,
             ],
         ];
 
@@ -653,16 +692,16 @@ final class locallib_test extends \advanced_testcase {
             ],
             [
                 'url' => 'https://nomatch.com/i/am/',
-                'expected' => null
+                'expected' => null,
             ],
             [
                 'url' => 'https://example.com',
-                'expected' => null
+                'expected' => null,
             ],
             [
                 'url' => 'https://example.com/i/am/?where=unknown',
-                'expected' => $tools[3]
-            ]
+                'expected' => $tools[3],
+            ],
         ];
 
         // Construct the final array as required by the provider API. Each row
@@ -704,7 +743,7 @@ final class locallib_test extends \advanced_testcase {
             'description' => 'Good example description',
             'tooldomain' => 'example.com',
             'baseurl' => 'https://example.com/i/am/?where=here',
-            'state' => LTI_TOOL_STATE_CONFIGURED
+            'state' => LTI_TOOL_STATE_CONFIGURED,
         ]);
 
         // Create a tool type with bad domain.
@@ -713,7 +752,7 @@ final class locallib_test extends \advanced_testcase {
             'description' => 'Bad example description',
             'tooldomain' => 'badexample.com',
             'baseurl' => 'https://badexample.com/i/am/?where=here',
-            'state' => LTI_TOOL_STATE_CONFIGURED
+            'state' => LTI_TOOL_STATE_CONFIGURED,
         ]);
 
         $records = \lti_get_tools_by_domain('example.com', LTI_TOOL_STATE_CONFIGURED);
@@ -749,7 +788,7 @@ final class locallib_test extends \advanced_testcase {
             'tooldomain' => 'exampleone.com',
             'baseurl' => 'https://exampleone.com/tool/1',
             'state' => LTI_TOOL_STATE_CONFIGURED,
-            'lti_coursecategories' => $coursecat1->id
+            'lti_coursecategories' => $coursecat1->id,
         ]);
 
         // Create another tool type using the same domain, restricted to category2.
@@ -759,7 +798,7 @@ final class locallib_test extends \advanced_testcase {
             'tooldomain' => 'exampleone.com',
             'baseurl' => 'https://exampleone.com/tool/2',
             'state' => LTI_TOOL_STATE_CONFIGURED,
-            'lti_coursecategories' => $coursecat2->id
+            'lti_coursecategories' => $coursecat2->id,
         ]);
 
         // Create a tool type with domain restricting to a category2.
@@ -769,7 +808,7 @@ final class locallib_test extends \advanced_testcase {
             'tooldomain' => 'exampletwo.com',
             'baseurl' => 'https://exampletwo.com/tool/3',
             'state' => LTI_TOOL_STATE_CONFIGURED,
-            'lti_coursecategories' => $coursecat2->id
+            'lti_coursecategories' => $coursecat2->id,
         ]);
 
         // Get tool types for domain 'exampleone' in course 1 and verify only the one result under course category 1 is included.
@@ -804,7 +843,7 @@ final class locallib_test extends \advanced_testcase {
             'basic-lti-launch-request' => 'LtiResourceLinkRequest',
             'ContentItemSelectionRequest' => 'LtiDeepLinkingRequest',
             'LtiDeepLinkingResponse' => 'ContentItemSelection',
-            'LtiSubmissionReviewRequest' => 'LtiSubmissionReviewRequest'
+            'LtiSubmissionReviewRequest' => 'LtiSubmissionReviewRequest',
         ];
 
         $this->assertEquals($mapping, lti_get_jwt_message_type_mapping());
@@ -821,383 +860,383 @@ final class locallib_test extends \advanced_testcase {
                 'group' => 'deep_linking_settings',
                 'claim' => 'accept_copy_advice',
                 'isarray' => false,
-                'type' => 'boolean'
+                'type' => 'boolean',
             ],
             'accept_media_types' => [
                 'suffix' => 'dl',
                 'group' => 'deep_linking_settings',
                 'claim' => 'accept_media_types',
-                'isarray' => true
+                'isarray' => true,
             ],
             'accept_multiple' => [
                 'suffix' => 'dl',
                 'group' => 'deep_linking_settings',
                 'claim' => 'accept_multiple',
                 'isarray' => false,
-                'type' => 'boolean'
+                'type' => 'boolean',
             ],
             'accept_presentation_document_targets' => [
                 'suffix' => 'dl',
                 'group' => 'deep_linking_settings',
                 'claim' => 'accept_presentation_document_targets',
-                'isarray' => true
+                'isarray' => true,
             ],
             'accept_types' => [
                 'suffix' => 'dl',
                 'group' => 'deep_linking_settings',
                 'claim' => 'accept_types',
-                'isarray' => true
+                'isarray' => true,
             ],
             'accept_unsigned' => [
                 'suffix' => 'dl',
                 'group' => 'deep_linking_settings',
                 'claim' => 'accept_unsigned',
                 'isarray' => false,
-                'type' => 'boolean'
+                'type' => 'boolean',
             ],
             'auto_create' => [
                 'suffix' => 'dl',
                 'group' => 'deep_linking_settings',
                 'claim' => 'auto_create',
                 'isarray' => false,
-                'type' => 'boolean'
+                'type' => 'boolean',
             ],
             'can_confirm' => [
                 'suffix' => 'dl',
                 'group' => 'deep_linking_settings',
                 'claim' => 'can_confirm',
                 'isarray' => false,
-                'type' => 'boolean'
+                'type' => 'boolean',
             ],
             'content_item_return_url' => [
                 'suffix' => 'dl',
                 'group' => 'deep_linking_settings',
                 'claim' => 'deep_link_return_url',
-                'isarray' => false
+                'isarray' => false,
             ],
             'content_items' => [
                 'suffix' => 'dl',
                 'group' => '',
                 'claim' => 'content_items',
-                'isarray' => true
+                'isarray' => true,
             ],
             'data' => [
                 'suffix' => 'dl',
                 'group' => 'deep_linking_settings',
                 'claim' => 'data',
-                'isarray' => false
+                'isarray' => false,
             ],
             'text' => [
                 'suffix' => 'dl',
                 'group' => 'deep_linking_settings',
                 'claim' => 'text',
-                'isarray' => false
+                'isarray' => false,
             ],
             'title' => [
                 'suffix' => 'dl',
                 'group' => 'deep_linking_settings',
                 'claim' => 'title',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lti_msg' => [
                 'suffix' => 'dl',
                 'group' => '',
                 'claim' => 'msg',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lti_log' => [
                 'suffix' => 'dl',
                 'group' => '',
                 'claim' => 'log',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lti_errormsg' => [
                 'suffix' => 'dl',
                 'group' => '',
                 'claim' => 'errormsg',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lti_errorlog' => [
                 'suffix' => 'dl',
                 'group' => '',
                 'claim' => 'errorlog',
-                'isarray' => false
+                'isarray' => false,
             ],
             'context_id' => [
                 'suffix' => '',
                 'group' => 'context',
                 'claim' => 'id',
-                'isarray' => false
+                'isarray' => false,
             ],
             'context_label' => [
                 'suffix' => '',
                 'group' => 'context',
                 'claim' => 'label',
-                'isarray' => false
+                'isarray' => false,
             ],
             'context_title' => [
                 'suffix' => '',
                 'group' => 'context',
                 'claim' => 'title',
-                'isarray' => false
+                'isarray' => false,
             ],
             'context_type' => [
                 'suffix' => '',
                 'group' => 'context',
                 'claim' => 'type',
-                'isarray' => true
+                'isarray' => true,
             ],
             'lis_course_offering_sourcedid' => [
                 'suffix' => '',
                 'group' => 'lis',
                 'claim' => 'course_offering_sourcedid',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lis_course_section_sourcedid' => [
                 'suffix' => '',
                 'group' => 'lis',
                 'claim' => 'course_section_sourcedid',
-                'isarray' => false
+                'isarray' => false,
             ],
             'launch_presentation_css_url' => [
                 'suffix' => '',
                 'group' => 'launch_presentation',
                 'claim' => 'css_url',
-                'isarray' => false
+                'isarray' => false,
             ],
             'launch_presentation_document_target' => [
                 'suffix' => '',
                 'group' => 'launch_presentation',
                 'claim' => 'document_target',
-                'isarray' => false
+                'isarray' => false,
             ],
             'launch_presentation_height' => [
                 'suffix' => '',
                 'group' => 'launch_presentation',
                 'claim' => 'height',
-                'isarray' => false
+                'isarray' => false,
             ],
             'launch_presentation_locale' => [
                 'suffix' => '',
                 'group' => 'launch_presentation',
                 'claim' => 'locale',
-                'isarray' => false
+                'isarray' => false,
             ],
             'launch_presentation_return_url' => [
                 'suffix' => '',
                 'group' => 'launch_presentation',
                 'claim' => 'return_url',
-                'isarray' => false
+                'isarray' => false,
             ],
             'launch_presentation_width' => [
                 'suffix' => '',
                 'group' => 'launch_presentation',
                 'claim' => 'width',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lis_person_contact_email_primary' => [
                 'suffix' => '',
                 'group' => null,
                 'claim' => 'email',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lis_person_name_family' => [
                 'suffix' => '',
                 'group' => null,
                 'claim' => 'family_name',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lis_person_name_full' => [
                 'suffix' => '',
                 'group' => null,
                 'claim' => 'name',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lis_person_name_given' => [
                 'suffix' => '',
                 'group' => null,
                 'claim' => 'given_name',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lis_person_sourcedid' => [
                 'suffix' => '',
                 'group' => 'lis',
                 'claim' => 'person_sourcedid',
-                'isarray' => false
+                'isarray' => false,
             ],
             'user_id' => [
                 'suffix' => '',
                 'group' => null,
                 'claim' => 'sub',
-                'isarray' => false
+                'isarray' => false,
             ],
             'user_image' => [
                 'suffix' => '',
                 'group' => null,
                 'claim' => 'picture',
-                'isarray' => false
+                'isarray' => false,
             ],
             'roles' => [
                 'suffix' => '',
                 'group' => '',
                 'claim' => 'roles',
-                'isarray' => true
+                'isarray' => true,
             ],
             'role_scope_mentor' => [
                 'suffix' => '',
                 'group' => '',
                 'claim' => 'role_scope_mentor',
-                'isarray' => false
+                'isarray' => false,
             ],
             'deployment_id' => [
                 'suffix' => '',
                 'group' => '',
                 'claim' => 'deployment_id',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lti_message_type' => [
                 'suffix' => '',
                 'group' => '',
                 'claim' => 'message_type',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lti_version' => [
                 'suffix' => '',
                 'group' => '',
                 'claim' => 'version',
-                'isarray' => false
+                'isarray' => false,
             ],
             'resource_link_description' => [
                 'suffix' => '',
                 'group' => 'resource_link',
                 'claim' => 'description',
-                'isarray' => false
+                'isarray' => false,
             ],
             'resource_link_id' => [
                 'suffix' => '',
                 'group' => 'resource_link',
                 'claim' => 'id',
-                'isarray' => false
+                'isarray' => false,
             ],
             'resource_link_title' => [
                 'suffix' => '',
                 'group' => 'resource_link',
                 'claim' => 'title',
-                'isarray' => false
+                'isarray' => false,
             ],
             'tool_consumer_info_product_family_code' => [
                 'suffix' => '',
                 'group' => 'tool_platform',
                 'claim' => 'product_family_code',
-                'isarray' => false
+                'isarray' => false,
             ],
             'tool_consumer_info_version' => [
                 'suffix' => '',
                 'group' => 'tool_platform',
                 'claim' => 'version',
-                'isarray' => false
+                'isarray' => false,
             ],
             'tool_consumer_instance_contact_email' => [
                 'suffix' => '',
                 'group' => 'tool_platform',
                 'claim' => 'contact_email',
-                'isarray' => false
+                'isarray' => false,
             ],
             'tool_consumer_instance_description' => [
                 'suffix' => '',
                 'group' => 'tool_platform',
                 'claim' => 'description',
-                'isarray' => false
+                'isarray' => false,
             ],
             'tool_consumer_instance_guid' => [
                 'suffix' => '',
                 'group' => 'tool_platform',
                 'claim' => 'guid',
-                'isarray' => false
+                'isarray' => false,
             ],
             'tool_consumer_instance_name' => [
                 'suffix' => '',
                 'group' => 'tool_platform',
                 'claim' => 'name',
-                'isarray' => false
+                'isarray' => false,
             ],
             'tool_consumer_instance_url' => [
                 'suffix' => '',
                 'group' => 'tool_platform',
                 'claim' => 'url',
-                'isarray' => false
+                'isarray' => false,
             ],
             'custom_context_memberships_v2_url' => [
                 'suffix' => 'nrps',
                 'group' => 'namesroleservice',
                 'claim' => 'context_memberships_url',
-                'isarray' => false
+                'isarray' => false,
             ],
             'custom_context_memberships_versions' => [
                 'suffix' => 'nrps',
                 'group' => 'namesroleservice',
                 'claim' => 'service_versions',
-                'isarray' => true
+                'isarray' => true,
             ],
             'custom_gradebookservices_scope' => [
                 'suffix' => 'ags',
                 'group' => 'endpoint',
                 'claim' => 'scope',
-                'isarray' => true
+                'isarray' => true,
             ],
             'custom_lineitems_url' => [
                 'suffix' => 'ags',
                 'group' => 'endpoint',
                 'claim' => 'lineitems',
-                'isarray' => false
+                'isarray' => false,
             ],
             'custom_lineitem_url' => [
                 'suffix' => 'ags',
                 'group' => 'endpoint',
                 'claim' => 'lineitem',
-                'isarray' => false
+                'isarray' => false,
             ],
             'custom_results_url' => [
                 'suffix' => 'ags',
                 'group' => 'endpoint',
                 'claim' => 'results',
-                'isarray' => false
+                'isarray' => false,
             ],
             'custom_result_url' => [
                 'suffix' => 'ags',
                 'group' => 'endpoint',
                 'claim' => 'result',
-                'isarray' => false
+                'isarray' => false,
             ],
             'custom_scores_url' => [
                 'suffix' => 'ags',
                 'group' => 'endpoint',
                 'claim' => 'scores',
-                'isarray' => false
+                'isarray' => false,
             ],
             'custom_score_url' => [
                 'suffix' => 'ags',
                 'group' => 'endpoint',
                 'claim' => 'score',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lis_outcome_service_url' => [
                 'suffix' => 'bo',
                 'group' => 'basicoutcome',
                 'claim' => 'lis_outcome_service_url',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lis_result_sourcedid' => [
                 'suffix' => 'bo',
                 'group' => 'basicoutcome',
                 'claim' => 'lis_result_sourcedid',
-                'isarray' => false
+                'isarray' => false,
             ],
             'for_user_id' => [
                 'suffix' => '',
                 'group' => 'for_user',
                 'claim' => 'user_id',
-                'isarray' => false
+                'isarray' => false,
             ],
         ];
         $actual = lti_get_jwt_claim_mapping();
@@ -1217,7 +1256,8 @@ final class locallib_test extends \advanced_testcase {
         $CFG->ltix_institution_name = 'some institution name lols';
 
         $course   = $this->getDataGenerator()->create_course();
-        $instance = $this->getDataGenerator()->create_module('lti',
+        $instance = $this->getDataGenerator()->create_module(
+            'lti',
             [
                 'course' => $course->id,
             ]
@@ -1242,7 +1282,8 @@ final class locallib_test extends \advanced_testcase {
         $this->resetAfterTest();
 
         $course   = $this->getDataGenerator()->create_course();
-        $instance = $this->getDataGenerator()->create_module('lti',
+        $instance = $this->getDataGenerator()->create_module(
+            'lti',
             [
                 'course' => $course->id,
             ]
@@ -1297,7 +1338,8 @@ MwIDAQAB
             'RG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.POstGetfAytaZS82wHcjoTyoqhMyxXiWdR7Nn7A29DNSl0EiXLdwJ6xC6AfgZWF1bOs' .
             'S_TuYI3OG85AmiExREkrS6tDfTQ2B3WXlrr-wp5AokiRbz3_oB4OxG-W9KcEEbDRcZc0nH3L7LzYptiy1PtAylQGxHTWZXtGz4ht0bAecBgmpdgXMgu' .
             'EIcoqPJ1n3pIWk_dUZegpqx0Lka21H6XxUTxiy8OcaarA8zdnPUnV6AmNP3ecFawIFYdvJB_cm-GvpCSbr8G8y_Mllj8f4x9nBH8pQux89_6gUY618iY' .
-            'v7tuPWBFfEbLxtF2pZS6YC1aSfLQxeNe8djT9YjpvRZA');
+            'v7tuPWBFfEbLxtF2pZS6YC1aSfLQxeNe8djT9YjpvRZA'
+        );
         $this->assertDebuggingCalled();
         $this->assertIsObject($tooltype);
         $this->assertEquals($typeid, $tooltype->id);
@@ -1453,7 +1495,7 @@ MwIDAQAB
             'url' => 'http://example.com/messages/launch',
             'title' => 'Test title',
             'text' => 'Test text',
-            'iframe' => []
+            'iframe' => [],
         ];
         $contentitems[] = [
             'type' => 'ltiResourceLink',
@@ -1462,9 +1504,9 @@ MwIDAQAB
             'text' => 'Test text2',
             'iframe' => [
                 'height' => 200,
-                'width' => 300
+                'width' => 300,
             ],
-            'window' => []
+            'window' => [],
         ];
         $contentitems[] = [
             'type' => 'ltiResourceLink',
@@ -1473,8 +1515,8 @@ MwIDAQAB
             'text' => 'Test text3',
             'window' => [
                 'targetName' => 'test-win',
-                'height' => 400
-            ]
+                'height' => 400,
+            ],
         ];
 
         $contentitems = json_encode($contentitems);
@@ -1551,9 +1593,9 @@ MwIDAQAB
             'lineItem' => [
                 'resourceId' => 'r12345',
                 'tag' => 'final',
-                'scoreMaximum' => 10.0
+                'scoreMaximum' => 10.0,
             ],
-            'frame' => []
+            'frame' => [],
         ];
         $contentitemsjson13 = json_encode($contentitems);
         $json11 = helper::convert_content_items($contentitemsjson13);
@@ -1602,10 +1644,10 @@ MwIDAQAB
                 'tag' => 'final',
                 'scoreMaximum' => 10.0,
                 'submissionReview' => [
-                    'url' => ''
-                ]
+                    'url' => '',
+                ],
             ],
-            'frame' => []
+            'frame' => [],
         ];
         $contentitemsjson13 = json_encode($contentitems);
         $json11 = helper::convert_content_items($contentitemsjson13);
@@ -1648,9 +1690,9 @@ MwIDAQAB
                 'resourceId' => 'r12345',
                 'tag' => 'final',
                 'scoreMaximum' => 10.0,
-                'submissionReview' => []
+                'submissionReview' => [],
             ],
-            'frame' => []
+            'frame' => [],
         ];
         $contentitemsjson13 = json_encode($contentitems);
         $json11 = helper::convert_content_items($contentitemsjson13);
@@ -1695,9 +1737,9 @@ MwIDAQAB
             'text' => 'Test text',
             'icon' => [
                 'url' => 'http://lti.example.com/image.jpg',
-                'width' => 100
+                'width' => 100,
             ],
-            'frame' => []
+            'frame' => [],
         ];
         $contentitems[] = [
             'type' => 'ltiResourceLink',
@@ -1709,10 +1751,10 @@ MwIDAQAB
                 'scoreMaximum' => 10.0,
                 'submissionReview' => [
                     'url' => 'https://testsub.url',
-                    'custom' => ['a' => 'b']
-                ]
+                    'custom' => ['a' => 'b'],
+                ],
             ],
-            'frame' => []
+            'frame' => [],
         ];
         $contentitemsjson13 = json_encode($contentitems);
         $json11 = helper::convert_content_items($contentitemsjson13);
@@ -1726,7 +1768,7 @@ MwIDAQAB
         );
         $this->assertDebuggingCalled();
         $this->assertNotNull($config->multiple);
-        $this->assertEquals(2, count( $config->multiple ));
+        $this->assertEquals(2, count($config->multiple));
         $this->assertEquals($contentitems[0]['title'], $config->multiple[0]->name);
         $this->assertEquals($contentitems[0]['url'], $config->multiple[0]->toolurl);
         $this->assertEquals(LTI_SETTING_NEVER, $config->multiple[0]->instructorchoiceacceptgrades);
@@ -1760,9 +1802,9 @@ MwIDAQAB
             'text' => 'Test text',
             'icon' => [
                 'url' => 'http://lti.example.com/image.jpg',
-                'width' => 100
+                'width' => 100,
             ],
-            'frame' => []
+            'frame' => [],
         ];
         $contentitemsjson13 = json_encode($contentitems);
         $json11 = helper::convert_content_items($contentitemsjson13);
@@ -1780,7 +1822,6 @@ MwIDAQAB
         $this->assertEquals($contentitems[0]['url'], $config->toolurl);
         $this->assertEquals($contentitems[0]['icon']['url'], $config->icon);
         $this->assertEquals(LTI_SETTING_NEVER, $config->instructorchoiceacceptgrades);
-
     }
 
     /**
@@ -1811,13 +1852,13 @@ MwIDAQAB
             'suffix' => 'dl',
             'group' => 'deep_linking_settings',
             'claim' => 'accept_copy_advice',
-            'isarray' => false
+            'isarray' => false,
         ];
         $params['lis_result_sourcedid'] = [
             'suffix' => 'bos',
             'group' => 'basicoutcomesservice',
             'claim' => 'lis_result_sourcedid',
-            'isarray' => false
+            'isarray' => false,
         ];
         $endpoint = 'https://www.example.com/moodle';
         $oauthconsumerkey = 'consumerkey';
@@ -1898,7 +1939,7 @@ MwIDAQAB
         $this->assertDebuggingCalled();
 
         $expected = [
-            'https://purl.imsglobal.org/spec/lti-bo/scope/basicoutcome'
+            'https://purl.imsglobal.org/spec/lti-bo/scope/basicoutcome',
         ];
         $this->assertEquals($expected, $permittedscopes);
     }
@@ -1952,7 +1993,8 @@ MwIDAQAB
         $USER->id = 123456789;
 
         $course   = $this->getDataGenerator()->create_course();
-        $instance = $this->getDataGenerator()->create_module('lti',
+        $instance = $this->getDataGenerator()->create_module(
+            'lti',
             [
                 'course' => $course->id,
             ]
@@ -1969,7 +2011,7 @@ MwIDAQAB
         $this->assertEquals('http://some-lti-tool-url', $request['target_link_uri']);
         $this->assertEquals(123456789, $request['login_hint']);
         $this->assertTrue(strpos($request['lti_message_hint'], "\"cmid\":{$instance->cmid}") > 0);
-        $this->assertTrue(strpos($request['lti_message_hint'],  "\"launchid\":\"ltilaunch{$instance->id}_") > 0);
+        $this->assertTrue(strpos($request['lti_message_hint'], "\"launchid\":\"ltilaunch{$instance->id}_") > 0);
         $this->assertEquals('some-client-id', $request['client_id']);
         $this->assertEquals('some-type-id', $request['lti_deployment_id']);
     }
@@ -2103,7 +2145,7 @@ MwIDAQAB
 
         if ($switchedto) {
             $this->setUser($user);
-            $role = $DB->get_record('role', array('shortname' => $switchedto));
+            $role = $DB->get_record('role', ['shortname' => $switchedto]);
             role_switch($role->id, \context_course::instance($course->id));
         }
 
@@ -2122,61 +2164,61 @@ MwIDAQAB
                 'islti2' => false,
                 'rolename' => 'student',
                 'switchedto' => null,
-                'expected' => 'Learner'
+                'expected' => 'Learner',
             ],
             'Student, LTI 2.0, no role switch' => [
                 'islti2' => true,
                 'rolename' => 'student',
                 'switchedto' => null,
-                'expected' => 'Learner'
+                'expected' => 'Learner',
             ],
             'Teacher, LTI 1.1, no role switch' => [
                 'islti2' => false,
                 'rolename' => 'editingteacher',
                 'switchedto' => null,
-                'expected' => 'Instructor'
+                'expected' => 'Instructor',
             ],
             'Teacher, LTI 2.0, no role switch' => [
                 'islti2' => true,
                 'rolename' => 'editingteacher',
                 'switchedto' => null,
-                'expected' => 'Instructor'
+                'expected' => 'Instructor',
             ],
             'Admin, LTI 1.1, no role switch' => [
                 'islti2' => false,
                 'rolename' => 'admin',
                 'switchedto' => null,
-                'expected' => 'Instructor,urn:lti:sysrole:ims/lis/Administrator,urn:lti:instrole:ims/lis/Administrator'
+                'expected' => 'Instructor,urn:lti:sysrole:ims/lis/Administrator,urn:lti:instrole:ims/lis/Administrator',
             ],
             'Admin, LTI 2.0, no role switch' => [
                 'islti2' => true,
                 'rolename' => 'admin',
                 'switchedto' => null,
-                'expected' => 'Instructor,http://purl.imsglobal.org/vocab/lis/v2/person#Administrator'
+                'expected' => 'Instructor,http://purl.imsglobal.org/vocab/lis/v2/person#Administrator',
             ],
             'Admin, LTI 1.1, role switch student' => [
                 'islti2' => false,
                 'rolename' => 'admin',
                 'switchedto' => 'student',
-                'expected' => 'Learner'
+                'expected' => 'Learner',
             ],
             'Admin, LTI 2.0, role switch student' => [
                 'islti2' => true,
                 'rolename' => 'admin',
                 'switchedto' => 'student',
-                'expected' => 'Learner'
+                'expected' => 'Learner',
             ],
             'Admin, LTI 1.1, role switch teacher' => [
                 'islti2' => false,
                 'rolename' => 'admin',
                 'switchedto' => 'editingteacher',
-                'expected' => 'Instructor'
+                'expected' => 'Instructor',
             ],
             'Admin, LTI 2.0, role switch teacher' => [
                 'islti2' => true,
                 'rolename' => 'admin',
                 'switchedto' => 'editingteacher',
-                'expected' => 'Instructor'
+                'expected' => 'Instructor',
             ],
         ];
     }
@@ -2188,7 +2230,7 @@ MwIDAQAB
         $this->resetAfterTest();
         $this->setAdminUser();
         $this->generate_tool_types_and_proxies(10);
-        list($proxies, $types) = lti_get_lti_types_and_proxies();
+        [$proxies, $types] = lti_get_lti_types_and_proxies();
         $this->assertDebuggingCalled();
 
         $this->assertCount(10, $proxies);
@@ -2204,21 +2246,21 @@ MwIDAQAB
         $this->generate_tool_types_and_proxies(10);
 
         // Get the middle 10 data sets (of 20 total).
-        list($proxies, $types) = lti_get_lti_types_and_proxies(10, 5);
+        [$proxies, $types] = lti_get_lti_types_and_proxies(10, 5);
         $this->assertDebuggingCalled();
 
         $this->assertCount(5, $proxies);
         $this->assertCount(5, $types);
 
         // Get the last 5 data sets with large limit (of 20 total).
-        list($proxies, $types) = lti_get_lti_types_and_proxies(50, 15);
+        [$proxies, $types] = lti_get_lti_types_and_proxies(50, 15);
         $this->assertDebuggingCalled();
 
         $this->assertCount(0, $proxies);
         $this->assertCount(5, $types);
 
         // Get the last 13 data sets with large limit (of 20 total).
-        list($proxies, $types) = lti_get_lti_types_and_proxies(50, 7);
+        [$proxies, $types] = lti_get_lti_types_and_proxies(50, 7);
         $this->assertDebuggingCalled();
 
         $this->assertCount(3, $proxies);
@@ -2234,20 +2276,20 @@ MwIDAQAB
         $this->generate_tool_types_and_proxies(10, 5);
 
         // Get the first 10 data sets (of 15 total).
-        list($proxies, $types) = lti_get_lti_types_and_proxies(10, 0, true);
+        [$proxies, $types] = lti_get_lti_types_and_proxies(10, 0, true);
         $this->assertDebuggingCalled();
 
         $this->assertCount(5, $proxies);
         $this->assertCount(5, $types);
 
         // Get the middle 10 data sets with large limit (of 15 total).
-        list($proxies, $types) = lti_get_lti_types_and_proxies(10, 2, true);
+        [$proxies, $types] = lti_get_lti_types_and_proxies(10, 2, true);
         $this->assertDebuggingCalled();
         $this->assertCount(3, $proxies);
         $this->assertCount(7, $types);
 
         // Get the last 5 data sets with large limit (of 15 total).
-        list($proxies, $types) = lti_get_lti_types_and_proxies(50, 10, true);
+        [$proxies, $types] = lti_get_lti_types_and_proxies(50, 10, true);
         $this->assertDebuggingCalled();
 
         $this->assertCount(0, $proxies);
@@ -2332,7 +2374,7 @@ MwIDAQAB
         $configbase->lti_acceptgrades = LTI_SETTING_NEVER;
         $configbase->lti_sendname = LTI_SETTING_NEVER;
         $configbase->lti_sendemailaddr = LTI_SETTING_NEVER;
-        $mergedconfig = (object) array_merge( (array) $configbase, (array) $config);
+        $mergedconfig = (object) array_merge((array) $configbase, (array) $config);
         $typeid = helper::add_type($type, $mergedconfig);
         return helper::get_type($typeid);
     }
@@ -2347,10 +2389,10 @@ MwIDAQAB
      */
     private function create_instance(object $type, object $course) {
         $generator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
-        return $generator->create_instance(array('course' => $course->id,
+        return $generator->create_instance(['course' => $course->id,
                   'toolurl' => $type->baseurl,
-                  'typeid' => $type->id
-                  ), array());
+                  'typeid' => $type->id,
+                  ], []);
     }
 
     /**
@@ -2394,7 +2436,6 @@ MwIDAQAB
         for ($i = 0; $i < $toolandproxycount; $i++) {
             $proxies[$i] = $genproxy($i);
             $types[$i] = $gentool($i, $proxies[$i]->id);
-
         }
         for ($i = $toolandproxycount; $i < ($toolandproxycount + $orphanproxycount); $i++) {
             $proxies[$i] = $genproxy($i);
@@ -2437,31 +2478,31 @@ MwIDAQAB
             'name' => 'site tool do not show',
             'baseurl' => 'http://example.com/tool/1',
             'coursevisible' => LTI_COURSEVISIBLE_NO,
-            'state' => LTI_TOOL_STATE_CONFIGURED
+            'state' => LTI_TOOL_STATE_CONFIGURED,
         ]);
         $ltigenerator->create_tool_types([
             'name' => 'site tool preconfigured only',
             'baseurl' => 'http://example.com/tool/2',
             'coursevisible' => LTI_COURSEVISIBLE_PRECONFIGURED,
-            'state' => LTI_TOOL_STATE_CONFIGURED
+            'state' => LTI_TOOL_STATE_CONFIGURED,
         ]);
         $ltigenerator->create_tool_types([
             'name' => 'site tool preconfigured and activity chooser',
             'baseurl' => 'http://example.com/tool/3',
             'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
-            'state' => LTI_TOOL_STATE_CONFIGURED
+            'state' => LTI_TOOL_STATE_CONFIGURED,
         ]);
         $ltigenerator->create_course_tool_types([
             'name' => 'course tool preconfigured and activity chooser',
             'baseurl' => 'http://example.com/tool/4',
-            'course' => $course->id
+            'course' => $course->id,
         ]);
         $ltigenerator->create_tool_types([
             'name' => 'site tool preconfigured and activity chooser, restricted to category 2',
             'baseurl' => 'http://example.com/tool/5',
             'coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
             'state' => LTI_TOOL_STATE_CONFIGURED,
-            'lti_coursecategories' => $coursecat2->id
+            'lti_coursecategories' => $coursecat2->id,
         ]);
 
         $this->setUser($teacher); // Important: this deprecated method depends on the global user for cap checks.
@@ -2506,9 +2547,13 @@ MwIDAQAB
         // Request for a teacher who cannot use preconfigured tools in the course.
         // No tools are available.
         $this->setUser($teacher);
-        $teacherrole = $DB->get_record('role', array('shortname' => 'editingteacher'));
-        assign_capability('mod/lti:addpreconfiguredinstance', CAP_PROHIBIT, $teacherrole->id,
-            \core\context\course::instance($course->id));
+        $teacherrole = $DB->get_record('role', ['shortname' => 'editingteacher']);
+        assign_capability(
+            'mod/lti:addpreconfiguredinstance',
+            CAP_PROHIBIT,
+            $teacherrole->id,
+            \core\context\course::instance($course->id)
+        );
         $coursetooltypes = lti_get_lti_types_by_course($course->id);
         $this->assertDebuggingCalled();
         $this->assertCount(0, $coursetooltypes);

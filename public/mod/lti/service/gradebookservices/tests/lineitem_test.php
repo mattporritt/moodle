@@ -51,7 +51,7 @@ final class lineitem_test extends \advanced_testcase {
         $typeid = $this->create_type();
 
         $gbservice = new gradebookservices();
-        $gbservice->set_type(lti_get_type($typeid));
+        $gbservice->set_type(\core_ltix\helper::get_type($typeid));
         $this->create_graded_lti($typeid, $course, 'test-resource-id', 'tag');
         $other = $this->create_graded_lti($typeid, $othercourse, null, null);
         $gradeitems = $gbservice->get_lineitems($course->id, null, null, null, null, null, $typeid);
@@ -90,11 +90,11 @@ final class lineitem_test extends \advanced_testcase {
         $linkid = $linkid === 'othercourse' ? (string)$other->id : $linkid;
 
         $gbservice = new gradebookservices();
-        $gbservice->set_type(lti_get_type($typeid));
+        $gbservice->set_type(\core_ltix\helper::get_type($typeid));
 
         $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_POST;
         $_SERVER['PATH_INFO'] = "/{$course->id}/lineitems";
-        $token = lti_new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/lineitem']);
+        $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/lineitem']);
         $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
         $_GET['type_id'] = (string)$typeid;
 
@@ -151,7 +151,7 @@ final class lineitem_test extends \advanced_testcase {
         $typeid = $this->create_type();
 
         $gbservice = new gradebookservices();
-        $gbservice->set_type(lti_get_type($typeid));
+        $gbservice->set_type(\core_ltix\helper::get_type($typeid));
         $this->create_graded_lti($typeid, $course, 'test-resource-id', 'tag');
         $valid = $this->create_graded_lti($typeid, $course, null, null);
         $gradeitems = $gbservice->get_lineitems($course->id, null, null, null, null, null, $typeid);
@@ -181,11 +181,11 @@ final class lineitem_test extends \advanced_testcase {
         $valid = $this->create_graded_lti($typeid, $course, null, null);
 
         $gbservice = new gradebookservices();
-        $gbservice->set_type(lti_get_type($typeid));
+        $gbservice->set_type(\core_ltix\helper::get_type($typeid));
 
         $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_POST;
         $_SERVER['PATH_INFO'] = "/{$course->id}/lineitems";
-        $token = lti_new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/lineitem']);
+        $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/lineitem']);
         $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
         $_GET['type_id'] = (string)$typeid;
 
@@ -357,7 +357,7 @@ final class lineitem_test extends \advanced_testcase {
 
         // Create mod instance with line item - nothing pushed via services yet.
         $gbservice = new gradebookservices();
-        $gbservice->set_type(lti_get_type($typeid));
+        $gbservice->set_type(\core_ltix\helper::get_type($typeid));
         $modinstance = $this->create_graded_lti($typeid, $course, $resourceid, $tag);
         $gradeitems = $gbservice->get_lineitems($course->id, null, null, null, null, null, $typeid);
         $this->assertEquals(1, $gradeitems[0]); // The 1st item in the array is the items count.
@@ -366,7 +366,7 @@ final class lineitem_test extends \advanced_testcase {
         $score = new scores($gbservice);
         $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_POST;
         $_SERVER['PATH_INFO'] = "/$course->id/lineitems/{$gradeitems[1][0]->id}/lineitem/scores?type_id=$typeid";
-        $token = lti_new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/score']);
+        $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/score']);
         $_SERVER['HTTP_Authorization'] = 'Bearer '.$token->token;
         $_GET['type_id'] = (string)$typeid;
         $requestdata = [
@@ -390,7 +390,7 @@ final class lineitem_test extends \advanced_testcase {
         // Read the results via the service. This should also return the correct dategraded time (timemodified in LTI terms).
         $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_GET;
         $_SERVER['PATH_INFO'] = "/$course->id/lineitems/{$gradeitems[1][0]->id}/lineitem/results?type_id=$typeid";
-        $token = lti_new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly']);
+        $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly']);
         $_SERVER['HTTP_Authorization'] = 'Bearer '.$token->token;
         $_GET['type_id'] = (string)$typeid;
         $result = new results($gbservice);
@@ -405,7 +405,7 @@ final class lineitem_test extends \advanced_testcase {
         // which the score was last posted. This should be valid since the timestamp is greater than the original posted score.
         $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_POST;
         $_SERVER['PATH_INFO'] = "/$course->id/lineitems/{$gradeitems[1][0]->id}/lineitem/scores?type_id=$typeid";
-        $token = lti_new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/score']);
+        $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/score']);
         $_SERVER['HTTP_Authorization'] = 'Bearer '.$token->token;
         $_GET['type_id'] = (string)$typeid;
         $requestdata['scoreGiven'] = "14";
@@ -419,7 +419,7 @@ final class lineitem_test extends \advanced_testcase {
         // Finally, post a score that's just been updated (i.e. score->timestamp = now).
         $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_POST;
         $_SERVER['PATH_INFO'] = "/$course->id/lineitems/{$gradeitems[1][0]->id}/lineitem/scores?type_id=$typeid";
-        $token = lti_new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/score']);
+        $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/score']);
         $_SERVER['HTTP_Authorization'] = 'Bearer '.$token->token;
         $_GET['type_id'] = (string)$typeid;
         $requestdata['scoreGiven'] = "15";

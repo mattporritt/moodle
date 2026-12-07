@@ -63,7 +63,7 @@ final class linksettings_test extends \advanced_testcase {
         [$typeid] = $this->create_link();
 
         $this->set_server($method, 999999);
-        $token = lti_new_access_token($typeid, [toolsettings::SCOPE_TOOL_SETTINGS]);
+        $token = \core_ltix\helper::new_access_token($typeid, [toolsettings::SCOPE_TOOL_SETTINGS]);
         $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
 
         $response = new \mod_lti\local\ltiservice\response();
@@ -80,7 +80,7 @@ final class linksettings_test extends \advanced_testcase {
         [$typeid, $lti] = $this->create_link();
 
         $this->set_server('GET', $lti->id);
-        $token = lti_new_access_token($typeid, [toolsettings::SCOPE_TOOL_SETTINGS]);
+        $token = \core_ltix\helper::new_access_token($typeid, [toolsettings::SCOPE_TOOL_SETTINGS]);
         $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
 
         $response = new \mod_lti\local\ltiservice\response();
@@ -131,7 +131,7 @@ final class linksettings_test extends \advanced_testcase {
         $type->baseurl = 'https://example.com/tool';
         $config = new \stdClass();
         $config->ltiservice_toolsettings = \mod_lti\local\ltiservice\service_base::SERVICE_ENABLED;
-        $typeid = lti_add_type($type, $config);
+        $typeid = \core_ltix\helper::add_type($type, $config);
         $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $typeid]);
 
         return [$typeid, $lti];

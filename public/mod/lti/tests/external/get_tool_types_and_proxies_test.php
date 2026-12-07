@@ -35,11 +35,11 @@ require_once($CFG->dirroot . '/webservice/tests/helpers.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class get_tool_types_and_proxies_test extends externallib_advanced_testcase {
-
     /**
      * This method runs before every test.
      */
     public function setUp(): void {
+        parent::setUp();
         $this->resetAfterTest();
         $this->setAdminUser();
     }
@@ -107,7 +107,7 @@ final class get_tool_types_and_proxies_test extends externallib_advanced_testcas
             $this->create_configured_tool($i, $proxyid);
         }
 
-        $data = get_tool_types_and_proxies::execute(0, false,  5, 0);
+        $data = get_tool_types_and_proxies::execute(0, false, 5, 0);
         $this->assertDebuggingCalled();
         $data = external_api::clean_returnvalue(get_tool_types_and_proxies::execute_returns(), $data);
 
@@ -145,7 +145,7 @@ final class get_tool_types_and_proxies_test extends externallib_advanced_testcas
             $this->create_configured_tool($i, $proxyid);
         }
 
-        $data = get_tool_types_and_proxies::execute(0, false,  0, 0);
+        $data = get_tool_types_and_proxies::execute(0, false, 0, 0);
         $this->assertDebuggingCalled();
         $data = external_api::clean_returnvalue(get_tool_types_and_proxies::execute_returns(), $data);
 

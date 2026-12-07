@@ -97,7 +97,7 @@ final class systemsettings_test extends \advanced_testcase {
 
         $record = $DB->get_record('lti_tool_settings', ['typeid' => $typeid], '*', MUST_EXIST);
         $this->assertNull($record->toolproxyid);
-        $this->assertEquals(['mykey' => 'one'], lti_get_tool_settings(-$typeid));
+        $this->assertEquals(['mykey' => 'one'], \core_ltix\helper::get_tool_settings(-$typeid));
 
         $response = $this->execute_request('GET', $typeid);
         $this->assertEquals(200, $response->get_code());

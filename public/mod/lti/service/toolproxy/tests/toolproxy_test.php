@@ -90,7 +90,7 @@ final class toolproxy_test extends \advanced_testcase {
         $ltiservice->set_tool_proxy($toolproxy);
 
         // The service ids in the request must be prefixed with the profile service path, as execute() expects.
-        $profile = lti_get_service_by_name('profile');
+        $profile = \core_ltix\helper::get_service_by_name('profile');
         $profile->set_tool_proxy($toolproxy);
         $context = $profile->get_service_path() . $profile->get_resources()[0]->get_path() . '#';
 
