@@ -33,6 +33,12 @@ use moodle_exception;
 use coding_exception;
 use moodle_url;
 use stdClass;
+use ltiservice_basicoutcomes\local\service\basicoutcomes;
+use core_ltix\service_exception_handler;
+use core_ltix\oauth_helper;
+use core_ltix\local\ltiservice\service_helper;
+use core_ltix\local\ltiopenid\jwks_helper;
+use Firebase\JWT\JWT;
 
 /**
  * Helper class specifically dealing with LTI tools.
@@ -3847,5 +3853,537 @@ class helper {
         global $DB;
 
         return $DB->get_records('lti_types', array('toolproxyid' => $toolproxyid), 'state DESC, timemodified DESC');
+    }
+
+    /**
+     * Respond to the LTI 1.3 login authentication request.
+     *
+     * This is the code of the mod_lti/auth.php endpoint, kept in one place so the endpoint can move without changing it.
+     */
+    public static function get_auth_endpoint() {
+        global $CFG, $DB, $PAGE, $USER, $SESSION, $OUTPUT;
+
+        if (!isloggedin() && empty($_POST['repost'])) {
+            header_remove("Set-Cookie");
+            $PAGE->set_pagelayout('popup');
+            $PAGE->set_context(context_system::instance());
+            $output = $PAGE->get_renderer('mod_lti');
+            $page = new \mod_lti\output\repost_crosssite_page($_SERVER['REQUEST_URI'], $_POST);
+            echo $output->header();
+            echo $output->render($page);
+            echo $output->footer();
+            return;
+    }
+
+    $scope = optional_param('scope', '', PARAM_TEXT);
+    $responsetype = optional_param('response_type', '', PARAM_TEXT);
+    $clientid = optional_param('client_id', '', PARAM_TEXT);
+    $redirecturi = optional_param('redirect_uri', '', PARAM_URL);
+    $loginhint = optional_param('login_hint', '', PARAM_TEXT);
+    $ltimessagehintenc = optional_param('lti_message_hint', '', PARAM_TEXT);
+    $state = optional_param('state', '', PARAM_TEXT);
+    $responsemode = optional_param('response_mode', '', PARAM_TEXT);
+    $nonce = optional_param('nonce', '', PARAM_TEXT);
+    $prompt = optional_param('prompt', '', PARAM_TEXT);
+
+    $ok = !empty($scope) && !empty($responsetype) && !empty($clientid) &&
+          !empty($redirecturi) && !empty($loginhint) &&
+          !empty($nonce);
+
+    if (!$ok) {
+        $error = 'invalid_request';
+    }
+    $ltimessagehint = json_decode($ltimessagehintenc);
+    $ok = $ok && isset($ltimessagehint->launchid);
+    if (!$ok) {
+        $error = 'invalid_request';
+        $desc = 'No launch id in LTI hint';
+    }
+    if ($ok) {
+        // Load the tool first, as its redirect URIs are needed to return any of the errors below.
+        // If the launch is not in the session (expired, replayed or forged hint) no config is loaded, and the
+        // request is refused below as there is no trusted redirect URI.
+        $launchid = $ltimessagehint->launchid;
+        if (isset($SESSION->$launchid)) {
+            [$courseid, $typeid, $id, $messagetype, $foruserid, $titleb64, $textb64] = explode(',', $SESSION->$launchid, 7);
+            $config = \core_ltix\types_helper::get_type_type_config($typeid);
+        } else {
+            $ok = false;
+            $error = 'invalid_request';
+            $desc = 'Unknown launch id in LTI hint';
+        }
+    }
+    if ($ok && ($scope !== 'openid')) {
+        $ok = false;
+        $error = 'invalid_scope';
+    }
+    if ($ok && ($responsetype !== 'id_token')) {
+        $ok = false;
+        $error = 'unsupported_response_type';
+    }
+    if ($ok) {
+        // The launch is single use. It is only consumed once the scope and response type checks have passed,
+        // so a tool that is sent invalid_scope or unsupported_response_type can retry with the same hints.
+        unset($SESSION->$launchid);
+        $ok = ($clientid === $config->lti_clientid);
+        if (!$ok) {
+            $error = 'unauthorized_client';
+        }
+    }
+    if ($ok && ($loginhint !== $USER->id)) {
+        $ok = false;
+        $error = 'access_denied';
+    }
+
+    // If we're unable to load up config; we cannot trust the redirect uri for POSTing to.
+    if (empty($config)) {
+        throw new moodle_exception('invalidrequest', 'error');
+    } else {
+        $uris = array_map("trim", explode("\n", $config->lti_redirectionuris));
+        if (!in_array($redirecturi, $uris)) {
+            throw new moodle_exception('invalidrequest', 'error');
+        }
+    }
+    if ($ok) {
+        if (isset($responsemode)) {
+            $ok = ($responsemode === 'form_post');
+            if (!$ok) {
+                $error = 'invalid_request';
+                $desc = 'Invalid response_mode';
+            }
+        } else {
+            $ok = false;
+            $error = 'invalid_request';
+            $desc = 'Missing response_mode';
+        }
+    }
+    if ($ok && !empty($prompt) && ($prompt !== 'none')) {
+        $ok = false;
+        $error = 'invalid_request';
+        $desc = 'Invalid prompt';
+    }
+
+    if ($ok) {
+        $course = $DB->get_record('course', array('id' => $courseid), '*', MUST_EXIST);
+        if ($id) {
+            $cm = get_coursemodule_from_id('lti', $id, 0, false, MUST_EXIST);
+            require_login($course, true, $cm);
+            // Fail closed: the user must be able to view this activity, whatever require_login() decided about visibility.
+            require_capability("mod/{$cm->modname}:view", \context_module::instance($cm->id));
+            $lti = $DB->get_record('lti', array('id' => $cm->instance), '*', MUST_EXIST);
+            $lti->cmid = $cm->id;
+            list($endpoint, $params) = \core_ltix\helper::get_launch_data($lti, $nonce, $messagetype, $foruserid);
+        } else {
+            require_login($course);
+            $context = context_course::instance($courseid);
+            require_capability('moodle/course:manageactivities', $context);
+            require_capability('mod/lti:addcoursetool', $context);
+            // Set the return URL. We send the launch container along to help us avoid frames-within-frames when the user returns.
+            $returnurlparams = [
+                'course' => $courseid,
+                'id' => $typeid,
+                'sesskey' => sesskey()
+            ];
+            $returnurl = new \moodle_url('/mod/lti/contentitem_return.php', $returnurlparams);
+            // Prepare the request.
+            $title = base64_decode($titleb64);
+            $text = base64_decode($textb64);
+            $request = \core_ltix\helper::build_content_item_selection_request($typeid, $course, $returnurl, $title, $text,
+                                                                [], [], false, true, false, false, false, $nonce);
+            $endpoint = $request->url;
+            $params = $request->params;
+        }
+    } else {
+        $params['error'] = $error;
+        if (!empty($desc)) {
+            $params['error_description'] = $desc;
+        }
+    }
+    if (isset($state)) {
+        $params['state'] = $state;
+    }
+    unset($SESSION->lti_message_hint);
+    $r = '<form action="' . $redirecturi . "\" name=\"ltiAuthForm\" id=\"ltiAuthForm\" " .
+         "method=\"post\" enctype=\"application/x-www-form-urlencoded\">\n";
+    if (!empty($params)) {
+        foreach ($params as $key => $value) {
+            $key = htmlspecialchars($key, ENT_COMPAT);
+            $value = htmlspecialchars($value, ENT_COMPAT);
+            $r .= "  <input type=\"hidden\" name=\"{$key}\" value=\"{$value}\"/>\n";
+        }
+    }
+    $r .= "</form>\n";
+    $r .= "<script type=\"text/javascript\">\n" .
+        "//<![CDATA[\n" .
+        "document.ltiAuthForm.submit();\n" .
+        "//]]>\n" .
+        "</script>\n";
+    echo $r;
+    }
+
+    /**
+     * Respond to the request for the platform public keys.
+     *
+     * This is the code of the mod_lti/certs.php endpoint, kept in one place so the endpoint can move without changing it.
+     */
+    public static function get_certs_endpoint() {
+        global $CFG, $DB, $PAGE, $USER, $SESSION, $OUTPUT;
+
+        @header('Content-Type: application/json; charset=utf-8');
+
+        echo json_encode(jwks_helper::get_jwks(), JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+    }
+
+    /**
+     * Respond to the access token request.
+     *
+     * This is the code of the mod_lti/token.php endpoint, kept in one place so the endpoint can move without changing it.
+     */
+    public static function get_token_endpoint() {
+        global $CFG, $DB, $PAGE, $USER, $SESSION, $OUTPUT;
+
+        $response = new \mod_lti\local\ltiservice\response();
+
+        $contenttype = isset($_SERVER['CONTENT_TYPE']) ? explode(';', $_SERVER['CONTENT_TYPE'], 2)[0] : '';
+
+        $ok = ($_SERVER['REQUEST_METHOD'] === 'POST') && ($contenttype === 'application/x-www-form-urlencoded');
+        $error = 'invalid_request';
+
+        $clientassertion = optional_param('client_assertion', '', PARAM_TEXT);
+        $clientassertiontype = optional_param('client_assertion_type', '', PARAM_TEXT);
+        $granttype = optional_param('grant_type', '', PARAM_TEXT);
+        $scope = optional_param('scope', '', PARAM_TEXT);
+
+        if ($ok) {
+            $ok = !empty($clientassertion) && !empty($clientassertiontype) &&
+                  !empty($granttype) && !empty($scope);
+    }
+
+    if ($ok) {
+        $ok = ($clientassertiontype === 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer') &&
+              ($granttype === 'client_credentials');
+        $error = 'unsupported_grant_type';
+    }
+
+    if ($ok) {
+        $parts = explode('.', $clientassertion);
+        $ok = (count($parts) === 3);
+        if ($ok) {
+            $payload = JWT::urlsafeB64Decode($parts[1]);
+            $claims = json_decode($payload, true);
+            $ok = !is_null($claims) && !empty($claims['sub']);
+        }
+        $error = 'invalid_request';
+    }
+
+    if ($ok) {
+        $tool = $DB->get_record('lti_types', array('clientid' => $claims['sub']));
+        if ($tool) {
+            try {
+                \core_ltix\oauth_helper::verify_jwt_signature($tool->id, $claims['sub'], $clientassertion);
+                $ok = true;
+            } catch (Exception $e) {
+                $error = $e->getMessage();
+                $ok = false;
+            }
+        } else {
+            $error = 'invalid_client';
+            $ok = false;
+        }
+    }
+
+    if ($ok) {
+        $scopes = array();
+        $requestedscopes = explode(' ', $scope);
+        $typeconfig = \core_ltix\helper::get_type_config($tool->id);
+        $permittedscopes = \core_ltix\helper::get_permitted_service_scopes($tool, $typeconfig);
+        $scopes = array_intersect($requestedscopes, $permittedscopes);
+        $ok = !empty($scopes);
+        $error = 'invalid_scope';
+    }
+
+    if ($ok) {
+        $token = \core_ltix\helper::new_access_token($tool->id, $scopes);
+        $expiry = LTI_ACCESS_TOKEN_LIFE;
+        $permittedscopes = implode(' ', $scopes);
+        $body = <<< EOD
+    {
+      "access_token" : "{$token->token}",
+      "token_type" : "Bearer",
+      "expires_in" : {$expiry},
+      "scope" : "{$permittedscopes}"
+    }
+    EOD;
+    } else {
+        $response->set_code(400);
+        $body = <<< EOD
+    {
+      "error" : "{$error}"
+    }
+    EOD;
+    }
+
+    $response->set_body($body);
+
+    $response->send();
+    }
+
+    /**
+     * Respond to a Basic Outcomes service request.
+     *
+     * This is the code of the mod_lti/service.php endpoint, kept in one place so the endpoint can move without changing it.
+     */
+    public static function get_service_endpoint() {
+        global $CFG, $DB, $PAGE, $USER, $SESSION, $OUTPUT;
+
+        $rawbody = file_get_contents("php://input");
+
+        $logrequests  = \core_ltix\helper::should_log_request($rawbody);
+        $errorhandler = new service_exception_handler($logrequests);
+
+        // Register our own error handler so we can always send valid XML response.
+        set_exception_handler(array($errorhandler, 'handle'));
+
+        if ($logrequests) {
+            \core_ltix\helper::log_request($rawbody);
+    }
+
+    $ok = true;
+    $type = null;
+    $toolproxy = false;
+
+    $consumerkey = oauth_helper::get_oauth_key_from_headers(null, array(basicoutcomes::SCOPE_BASIC_OUTCOMES));
+    if ($consumerkey === false) {
+        throw new Exception('Missing or invalid consumer key or access token.');
+    } else if (is_string($consumerkey)) {
+        $toolproxy = \core_ltix\helper::get_tool_proxy_from_guid($consumerkey);
+        if ($toolproxy !== false) {
+            $secrets = array($toolproxy->secret);
+        } else if (!empty($tool)) {
+            $secrets = array($typeconfig['password']);
+        } else {
+            $secrets = \core_ltix\helper::get_shared_secrets_by_key($consumerkey);
+        }
+        $sharedsecret = service_helper::verify_message($consumerkey, \core_ltix\helper::get_shared_secrets_by_key($consumerkey), $rawbody);
+        if ($sharedsecret === false) {
+            throw new Exception('Message signature not valid');
+        }
+    }
+
+    // TODO MDL-46023 Replace this code with a call to the new library.
+    $xml = simplexml_load_string($rawbody);
+    if (!$xml) {
+        throw new Exception('Invalid XML content');
+    }
+
+    $body = $xml->imsx_POXBody;
+    foreach ($body->children() as $child) {
+        $messagetype = $child->getName();
+    }
+
+    // We know more about the message, update error handler to send better errors.
+    $errorhandler->set_message_id(service_helper::parse_message_id($xml));
+    $errorhandler->set_message_type($messagetype);
+
+    switch ($messagetype) {
+        case 'replaceResultRequest':
+            $parsed = service_helper::parse_grade_replace_message($xml);
+
+            $ltiinstance = $DB->get_record('lti', array('id' => $parsed->instanceid));
+
+            if (!service_helper::accepts_grades($ltiinstance)) {
+                throw new Exception('Tool does not accept grades');
+            }
+
+            service_helper::verify_sourcedid($ltiinstance, $parsed);
+            service_helper::set_session_user($parsed->userid);
+
+            $gradestatus = service_helper::update_grade($ltiinstance, $parsed->userid, $parsed->launchid, $parsed->gradeval);
+
+            if (!$gradestatus) {
+                throw new Exception('Grade replace response');
+            }
+
+            $responsexml = service_helper::get_response_xml(
+                    'success',
+                    'Grade replace response',
+                    $parsed->messageid,
+                    'replaceResultResponse'
+            );
+
+            echo $responsexml->asXML();
+
+            break;
+
+        case 'readResultRequest':
+            $parsed = service_helper::parse_grade_read_message($xml);
+
+            $ltiinstance = $DB->get_record('lti', array('id' => $parsed->instanceid));
+
+            if (!service_helper::accepts_grades($ltiinstance)) {
+                throw new Exception('Tool does not accept grades');
+            }
+
+            // Getting the grade requires the context is set.
+            $context = context_course::instance($ltiinstance->course);
+            $PAGE->set_context($context);
+
+            service_helper::verify_sourcedid($ltiinstance, $parsed);
+
+            $grade = service_helper::read_grade($ltiinstance, $parsed->userid);
+
+            $responsexml = service_helper::get_response_xml(
+                    'success',  // Empty grade is also 'success'.
+                    'Result read',
+                    $parsed->messageid,
+                    'readResultResponse'
+            );
+
+            $node = $responsexml->imsx_POXBody->readResultResponse;
+            $node = $node->addChild('result')->addChild('resultScore');
+            $node->addChild('language', 'en');
+            $node->addChild('textString', isset($grade) ? $grade : '');
+
+            echo $responsexml->asXML();
+
+            break;
+
+        case 'deleteResultRequest':
+            $parsed = service_helper::parse_grade_delete_message($xml);
+
+            $ltiinstance = $DB->get_record('lti', array('id' => $parsed->instanceid));
+
+            if (!service_helper::accepts_grades($ltiinstance)) {
+                throw new Exception('Tool does not accept grades');
+            }
+
+            service_helper::verify_sourcedid($ltiinstance, $parsed);
+            service_helper::set_session_user($parsed->userid);
+
+            $gradestatus = service_helper::delete_grade($ltiinstance, $parsed->userid);
+
+            if (!$gradestatus) {
+                throw new Exception('Grade delete request');
+            }
+
+            $responsexml = service_helper::get_response_xml(
+                    'success',
+                    'Grade delete request',
+                    $parsed->messageid,
+                    'deleteResultResponse'
+            );
+
+            echo $responsexml->asXML();
+
+            break;
+
+        default:
+            // Fire an event if we get a web service request which we don't support directly.
+            // This will allow others to extend the LTI services, which I expect to be a common
+            // use case, at least until the spec matures.
+            $data = new stdClass();
+            $data->body = $rawbody;
+            $data->xml = $xml;
+            $data->messageid = service_helper::parse_message_id($xml);
+            $data->messagetype = $messagetype;
+            $data->consumerkey = $consumerkey;
+            $data->sharedsecret = $sharedsecret;
+            $eventdata = array();
+            $eventdata['other'] = array();
+            $eventdata['other']['messageid'] = $data->messageid;
+            $eventdata['other']['messagetype'] = $messagetype;
+            $eventdata['other']['consumerkey'] = $consumerkey;
+
+            // Before firing the event, allow subplugins a chance to handle.
+            if (core_ltix\local\ltiservice\service_helper::extend_lti_services($data)) {
+                break;
+            }
+
+            // If an event handler handles the web service, it should set this global to true
+            // So this code knows whether to send an "operation not supported" or not.
+            global $ltiwebservicehandled;
+            $ltiwebservicehandled = false;
+
+            try {
+                $event = \core_ltix\event\unknown_service_api_called::create($eventdata);
+                $event->set_message_data($data);
+                $event->trigger();
+            } catch (Exception $e) {
+                $ltiwebservicehandled = false;
+            }
+
+            if (!$ltiwebservicehandled) {
+                $responsexml = service_helper::get_response_xml(
+                    'unsupported',
+                    'unsupported',
+                     service_helper::parse_message_id($xml),
+                     $messagetype
+                );
+
+                echo $responsexml->asXML();
+            }
+
+            break;
+    }
+    }
+
+    /**
+     * Respond to a request to an LTI service.
+     *
+     * This is the code of the mod_lti/services.php endpoint, kept in one place so the endpoint can move without changing it.
+     */
+    public static function get_services_endpoint() {
+        global $CFG, $DB, $PAGE, $USER, $SESSION, $OUTPUT;
+
+        $response = new \mod_lti\local\ltiservice\response();
+
+        $isget = $response->get_request_method() === mod_lti\local\ltiservice\resource_base::HTTP_GET;
+        $isdelete = $response->get_request_method() === mod_lti\local\ltiservice\resource_base::HTTP_DELETE;
+
+        if ($isget) {
+            $response->set_accept(isset($_SERVER['HTTP_ACCEPT']) ? $_SERVER['HTTP_ACCEPT'] : '');
+        } else {
+            $response->set_content_type(isset($_SERVER['CONTENT_TYPE']) ? explode(';', $_SERVER['CONTENT_TYPE'], 2)[0] : '');
+    }
+
+    $ok = false;
+    $path = isset($_SERVER['PATH_INFO']) ? $_SERVER['PATH_INFO'] : '';
+
+    $accept = $response->get_accept();
+    $contenttype = $response->get_content_type();
+
+    $services = \core_ltix\helper::get_services();
+    foreach ($services as $service) {
+        $resources = $service->get_resources();
+        foreach ($resources as $resource) {
+            if (($isget && !empty($accept) && (strpos($accept, '*/*') === false) &&
+                 !in_array($accept, $resource->get_formats())) ||
+                ((!$isget && !$isdelete) && !in_array($contenttype, $resource->get_formats()))) {
+                continue;
+            }
+            $template = $resource->get_template();
+            $template = preg_replace('/{config_type}/', '(toolproxy|tool)', $template);
+            $template = preg_replace('/\{[a-zA-Z_]+\}/', '[^/]+', $template);
+            $template = preg_replace('/\(([0-9a-zA-Z_\-,\/]+)\)/', '(\\1|)', $template);
+            $template = str_replace('/', '\/', $template);
+            if (preg_match("/^{$template}$/", $path) === 1) {
+                $ok = true;
+                break 2;
+            }
+        }
+    }
+    if (!$ok) {
+        $response->set_code(400);
+        $response->set_reason("No handler found for {$path} {$accept} {$contenttype}");
+    } else {
+        $body = file_get_contents('php://input');
+        $response->set_request_data($body);
+        if (in_array($response->get_request_method(), $resource->get_methods())) {
+            $resource->execute($response);
+        } else {
+            $response->set_code(405);
+        }
+    }
+    $response->send();
     }
 }
