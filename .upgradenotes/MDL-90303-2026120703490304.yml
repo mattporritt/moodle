@@ -1,0 +1,18 @@
+issueNumber: MDL-90303
+notes:
+  core_ltix:
+    - message: >-
+        The LTI tool, tool type, tool proxy and service helper functions moved
+        from mod_lti to the core_ltix\helper and
+        core_ltix\local\ltiservice\service_helper classes. The LTI external
+        functions moved to core_ltix\external, one class per function, and are
+        registered as core_ltix_* web service functions. The LTI 1.3 auth,
+        certs, token, service and services endpoint code is in core_ltix\helper
+        and the mod_lti scripts call it. The mod/lti:view check in the LTI 1.3
+        auth logic is replaced by a check of the view capability of the
+        activity's own module. The tool type edit form moved from
+        mod_lti_edit_types_form to core_ltix\form\edit_types and has no
+        deprecated stub. The unknown_service_api_called event and the service
+        exception handler moved to core_ltix. The LTI strings used by the moved code moved from mod_lti to
+        core_ltix.
+      type: changed
