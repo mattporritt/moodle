@@ -44,26 +44,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' or ($_SERVER['REQUEST_METHOD'] === 'GE
         // Registers tool.
         try {
             $tokenres = registration_helper::get()->validate_registration_token(trim(substr($authheader, 7)));
-            $type = new stdClass();
-            $type->state = LTI_TOOL_STATE_PENDING;
-            if (array_key_exists('type', $tokenres)) {
-                $type = $tokenres['type'];
-            }
+            // The existing tool type for an update or a GET, null for a new registration.
+            $existingtype = registration_helper::get()->get_existing_registration_type($tokenres);
             if ($doregister) {
                 $registrationpayload = json_decode(file_get_contents('php://input'), true);
                 $config = registration_helper::get()->registration_to_config($registrationpayload, $tokenres['clientid']);
-                if (!empty($type->id)) {
-                    lti_update_type($type, clone $config);
-                    $typeid = $type->id;
+                if ($existingtype) {
+                    lti_update_type($existingtype, clone $config);
+                    $typeid = $existingtype->id;
                 } else {
+                    $type = new stdClass();
+                    $type->state = LTI_TOOL_STATE_PENDING;
                     $typeid = lti_add_type($type, clone $config);
                 }
                 header('Content-Type: application/json; charset=utf-8');
                 $message = json_encode(registration_helper::get()->config_to_registration((object)$config, $typeid));
-            } else if ($type) {
-                $config = lti_get_type_config($type->id);
+            } else if ($existingtype) {
+                $config = lti_get_type_config($existingtype->id);
                 header('Content-Type: application/json; charset=utf-8');
-                $message = json_encode(registration_helper::get()->config_to_registration((object)$config, $type->id, $type));
+                $message = json_encode(
+                    registration_helper::get()->config_to_registration((object)$config, $existingtype->id, $existingtype)
+                );
             } else {
                 $code = 404;
                 $message = "No registration found.";

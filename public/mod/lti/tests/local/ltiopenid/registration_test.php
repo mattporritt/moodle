@@ -432,4 +432,80 @@ EOD;
         $this->assertFalse(in_array('given_name', $lti['claims']));
         $this->assertFalse(in_array('name', $lti['claims']));
     }
+
+    /**
+     * Mint a registration token the same way startltiadvregistration.php does.
+     *
+     * @param string $sub Token subject, a client id or a tool type id.
+     * @param string $scope Token scope.
+     * @return string The signed token.
+     */
+    private function mint_registration_token(string $sub, string $scope): string {
+        $now = time();
+        $privatekey = jwks_helper::get_private_key();
+        return \Firebase\JWT\JWT::encode(
+            ['sub' => $sub, 'scope' => $scope, 'iat' => $now, 'exp' => $now + HOURSECS],
+            $privatekey['key'],
+            'RS256',
+            $privatekey['kid']
+        );
+    }
+
+    /**
+     * A new registration token resolves to no existing tool type, so the endpoint
+     * takes the add path (POST) and returns 404 (GET) without touching $type->id.
+     *
+     * @covers \mod_lti\local\ltiopenid\registration_helper::get_existing_registration_type
+     */
+    public function test_get_existing_registration_type_new_registration(): void {
+        $this->resetAfterTest();
+        $helper = registration_helper::get();
+        $token = $this->mint_registration_token(
+            $helper->new_clientid(),
+            registration_helper::REG_TOKEN_OP_NEW_REG
+        );
+
+        $tokenres = $helper->validate_registration_token($token);
+
+        $this->assertArrayNotHasKey('type', $tokenres);
+        $this->assertNull($helper->get_existing_registration_type($tokenres));
+    }
+
+    /**
+     * An update token resolves to the existing tool type, so the endpoint takes
+     * the update path (POST) and returns the registration (GET).
+     *
+     * @covers \mod_lti\local\ltiopenid\registration_helper::get_existing_registration_type
+     */
+    public function test_get_existing_registration_type_update_registration(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $helper = registration_helper::get();
+        $typeid = $this->getDataGenerator()->get_plugin_generator('mod_lti')->create_tool_types([
+            'name' => 'Update registration tool',
+            'baseurl' => 'https://example.com/tool',
+            'ltiversion' => 'LTI-1p3',
+        ]);
+        $token = $this->mint_registration_token(
+            (string) $typeid,
+            registration_helper::REG_TOKEN_OP_UPDATE_REG
+        );
+
+        $tokenres = $helper->validate_registration_token($token);
+        $type = $helper->get_existing_registration_type($tokenres);
+
+        $this->assertNotNull($type);
+        $this->assertEquals($typeid, $type->id);
+    }
+
+    /**
+     * Anything without a tool type id counts as a new registration.
+     *
+     * @covers \mod_lti\local\ltiopenid\registration_helper::get_existing_registration_type
+     */
+    public function test_get_existing_registration_type_empty_type(): void {
+        $helper = registration_helper::get();
+        $this->assertNull($helper->get_existing_registration_type([]));
+        $this->assertNull($helper->get_existing_registration_type(['type' => new \stdClass()]));
+    }
 }

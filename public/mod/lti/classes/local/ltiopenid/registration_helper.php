@@ -398,6 +398,21 @@ class registration_helper {
     }
 
     /**
+     * Returns the existing tool type a validated registration token refers to.
+     *
+     * A token for a new registration carries no tool type, so this returns null.
+     *
+     * @param array $tokenres Result of {@see self::validate_registration_token()}.
+     * @return \stdClass|null The existing tool type, or null for a new registration.
+     */
+    public function get_existing_registration_type(array $tokenres): ?\stdClass {
+        if (!empty($tokenres['type']->id)) {
+            return $tokenres['type'];
+        }
+        return null;
+    }
+
+    /**
      * Initializes an array with the scopes for services supported by the LTI module
      *
      * @return array List of scopes
