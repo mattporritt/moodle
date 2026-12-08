@@ -184,6 +184,33 @@ final class tool_proxy_test extends \advanced_testcase {
     }
 
     /**
+     * Provide the directories that serve the service endpoints, the new one and the old one.
+     *
+     * @return \Generator
+     */
+    public static function endpoint_dir_provider(): \Generator {
+        yield from self::lti_endpoint_dir_provider();
+    }
+
+    /**
+     * A tool proxy is accepted at the new endpoint and at the old one that tools registered with earlier still call.
+     *
+     * @param string $dir the directory of the endpoint script.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('endpoint_dir_provider')]
+    public function test_a_tool_proxy_is_accepted_at_each_url(string $dir): void {
+        $this->resetAfterTest();
+        $this->ltiendpointdir = $dir;
+        $this->start_registration();
+
+        $response = $this->post($this->tool_proxy());
+
+        $this->assertSame(201, $response->get_code());
+        $this->assertSame(LTI_TOOL_PROXY_STATE_ACCEPTED, (int) $this->stored_registration()->state);
+        $this->assertCount(1, $this->tools_of_registration());
+    }
+
+    /**
      * Once accepted, the tool proxy signs its calls with the secret it chose, and not the registration secret.
      */
     public function test_the_secret_the_tool_chose_replaces_the_registration_secret(): void {

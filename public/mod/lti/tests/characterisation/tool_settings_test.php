@@ -218,6 +218,33 @@ final class tool_settings_test extends \advanced_testcase {
     }
 
     /**
+     * Provide the directories that serve the service endpoints, the new one and the old one.
+     *
+     * @return \Generator
+     */
+    public static function endpoint_dir_provider(): \Generator {
+        yield from self::lti_endpoint_dir_provider();
+    }
+
+    /**
+     * A tool proxy writes and reads its settings at the new endpoint and at the old one, signing the URL it calls.
+     *
+     * @param string $dir the directory of the endpoint script.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('endpoint_dir_provider')]
+    public function test_settings_are_written_and_read_at_each_url(string $dir): void {
+        $this->resetAfterTest();
+        $this->ltiendpointdir = $dir;
+        $this->create_course_and_activity(true);
+
+        $settings = ['colour' => 'blue'];
+        $this->assertSame(200, $this->call('system', 'PUT', self::SIMPLE, json_encode($settings))->get_code());
+        $response = $this->call('system', 'GET', self::SIMPLE);
+        $this->assertSame(200, $response->get_code());
+        $this->assertSame($settings, json_decode($response->get_body(), true));
+    }
+
+    /**
      * A write at one level does not change the other levels.
      */
     public function test_a_write_changes_only_its_own_level(): void {
