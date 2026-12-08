@@ -18,8 +18,7 @@
  * LTI service plugin info.
  *
  * @package    core
- * @copyright  2014 Vital Source Technologies http://vitalsource.com
- * @author     Stephen Vickers
+ * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 namespace core\plugininfo;
@@ -28,15 +27,15 @@ namespace core\plugininfo;
  * The core\plugininfo\ltixservice class.
  *
  * @package    core
- * @since      Moodle 2.8
- * @copyright  2014 Vital Source Technologies http://vitalsource.com
+ * @since      Moodle 6.0
+ * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class ltixservice extends base {
     /**
      * Should there be a way to uninstall the plugin via the administration UI?
      *
-     * Uninstallation is not allowed for core subplugins.
+     * Uninstallation is not allowed for the standard LTI service plugins.
      *
      * @return boolean
      */

@@ -581,6 +581,10 @@ class oauth_helper {
      * @throws ExpiredException             Provided JWT has since expired, as defined by the 'exp' claim
      */
     public static function verify_with_keyset($jwtparam, $keyseturl, $clientid) {
+        global $CFG;
+        // Endpoints such as token.php do not load filelib.php, and a cold keyset cache needs download_file_content().
+        require_once($CFG->libdir . '/filelib.php');
+
         // Attempts to retrieve cached keyset.
         $cache = cache::make('core', 'ltix_keyset');
         $keyset = $cache->get($clientid);

@@ -484,6 +484,37 @@ final class oauth_helper_test extends \advanced_testcase {
     }
 
     /**
+     * A token request with a cold keyset cache downloads the tool's keyset, verifies the JWT with it and caches the keyset.
+     *
+     * The download needs filelib.php, which endpoints such as mod/lti/token.php do not load, so verify_with_keyset() loads it
+     * itself. PHPUnit has filelib.php loaded already, so this test cannot see the include go missing: the check for that is a
+     * request to token.php with a cold cache.
+     */
+    public function test_verify_with_keyset_with_a_cold_cache(): void {
+        $this->resetAfterTest();
+
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        $details = openssl_pkey_get_details($key);
+        openssl_pkey_export($key, $privatekey);
+        $base64url = fn(string $data): string => rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+        $keyset = json_encode(['keys' => [[
+            'kty' => 'RSA', 'alg' => 'RS256', 'use' => 'sig', 'kid' => 'cold-cache-key',
+            'n' => $base64url($details['rsa']['n']), 'e' => $base64url($details['rsa']['e']),
+        ]]]);
+        $jwt = \Firebase\JWT\JWT::encode(['iss' => 'cold-client', 'iat' => time()], $privatekey, 'RS256', 'cold-cache-key');
+
+        $cache = \cache::make('core', 'ltix_keyset');
+        $cache->delete('cold-client');
+        $this->assertFalse($cache->get('cold-client'));
+
+        \curl::mock_response($keyset);
+        $payload = oauth_helper::verify_with_keyset($jwt, 'https://tool.example.com/jwks', 'cold-client');
+
+        $this->assertSame('cold-client', $payload->iss);
+        $this->assertSame($keyset, $cache->get('cold-client'));
+    }
+
+    /**
      * Test oauth_helper::verify_jwt_signature().
      */
     public function test_verify_jwt_signature(): void {
