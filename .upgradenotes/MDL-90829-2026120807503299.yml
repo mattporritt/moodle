@@ -1,0 +1,10 @@
+issueNumber: MDL-90829
+notes:
+  core_ltix:
+    - message: >-
+        The ltisource plugin type of mod_lti is deprecated in favour of the new
+        ltixsource plugin type in core. Plugins of the old type still work for
+        now, with a debugging notice. Move them to ltixsource: the plugin
+        directory goes to ltix/source and the component name changes from
+        ltisource_NAME to ltixsource_NAME.
+      type: deprecated
