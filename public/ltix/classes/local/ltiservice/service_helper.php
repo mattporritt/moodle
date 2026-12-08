@@ -21,6 +21,7 @@ use SimpleXMLElement;
 use Exception;
 use coding_exception;
 use core_ltix\helper;
+use core_ltix\local\legacy_plugin_helper;
 use core_ltix\oauth_helper;
 
 /**
@@ -347,22 +348,26 @@ class service_helper {
     }
 
     /**
-     * Extend the LTI services through the ltixsource plugins
+     * Extend the LTI services through the ltixsource plugins, and the deprecated ltisource plugins.
      *
      * @param stdClass $data LTI request data
      * @return bool
      * @throws coding_exception
      */
     public static function extend_lti_services($data) {
-        $plugins = get_plugin_list_with_function('ltixsource', $data->messagetype);
+        $plugins = [];
+        foreach (legacy_plugin_helper::get_plugins('ltixsource', 'ltisource') as $component) {
+            if (component_callback_exists($component, $data->messagetype)) {
+                $plugins[] = $component;
+            }
+        }
         if (!empty($plugins)) {
             // There can only be one.
             if (count($plugins) > 1) {
                 throw new coding_exception('More than one ltixsource plugin handler found');
             }
             $data->xml = new SimpleXMLElement($data->body);
-            $callback = current($plugins);
-            call_user_func($callback, $data);
+            component_callback($plugins[0], $data->messagetype, [$data]);
 
             return true;
         }

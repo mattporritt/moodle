@@ -313,7 +313,7 @@ class mod_lti_mod_form extends moodleform_mod {
         global $CFG, $PAGE, $OUTPUT, $COURSE;
 
         if ($this->type) {
-            component_callback("ltisource_$this->type", 'add_instance_hook');
+            \core_ltix\helper::call_add_instance_hook($this->type);
         }
 
         // Determine whether this tool instance is a manually configure instance (now deprecated).
