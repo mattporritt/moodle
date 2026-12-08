@@ -148,7 +148,9 @@ trait characterisation_trait {
      * @return array the key and value to add to the tool configuration.
      */
     protected function lti_service_setting(string $setting, int $value): array {
-        return ["ltiservice_{$setting}" => $value];
+        // The gradebookservices setting keeps its old prefix until that service moves (step 7).
+        $prefix = $setting === 'gradesynchronization' ? 'ltiservice_' : 'ltixservice_';
+        return ["{$prefix}{$setting}" => $value];
     }
 
     /**
@@ -264,7 +266,8 @@ trait characterisation_trait {
      */
     protected function lti_sessionless_endpoint_scripts(): array {
         return [
-            'mod/lti/service.php', 'mod/lti/services.php', 'mod/lti/token.php', 'mod/lti/certs.php',
+            'mod/lti/service.php', 'mod/lti/services.php', 'ltix/service.php', 'ltix/services.php',
+            'mod/lti/token.php', 'mod/lti/certs.php',
             'mod/lti/openid-configuration.php', 'mod/lti/openid-registration.php',
         ];
     }
@@ -585,7 +588,7 @@ trait characterisation_trait {
      * @return string the fully qualified class name, without a leading backslash.
      */
     protected static function lti_service_class(string $plugin, ?string $class = null): string {
-        return 'ltiservice_' . $plugin . '\\local\\service\\' . ($class ?? $plugin);
+        return self::lti_service_plugin_type($plugin) . '_' . $plugin . '\\local\\service\\' . ($class ?? $plugin);
     }
 
     /**
@@ -596,7 +599,17 @@ trait characterisation_trait {
      * @return string the fully qualified class name, without a leading backslash.
      */
     protected static function lti_service_resource_class(string $plugin, string $resource): string {
-        return 'ltiservice_' . $plugin . '\\local\\resources\\' . $resource;
+        return self::lti_service_plugin_type($plugin) . '_' . $plugin . '\\local\\resources\\' . $resource;
+    }
+
+    /**
+     * The plugin type of an LTI service plugin. gradebookservices is the only one still of the old type (step 7).
+     *
+     * @param string $plugin the service plugin, e.g. 'memberships' or 'gradebookservices'.
+     * @return string the plugin type.
+     */
+    private static function lti_service_plugin_type(string $plugin): string {
+        return $plugin === 'gradebookservices' ? 'ltiservice' : 'ltixservice';
     }
 
     /**

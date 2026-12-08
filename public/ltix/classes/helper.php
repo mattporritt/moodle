@@ -36,7 +36,7 @@ use moodle_exception;
 use coding_exception;
 use moodle_url;
 use stdClass;
-use ltiservice_basicoutcomes\local\service\basicoutcomes;
+use ltixservice_basicoutcomes\local\service\basicoutcomes;
 use core_ltix\service_exception_handler;
 use core_ltix\oauth_helper;
 use core_ltix\local\ltiservice\service_helper;
@@ -1540,7 +1540,7 @@ class helper {
                     $record->value = $value;
                     self::update_config($record);
                 }
-                if (substr($key, 0, 11) == 'ltiservice_' && !is_null($value)) {
+                if ((substr($key, 0, 11) == 'ltiservice_' || substr($key, 0, 12) == 'ltixservice_') && !is_null($value)) {
                     $record = new \StdClass();
                     $record->typeid = $type->id;
                     $record->name = $key;
@@ -1726,7 +1726,7 @@ class helper {
                 if (!is_null($value)) {
                     if (substr($key, 0, 4) === 'lti_') {
                         $fieldname = substr($key, 4);
-                    } else if (substr($key, 0, 11) !== 'ltiservice_') {
+                    } else if (substr($key, 0, 11) !== 'ltiservice_' && substr($key, 0, 12) !== 'ltixservice_') {
                         continue;
                     } else {
                         $fieldname = $key;
@@ -1915,7 +1915,7 @@ class helper {
 
         // Get the parameters from the LTI services.
         foreach ($config as $name => $value) {
-            if (strpos($name, 'ltiservice_') === 0) {
+            if (strpos($name, 'ltiservice_') === 0 || strpos($name, 'ltixservice_') === 0) {
                 $type->{$name} = $config[$name];
             }
         }
@@ -2592,7 +2592,7 @@ class helper {
             $requestparams['lis_result_sourcedid'] = $sourcedid;
 
             // Add outcome service URL.
-            $serviceurl = new \moodle_url('/mod/lti/service.php');
+            $serviceurl = new \moodle_url('/ltix/service.php');
             $serviceurl = $serviceurl->out();
 
             $forcessl = false;
@@ -3732,9 +3732,13 @@ class helper {
     public static function get_service_by_name($servicename) {
 
         $service = false;
-        $classname = "\\ltiservice_{$servicename}\\local\\service\\{$servicename}";
-        if (class_exists($classname)) {
-            $service = new $classname();
+        // Services of the old plugin type are still looked up until they have all moved.
+        foreach (['ltixservice', 'ltiservice'] as $type) {
+            $classname = "\\{$type}_{$servicename}\\local\\service\\{$servicename}";
+            if (class_exists($classname)) {
+                $service = new $classname();
+                break;
+            }
         }
 
         return $service;
