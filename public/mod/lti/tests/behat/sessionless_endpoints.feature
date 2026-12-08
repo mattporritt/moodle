@@ -15,3 +15,5 @@ Feature: LTI endpoints called by other servers do not start a session
       | mod/lti/token.php                 | 400    | text/html        |
       | mod/lti/service.php               | 200    | text/html        |
       | mod/lti/openid-registration.php   | 401    | text/html        |
+      | ltix/services.php                 | 405    | application/json |
+      | ltix/service.php                  | 200    | text/html        |

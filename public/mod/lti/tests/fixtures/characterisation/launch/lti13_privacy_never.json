@@ -3,7 +3,7 @@
     "params": {
         "aud": "characterisation-client",
         "https://purl.imsglobal.org/spec/lti-bo/claim/basicoutcome": {
-            "lis_outcome_service_url": "{{wwwroot}}/mod/lti/service.php",
+            "lis_outcome_service_url": "{{wwwroot}}/ltix/service.php",
             "lis_result_sourcedid": {
                 "data": {
                     "instanceid": "{{instance}}",

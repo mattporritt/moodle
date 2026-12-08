@@ -1467,10 +1467,10 @@ final class helper_test extends lti_testcase {
             "plain=\$Person.name.full";
         $values = helper::split_custom_parameters(null, null, $params, $custom, false);
 
-        $this->assertStringContainsString('/mod/lti/services.php/', $values['custom_svc']);
+        $this->assertStringContainsString('/ltix/services.php/', $values['custom_svc']);
         $this->assertStringContainsString('/memberships', $values['custom_svc']);
         $this->assertStringNotContainsString('$ToolProxyBinding', $values['custom_svc']);
-        $this->assertStringContainsString('/mod/lti/services.php/', $values['custom_settings']);
+        $this->assertStringContainsString('/ltix/services.php/', $values['custom_settings']);
         $this->assertStringNotContainsString('$ToolProxyBinding', $values['custom_settings']);
         $this->assertSame(fullname($USER), $values['custom_plain']);
     }

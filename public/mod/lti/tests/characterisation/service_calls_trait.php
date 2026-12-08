@@ -26,7 +26,8 @@ require_once($CFG->dirroot . '/mod/lti/servicelib.php');
  *
  * Next to {@see characterisation_trait}, which calls with a bearer token. A slice that moves the services changes the
  * names in this file only:
- *  - /mod/lti/service.php and /mod/lti/services.php => /ltix/service.php and /ltix/services.php (step 6, MDL-90827)
+ *  - /mod/lti/service.php and /mod/lti/services.php => /ltix/service.php and /ltix/services.php (done in step 6, MDL-90827;
+ *    the old URLs stay served in place)
  *  - servicelib.php, required below                 => its core_ltix replacement (step 6, MDL-90827)
  *  - lti_build_sourcedid()                         => \core_ltix\helper::build_sourcedid() (step 5, MDL-90303)
  *
@@ -57,7 +58,7 @@ trait service_calls_trait {
      * @return string
      */
     protected function lti_basic_outcomes_script(): string {
-        return '/mod/lti/service.php';
+        return '/ltix/service.php';
     }
 
     /**
@@ -66,7 +67,7 @@ trait service_calls_trait {
      * @return string
      */
     protected function lti_services_script(): string {
-        return '/mod/lti/services.php';
+        return '/ltix/services.php';
     }
 
     /**

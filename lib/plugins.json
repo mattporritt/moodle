@@ -249,14 +249,15 @@
             "standard"
         ],
         "ltiservice": [
+            "gradebookservices"
+        ],
+        "ltixservice": [
             "basicoutcomes",
-            "gradebookservices",
             "memberships",
             "profile",
             "toolproxy",
             "toolsettings"
         ],
-        "ltixservice": [],
         "media": [
             "html5audio",
             "html5video",
@@ -619,6 +620,13 @@
         ],
         "logstore": [
             "legacy"
+        ],
+        "ltiservice": [
+            "basicoutcomes",
+            "memberships",
+            "profile",
+            "toolproxy",
+            "toolsettings"
         ],
         "media": [
             "swf"
