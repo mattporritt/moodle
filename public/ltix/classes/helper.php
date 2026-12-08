@@ -20,6 +20,7 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->dirroot . '/ltix/constants.php');
 
+use core_ltix\local\legacy_plugin_helper;
 use core_ltix\local\ltiopenid\registration_helper;
 use core_component;
 use core_text;
@@ -2193,6 +2194,22 @@ class helper {
     }
 
     /**
+     * Call the add instance hook of the LTI source plugin for a tool type, when the plugin has one.
+     *
+     * Plugins of the ltixsource type are used first, then plugins of the deprecated ltisource type.
+     *
+     * @param string $type The plugin name, as given when adding the activity.
+     */
+    public static function call_add_instance_hook(string $type): void {
+        foreach (legacy_plugin_helper::get_plugins('ltixsource', 'ltisource') as $component) {
+            [, $name] = explode('_', $component, 2);
+            if ($name === $type) {
+                component_callback($component, 'add_instance_hook');
+            }
+        }
+    }
+
+    /**
      * Return the launch data required for opening the external tool.
      *
      * @param  stdClass $instance the external tool activity settings
@@ -2362,10 +2379,9 @@ class helper {
         }
 
         // Allow request params to be updated by sub-plugins.
-        $plugins = core_component::get_plugin_list('ltixsource');
-        foreach (array_keys($plugins) as $plugin) {
+        foreach (legacy_plugin_helper::get_plugins('ltixsource', 'ltisource') as $component) {
             $pluginparams = component_callback(
-                'ltixsource_' . $plugin,
+                $component,
                 'before_launch',
                 [$instance, $endpoint, $requestparams],
                 []
@@ -2903,10 +2919,9 @@ class helper {
         }
 
         // Allow request params to be updated by sub-plugins.
-        $plugins = core_component::get_plugin_list('ltixsource');
-        foreach (array_keys($plugins) as $plugin) {
+        foreach (legacy_plugin_helper::get_plugins('ltixsource', 'ltisource') as $component) {
             $pluginparams = component_callback(
-                'ltixsource_' . $plugin,
+                $component,
                 'before_launch',
                 [$instance, $toolurlout, $requestparams],
                 []
