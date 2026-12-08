@@ -26,7 +26,7 @@
 namespace ltiservice_gradebookservices\local\resources;
 
 use ltiservice_gradebookservices\local\service\gradebookservices;
-use mod_lti\local\ltiservice\resource_base;
+use core_ltix\local\ltiservice\resource_base;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -59,7 +59,7 @@ class scores extends resource_base {
     /**
      * Execute the request for this resource.
      *
-     * @param \mod_lti\local\ltiservice\response $response  Response object for this request.
+     * @param \core_ltix\local\ltiservice\response $response  Response object for this request.
      */
     public function execute($response) {
         global $CFG, $DB;
@@ -161,7 +161,7 @@ class scores extends resource_base {
     /**
      * Generate the JSON for a POST request.
      *
-     * @param \mod_lti\local\ltiservice\response $response Response object for this request.
+     * @param \core_ltix\local\ltiservice\response $response Response object for this request.
      * @param string $body POST body
      * @param object $item Grade item instance
      * @param string $contextid

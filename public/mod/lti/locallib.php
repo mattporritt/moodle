@@ -1792,7 +1792,7 @@ function lti_get_services() {
  * @deprecated since Moodle 6.0
  * @param string $servicename Name of service
  *
- * @return bool|\mod_lti\local\ltiservice\service_base Service
+ * @return bool|\core_ltix\local\ltiservice\service_base Service
  */
 #[\core\attribute\deprecated(
     since: '6.0',
@@ -1808,10 +1808,10 @@ function lti_get_service_by_name($servicename) {
  * Finds a service by id
  *
  * @deprecated since Moodle 6.0
- * @param \mod_lti\local\ltiservice\service_base[] $services Array of services
+ * @param \core_ltix\local\ltiservice\service_base[] $services Array of services
  * @param string $resourceid  ID of resource
  *
- * @return mod_lti\local\ltiservice\service_base Service
+ * @return core_ltix\local\ltiservice\service_base Service
  */
 #[\core\attribute\deprecated(
     since: '6.0',

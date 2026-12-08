@@ -34,12 +34,12 @@ defined('MOODLE_INTERNAL') || die();
  * @copyright  2019 Stephen Vickers
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class basicoutcomes extends \mod_lti\local\ltiservice\resource_base {
+class basicoutcomes extends \core_ltix\local\ltiservice\resource_base {
 
     /**
      * Class constructor.
      *
-     * @param \mod_lti\local\ltiservice\service_base $service Service instance
+     * @param \core_ltix\local\ltiservice\service_base $service Service instance
      */
     public function __construct($service) {
 
@@ -66,7 +66,7 @@ class basicoutcomes extends \mod_lti\local\ltiservice\resource_base {
     /**
      * Execute the request for this resource.
      *
-     * @param \mod_lti\local\ltiservice\response $response  Response object for this request.
+     * @param \core_ltix\local\ltiservice\response $response  Response object for this request.
      */
     public function execute($response) {
         // Should never be called as the endpoint sends requests to the LTI 1 service endpoint.

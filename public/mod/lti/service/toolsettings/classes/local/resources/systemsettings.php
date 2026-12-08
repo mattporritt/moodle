@@ -27,7 +27,7 @@
 namespace ltiservice_toolsettings\local\resources;
 
 use ltiservice_toolsettings\local\service\toolsettings;
-use mod_lti\local\ltiservice\resource_base;
+use core_ltix\local\ltiservice\resource_base;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -44,7 +44,7 @@ class systemsettings extends resource_base {
     /**
      * Class constructor.
      *
-     * @param \mod_lti\local\ltiservice\service_base $service Service instance
+     * @param \core_ltix\local\ltiservice\service_base $service Service instance
      */
     public function __construct($service) {
 
@@ -62,7 +62,7 @@ class systemsettings extends resource_base {
     /**
      * Execute the request for this resource.
      *
-     * @param \mod_lti\local\ltiservice\response $response  Response object for this request.
+     * @param \core_ltix\local\ltiservice\response $response  Response object for this request.
      */
     public function execute($response) {
 

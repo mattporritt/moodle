@@ -26,7 +26,7 @@
 
 namespace ltiservice_profile\local\resources;
 
-use \mod_lti\local\ltiservice\service_base;
+use \core_ltix\local\ltiservice\service_base;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -38,7 +38,7 @@ defined('MOODLE_INTERNAL') || die();
  * @copyright  2014 Vital Source Technologies http://vitalsource.com
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class profile extends \mod_lti\local\ltiservice\resource_base {
+class profile extends \core_ltix\local\ltiservice\resource_base {
 
     /**
      * Class constructor.
@@ -76,7 +76,7 @@ class profile extends \mod_lti\local\ltiservice\resource_base {
     /**
      * Execute the request for this resource.
      *
-     * @param \mod_lti\local\ltiservice\response $response  Response object for this request.
+     * @param \core_ltix\local\ltiservice\response $response  Response object for this request.
      */
     public function execute($response) {
         global $CFG;

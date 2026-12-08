@@ -59,7 +59,7 @@ final class lineitem_test extends \advanced_testcase {
 
         $this->set_server_for_put($course, $typeid, $lineitem);
 
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         $linkid = $linkid === 'othercourse' ? (string)$other->id : $linkid;
         unset($lineitem->resourceLinkId, $lineitem->ltiLinkId);
         $lineitem->{$linkfield} = $linkid;
@@ -92,13 +92,13 @@ final class lineitem_test extends \advanced_testcase {
         $gbservice = new gradebookservices();
         $gbservice->set_type(\core_ltix\helper::get_type($typeid));
 
-        $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_POST;
+        $_SERVER['REQUEST_METHOD'] = \core_ltix\local\ltiservice\resource_base::HTTP_POST;
         $_SERVER['PATH_INFO'] = "/{$course->id}/lineitems";
         $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/lineitem']);
         $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
         $_GET['type_id'] = (string)$typeid;
 
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         $response->set_content_type('application/vnd.ims.lis.v2.lineitem+json');
         $response->set_request_data(json_encode([
             'scoreMaximum' => 10,
@@ -159,7 +159,7 @@ final class lineitem_test extends \advanced_testcase {
 
         $this->set_server_for_put($course, $typeid, $lineitem);
 
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         $lineitem->resourceLinkId = (string)$valid->id;
         $response->set_request_data(json_encode($lineitem));
 
@@ -183,13 +183,13 @@ final class lineitem_test extends \advanced_testcase {
         $gbservice = new gradebookservices();
         $gbservice->set_type(\core_ltix\helper::get_type($typeid));
 
-        $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_POST;
+        $_SERVER['REQUEST_METHOD'] = \core_ltix\local\ltiservice\resource_base::HTTP_POST;
         $_SERVER['PATH_INFO'] = "/{$course->id}/lineitems";
         $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/lineitem']);
         $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
         $_GET['type_id'] = (string)$typeid;
 
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         $response->set_content_type('application/vnd.ims.lis.v2.lineitem+json');
         $response->set_request_data(json_encode([
             'scoreMaximum' => 10,
@@ -229,7 +229,7 @@ final class lineitem_test extends \advanced_testcase {
 
         $this->set_server_for_put($course, $typeid, $lineitem);
 
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         $lineitem->resourceId = $resourceid.'modified';
         $lineitem->tag = $tag.'modified';
         $response->set_request_data(json_encode($lineitem));
@@ -273,7 +273,7 @@ final class lineitem_test extends \advanced_testcase {
 
         $this->set_server_for_put($course, $typeid, $lineitem);
 
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         $lineitem->resourceId = $resourceid.'modified';
         $lineitem->tag = $tag.'modified';
         $lineitem->submissionReview->url = $subreviewurl.'modified';
@@ -321,7 +321,7 @@ final class lineitem_test extends \advanced_testcase {
 
         $this->set_server_for_put($course, $typeid, $lineitem);
 
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         $lineitem->resourceId = $resourceid.'modified';
         $lineitem->tag = $tag.'modified';
         $lineitem->submissionReview = ['url' => $subreviewurl];
@@ -364,7 +364,7 @@ final class lineitem_test extends \advanced_testcase {
 
         // Post a score so that there's at least one grade present at the time of lineitem update.
         $score = new scores($gbservice);
-        $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_POST;
+        $_SERVER['REQUEST_METHOD'] = \core_ltix\local\ltiservice\resource_base::HTTP_POST;
         $_SERVER['PATH_INFO'] = "/$course->id/lineitems/{$gradeitems[1][0]->id}/lineitem/scores?type_id=$typeid";
         $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/score']);
         $_SERVER['HTTP_Authorization'] = 'Bearer '.$token->token;
@@ -377,7 +377,7 @@ final class lineitem_test extends \advanced_testcase {
             'gradingProgress' => "FullyGraded",
             'userId' => $user->id,
         ];
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         $response->set_content_type('application/vnd.ims.lis.v1.score+json');
         $response->set_request_data(json_encode($requestdata));
         $score->execute($response);
@@ -388,13 +388,13 @@ final class lineitem_test extends \advanced_testcase {
         $this->assertEquals(strtotime($requestdata['timestamp']), $studentgrade->dategraded);
 
         // Read the results via the service. This should also return the correct dategraded time (timemodified in LTI terms).
-        $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_GET;
+        $_SERVER['REQUEST_METHOD'] = \core_ltix\local\ltiservice\resource_base::HTTP_GET;
         $_SERVER['PATH_INFO'] = "/$course->id/lineitems/{$gradeitems[1][0]->id}/lineitem/results?type_id=$typeid";
         $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly']);
         $_SERVER['HTTP_Authorization'] = 'Bearer '.$token->token;
         $_GET['type_id'] = (string)$typeid;
         $result = new results($gbservice);
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         $response->set_content_type('application/vnd.ims.lis.v2.resultcontainer+json');
         $result->execute($response);
         $body = json_decode($response->get_body());
@@ -403,28 +403,28 @@ final class lineitem_test extends \advanced_testcase {
 
         // Now, try to post a newer score using a timestamp that is greater than the one originally sent, but less than the time at
         // which the score was last posted. This should be valid since the timestamp is greater than the original posted score.
-        $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_POST;
+        $_SERVER['REQUEST_METHOD'] = \core_ltix\local\ltiservice\resource_base::HTTP_POST;
         $_SERVER['PATH_INFO'] = "/$course->id/lineitems/{$gradeitems[1][0]->id}/lineitem/scores?type_id=$typeid";
         $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/score']);
         $_SERVER['HTTP_Authorization'] = 'Bearer '.$token->token;
         $_GET['type_id'] = (string)$typeid;
         $requestdata['scoreGiven'] = "14";
         $requestdata['timestamp'] = "2024-08-08T18:54:36.736+00:00";
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         $response->set_content_type('application/vnd.ims.lis.v1.score+json');
         $response->set_request_data(json_encode($requestdata));
         $score->execute($response);
         $this->assertEquals(200, json_decode($response->get_code()));
 
         // Finally, post a score that's just been updated (i.e. score->timestamp = now).
-        $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_POST;
+        $_SERVER['REQUEST_METHOD'] = \core_ltix\local\ltiservice\resource_base::HTTP_POST;
         $_SERVER['PATH_INFO'] = "/$course->id/lineitems/{$gradeitems[1][0]->id}/lineitem/scores?type_id=$typeid";
         $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/score']);
         $_SERVER['HTTP_Authorization'] = 'Bearer '.$token->token;
         $_GET['type_id'] = (string)$typeid;
         $requestdata['scoreGiven'] = "15";
         $requestdata['timestamp'] = date('c', time());
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         $response->set_content_type('application/vnd.ims.lis.v1.score+json');
         $response->set_request_data(json_encode($requestdata));
         $score->execute($response);
@@ -483,7 +483,7 @@ final class lineitem_test extends \advanced_testcase {
      * @param object $lineitem
      */
     private function set_server_for_put(object $course, int $typeid, object $lineitem) {
-        $_SERVER['REQUEST_METHOD'] = \mod_lti\local\ltiservice\resource_base::HTTP_PUT;
+        $_SERVER['REQUEST_METHOD'] = \core_ltix\local\ltiservice\resource_base::HTTP_PUT;
         $_SERVER['PATH_INFO'] = "/$course->id/lineitems$lineitem->id";
 
         $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/lineitem']);
