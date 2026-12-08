@@ -23,7 +23,6 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-
 namespace core_ltix\local\ltiservice;
 
 defined('MOODLE_INTERNAL') || die();
@@ -40,15 +39,14 @@ use core_ltix\local\ltiservice\service_helper;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 abstract class resource_base {
-
     /**  HTTP Post method */
-    const HTTP_POST = 'POST';
+    public const HTTP_POST = 'POST';
     /**  HTTP Get method */
-    const HTTP_GET = 'GET';
+    public const HTTP_GET = 'GET';
     /**  HTTP Put method */
-    const HTTP_PUT = 'PUT';
+    public const HTTP_PUT = 'PUT';
     /**  HTTP Delete method */
-    const HTTP_DELETE = 'DELETE';
+    public const HTTP_DELETE = 'DELETE';
 
     /** @var service_base Service associated with this resource. */
     private $service;
@@ -79,12 +77,11 @@ abstract class resource_base {
         $this->type = 'RestService';
         $this->id = null;
         $this->template = null;
-        $this->methods = array();
-        $this->variables = array();
-        $this->formats = array();
-        $this->methods = array();
+        $this->methods = [];
+        $this->variables = [];
+        $this->formats = [];
+        $this->methods = [];
         $this->params = null;
-
     }
 
     /**
@@ -95,7 +92,6 @@ abstract class resource_base {
     public function get_id() {
 
         return $this->id;
-
     }
 
     /**
@@ -106,7 +102,6 @@ abstract class resource_base {
     public function get_template() {
 
         return $this->template;
-
     }
 
     /**
@@ -117,7 +112,6 @@ abstract class resource_base {
     public function get_path() {
 
         return $this->get_template();
-
     }
 
     /**
@@ -128,7 +122,6 @@ abstract class resource_base {
     public function get_type() {
 
         return $this->type;
-
     }
 
     /**
@@ -139,7 +132,6 @@ abstract class resource_base {
     public function get_service() {
 
         return $this->service;
-
     }
 
     /**
@@ -150,7 +142,6 @@ abstract class resource_base {
     public function get_methods() {
 
         return $this->methods;
-
     }
 
     /**
@@ -161,7 +152,6 @@ abstract class resource_base {
     public function get_formats() {
 
         return $this->formats;
-
     }
 
     /**
@@ -172,7 +162,6 @@ abstract class resource_base {
     public function get_variables() {
 
         return $this->variables;
-
     }
 
     /**
@@ -200,7 +189,6 @@ abstract class resource_base {
         }
 
         return $url;
-
     }
 
     /**
@@ -253,7 +241,6 @@ abstract class resource_base {
         }
 
         return $ok;
-
     }
 
     /**
@@ -296,7 +283,6 @@ abstract class resource_base {
         }
 
         return $ok;
-
     }
 
     /**
@@ -324,8 +310,10 @@ abstract class resource_base {
                 }
             }
             if (!$ok) {
-                debugging('Requested service ' . $permissionrequested . ' not included in tool type: ' . $typeid,
-                    DEBUG_DEVELOPER);
+                debugging(
+                    'Requested service ' . $permissionrequested . ' not included in tool type: ' . $typeid,
+                    DEBUG_DEVELOPER
+                );
             }
         }
         return $ok;
@@ -342,7 +330,7 @@ abstract class resource_base {
     public function get_permissions($ltitype) {
         debugging('get_permissions() is deprecated to allow LTI 1 connections to support services. ' .
                   'Please use resource_base::check_tool() instead.', DEBUG_DEVELOPER);
-        return array();
+        return [];
     }
 
     /**
@@ -355,7 +343,6 @@ abstract class resource_base {
     public function parse_value($value) {
 
         return $value;
-
     }
 
     /**
@@ -366,7 +353,7 @@ abstract class resource_base {
     protected function parse_template() {
 
         if (empty($this->params)) {
-            $this->params = array();
+            $this->params = [];
             if (!empty($_SERVER['PATH_INFO'])) {
                 $path = explode('/', $_SERVER['PATH_INFO']);
                 $template = preg_replace('/\([0-9a-zA-Z_\-,\/]+\)/', '', $this->get_template());
@@ -384,7 +371,5 @@ abstract class resource_base {
         }
 
         return $this->params;
-
     }
-
 }
