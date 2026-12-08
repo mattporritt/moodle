@@ -26,7 +26,7 @@
 namespace ltiservice_gradebookservices\local\resources;
 
 use ltiservice_gradebookservices\local\service\gradebookservices;
-use mod_lti\local\ltiservice\resource_base;
+use core_ltix\local\ltiservice\resource_base;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -60,7 +60,7 @@ class lineitems extends resource_base {
     /**
      * Execute the request for this resource.
      *
-     * @param \mod_lti\local\ltiservice\response $response  Response object for this request.
+     * @param \core_ltix\local\ltiservice\response $response  Response object for this request.
      */
     public function execute($response) {
         global $DB;
@@ -138,7 +138,7 @@ class lineitems extends resource_base {
      * @param int $limitnum Maximum number of line items to return, ignored if zero or less
      * @param int $totalcount Number of total lineitems before filtering for paging
      * @param int $typeid Maximum number of line items to return, ignored if zero or less
-     * @param \mod_lti\local\ltiservice\response $response
+     * @param \core_ltix\local\ltiservice\response $response
 
      * @return string
      */

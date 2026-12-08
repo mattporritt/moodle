@@ -18,7 +18,7 @@ namespace ltiservice_toolsettings;
 
 use ltiservice_toolsettings\local\resources\systemsettings;
 use ltiservice_toolsettings\local\service\toolsettings;
-use mod_lti\local\ltiservice\response;
+use core_ltix\local\ltiservice\response;
 
 /**
  * Tests for the tool settings service system settings resource.

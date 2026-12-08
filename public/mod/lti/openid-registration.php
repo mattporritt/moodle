@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' or ($_SERVER['REQUEST_METHOD'] === 'GE
     $code = 400;
     $message = 'Unsupported operation';
 }
-$response = new \mod_lti\local\ltiservice\response();
+$response = new \core_ltix\local\ltiservice\response();
 // Set code.
 $response->set_code($code);
 // Set body.

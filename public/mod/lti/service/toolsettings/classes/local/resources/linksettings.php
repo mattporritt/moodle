@@ -37,12 +37,12 @@ defined('MOODLE_INTERNAL') || die();
  * @copyright  2014 Vital Source Technologies http://vitalsource.com
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class linksettings extends \mod_lti\local\ltiservice\resource_base {
+class linksettings extends \core_ltix\local\ltiservice\resource_base {
 
     /**
      * Class constructor.
      *
-     * @param \mod_lti\local\ltiservice\service_base $service Service instance
+     * @param \core_ltix\local\ltiservice\service_base $service Service instance
      */
     public function __construct($service) {
 
@@ -60,7 +60,7 @@ class linksettings extends \mod_lti\local\ltiservice\resource_base {
     /**
      * Execute the request for this resource.
      *
-     * @param \mod_lti\local\ltiservice\response $response  Response object for this request.
+     * @param \core_ltix\local\ltiservice\response $response  Response object for this request.
      */
     public function execute($response) {
         global $DB, $COURSE;

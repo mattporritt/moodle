@@ -45,7 +45,7 @@ final class linksettings_test extends \advanced_testcase {
             $this->set_server($method, $linkid);
             unset($_SERVER['HTTP_Authorization']);
 
-            $response = new \mod_lti\local\ltiservice\response();
+            $response = new \core_ltix\local\ltiservice\response();
             (new linksettings(new toolsettings()))->execute($response);
 
             $this->assertEquals(401, $response->get_code());
@@ -66,7 +66,7 @@ final class linksettings_test extends \advanced_testcase {
         $token = \core_ltix\helper::new_access_token($typeid, [toolsettings::SCOPE_TOOL_SETTINGS]);
         $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
 
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         (new linksettings(new toolsettings()))->execute($response);
 
         $this->assertEquals(404, $response->get_code());
@@ -83,7 +83,7 @@ final class linksettings_test extends \advanced_testcase {
         $token = \core_ltix\helper::new_access_token($typeid, [toolsettings::SCOPE_TOOL_SETTINGS]);
         $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
 
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         $response->set_accept('application/vnd.ims.lti.v2.toolsettings+json');
         (new linksettings(new toolsettings()))->execute($response);
 
@@ -130,7 +130,7 @@ final class linksettings_test extends \advanced_testcase {
         $type->clientid = 'Test client ID';
         $type->baseurl = 'https://example.com/tool';
         $config = new \stdClass();
-        $config->ltiservice_toolsettings = \mod_lti\local\ltiservice\service_base::SERVICE_ENABLED;
+        $config->ltiservice_toolsettings = \core_ltix\local\ltiservice\service_base::SERVICE_ENABLED;
         $typeid = \core_ltix\helper::add_type($type, $config);
         $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $typeid]);
 

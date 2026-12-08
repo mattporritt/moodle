@@ -36,7 +36,7 @@ defined('MOODLE_INTERNAL') || die();
  * @copyright  2014 Vital Source Technologies http://vitalsource.com
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class toolsettings extends \mod_lti\local\ltiservice\service_base {
+class toolsettings extends \core_ltix\local\ltiservice\service_base {
 
     /** Scope for managing tool settings */
     const SCOPE_TOOL_SETTINGS = 'https://purl.imsglobal.org/spec/lti-ts/scope/toolsetting';
@@ -129,7 +129,7 @@ class toolsettings extends \mod_lti\local\ltiservice\service_base {
      * @param array $settings        Settings
      * @param boolean $simpleformat  <code>true</code> if simple JSON is to be returned
      * @param string $type           JSON-LD type
-     * @param \mod_lti\local\ltiservice\resource_base $resource       Resource handling the request
+     * @param \core_ltix\local\ltiservice\resource_base $resource       Resource handling the request
      *
      * @return string
      */

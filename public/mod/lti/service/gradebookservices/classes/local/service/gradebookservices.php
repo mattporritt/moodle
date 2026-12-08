@@ -29,8 +29,8 @@ use ltiservice_gradebookservices\local\resources\lineitem;
 use ltiservice_gradebookservices\local\resources\lineitems;
 use ltiservice_gradebookservices\local\resources\results;
 use ltiservice_gradebookservices\local\resources\scores;
-use mod_lti\local\ltiservice\resource_base;
-use mod_lti\local\ltiservice\service_base;
+use core_ltix\local\ltiservice\resource_base;
+use core_ltix\local\ltiservice\service_base;
 use moodle_url;
 
 defined('MOODLE_INTERNAL') || die();
