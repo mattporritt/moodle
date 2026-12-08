@@ -2479,5 +2479,27 @@ function xmldb_main_upgrade($oldversion) {
         upgrade_main_savepoint(true, 2026120300.02);
     }
 
+    if ($oldversion < 2026120300.05) {
+        // The basicoutcomes, memberships, profile, toolproxy and toolsettings LTI services moved from mod_lti to core_ltix
+        // as ltixservice plugins. Remove the old plugins. gradebookservices has not moved, so it is left alone.
+        foreach (['basicoutcomes', 'memberships', 'profile', 'toolproxy', 'toolsettings'] as $service) {
+            if (!file_exists($CFG->dirroot . "/mod/lti/service/{$service}/version.php")) {
+                uninstall_plugin('ltiservice', $service);
+            }
+        }
+
+        // Keep the service settings saved on tool types, which are stored under the plugin name.
+        [$insql, $inparams] = $DB->get_in_or_equal(['ltiservice_memberships', 'ltiservice_toolsettings'], SQL_PARAMS_NAMED);
+        $DB->execute(
+            "UPDATE {lti_types_config}
+                SET name = REPLACE(name, :oldprefix, :newprefix)
+              WHERE name {$insql}",
+            ['oldprefix' => 'ltiservice_', 'newprefix' => 'ltixservice_'] + $inparams
+        );
+
+        // Main savepoint reached.
+        upgrade_main_savepoint(true, 2026120300.05);
+    }
+
     return true;
 }
