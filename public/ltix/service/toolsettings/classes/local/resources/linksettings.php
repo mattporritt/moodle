@@ -27,8 +27,6 @@ namespace ltixservice_toolsettings\local\resources;
 
 use ltixservice_toolsettings\local\service\toolsettings;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * A resource implementing the Context-level (ToolProxyBinding) Settings.
  *
@@ -53,7 +51,6 @@ class linksettings extends \core_ltix\local\ltiservice\resource_base {
         $this->formats[] = 'application/vnd.ims.lti.v2.toolsettings.simple+json';
         $this->methods[] = 'GET';
         $this->methods[] = 'PUT';
-
     }
 
     /**
@@ -219,7 +216,5 @@ class linksettings extends \core_ltix\local\ltiservice\resource_base {
             $value = str_replace('$LtiLink.custom.url', parent::get_endpoint(), $value);
         }
         return $value;
-
     }
-
 }

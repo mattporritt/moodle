@@ -24,8 +24,6 @@
 
 namespace ltixservice_basicoutcomes\local\service;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * A service implementing Basic Outcomes.
  *
@@ -36,7 +34,7 @@ defined('MOODLE_INTERNAL') || die();
  */
 class basicoutcomes extends \core_ltix\local\ltiservice\service_base {
     /** Scope for accessing the service */
-    const SCOPE_BASIC_OUTCOMES = 'https://purl.imsglobal.org/spec/lti-bo/scope/basicoutcome';
+    public const SCOPE_BASIC_OUTCOMES = 'https://purl.imsglobal.org/spec/lti-bo/scope/basicoutcome';
 
     /**
      * Class constructor.
@@ -46,7 +44,6 @@ class basicoutcomes extends \core_ltix\local\ltiservice\service_base {
         parent::__construct();
         $this->id = 'basicoutcomes';
         $this->name = 'Basic Outcomes';
-
     }
 
     /**
@@ -57,12 +54,11 @@ class basicoutcomes extends \core_ltix\local\ltiservice\service_base {
     public function get_resources() {
 
         if (empty($this->resources)) {
-            $this->resources = array();
+            $this->resources = [];
             $this->resources[] = new \ltixservice_basicoutcomes\local\resources\basicoutcomes($this);
         }
 
         return $this->resources;
-
     }
     /**
      * Get the scope(s) permitted for the tool relevant to this service.
@@ -71,13 +67,12 @@ class basicoutcomes extends \core_ltix\local\ltiservice\service_base {
      */
     public function get_permitted_scopes() {
 
-        $scopes = array();
+        $scopes = [];
         if (!isset($this->get_typeconfig()['acceptgrades']) || ($this->get_typeconfig()['acceptgrades'] != LTI_SETTING_NEVER)) {
             $scopes[] = self::SCOPE_BASIC_OUTCOMES;
         }
 
         return $scopes;
-
     }
 
     /**
@@ -101,15 +96,14 @@ class basicoutcomes extends \core_ltix\local\ltiservice\service_base {
                 'suffix' => 'bo',
                 'group' => 'basicoutcome',
                 'claim' => 'lis_outcome_service_url',
-                'isarray' => false
+                'isarray' => false,
             ],
             'lis_result_sourcedid' => [
                 'suffix' => 'bo',
                 'group' => 'basicoutcome',
                 'claim' => 'lis_result_sourcedid',
-                'isarray' => false
-            ]
+                'isarray' => false,
+            ],
         ];
     }
-
 }

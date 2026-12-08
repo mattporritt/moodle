@@ -23,10 +23,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-
 namespace ltixservice_toolproxy\local\service;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * A service implementing the Tool Proxy.
@@ -45,7 +42,6 @@ class toolproxy extends \core_ltix\local\ltiservice\service_base {
         parent::__construct();
         $this->id = 'toolproxy';
         $this->name = 'Tool Proxy';
-
     }
 
     /**
@@ -56,12 +52,10 @@ class toolproxy extends \core_ltix\local\ltiservice\service_base {
     public function get_resources() {
 
         if (empty($this->resources)) {
-            $this->resources = array();
+            $this->resources = [];
             $this->resources[] = new \ltixservice_toolproxy\local\resources\toolproxy($this);
         }
 
         return $this->resources;
-
     }
-
 }

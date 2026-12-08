@@ -24,8 +24,6 @@
 
 namespace ltixservice_basicoutcomes\local\resources;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * A resource implementing the Basic Outcomes service.
  *
@@ -47,7 +45,6 @@ class basicoutcomes extends \core_ltix\local\ltiservice\resource_base {
         $this->template = '';
         $this->formats[] = 'application/vnd.ims.lti.v1.outcome+xml';
         $this->methods[] = 'POST';
-
     }
 
     /**
@@ -59,7 +56,6 @@ class basicoutcomes extends \core_ltix\local\ltiservice\resource_base {
 
         $url = new \moodle_url('/ltix/service.php');
         return $url->out(false);
-
     }
 
     /**
@@ -70,5 +66,4 @@ class basicoutcomes extends \core_ltix\local\ltiservice\resource_base {
     public function execute($response) {
         // Should never be called as the endpoint sends requests to the LTI 1 service endpoint.
     }
-
 }

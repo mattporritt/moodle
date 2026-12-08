@@ -23,10 +23,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-
 namespace ltixservice_profile\local\service;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * A service implementing the Tool Consumer Profile.
@@ -46,7 +43,6 @@ class profile extends \core_ltix\local\ltiservice\service_base {
         $this->id = 'profile';
         $this->name = 'Tool Consumer Profile';
         $this->unsigned = true;
-
     }
 
     /**
@@ -57,12 +53,10 @@ class profile extends \core_ltix\local\ltiservice\service_base {
     public function get_resources() {
 
         if (empty($this->resources)) {
-            $this->resources = array();
+            $this->resources = [];
             $this->resources[] = new \ltixservice_profile\local\resources\profile($this);
         }
 
         return $this->resources;
-
     }
-
 }

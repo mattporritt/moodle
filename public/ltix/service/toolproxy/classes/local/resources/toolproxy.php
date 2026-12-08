@@ -23,11 +23,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-
 namespace ltixservice_toolproxy\local\resources;
 
 defined('MOODLE_INTERNAL') || die();
 
+global $CFG;
 require_once($CFG->dirroot . '/ltix/OAuth.php');
 require_once($CFG->dirroot . '/ltix/TrivialStore.php');
 
@@ -52,7 +52,6 @@ class toolproxy extends \core_ltix\local\ltiservice\resource_base {
         $this->template = '/toolproxy';
         $this->formats[] = 'application/vnd.ims.lti.v2.toolproxy+json';
         $this->methods[] = 'POST';
-
     }
 
     /**
@@ -71,7 +70,7 @@ class toolproxy extends \core_ltix\local\ltiservice\resource_base {
             $toolproxy = null;
             $response->set_code(401);
         }
-        $tools = array();
+        $tools = [];
 
         // Ensure all required elements are present in the Tool Proxy.
         if ($ok) {
@@ -93,7 +92,7 @@ class toolproxy extends \core_ltix\local\ltiservice\resource_base {
         if ($ok) {
             $offeredcapabilities = explode("\n", $toolproxy->capabilityoffered);
             $resources = $toolproxyjson->tool_profile->resource_handler;
-            $errors = array();
+            $errors = [];
             foreach ($resources as $resource) {
                 if (isset($resource->message)) {
                     foreach ($resource->message as $message) {
@@ -125,7 +124,7 @@ class toolproxy extends \core_ltix\local\ltiservice\resource_base {
             $offeredservices = explode("\n", $toolproxy->serviceoffered);
             $services = \core_ltix\helper::get_services();
             $tpservices = $toolproxyjson->security_contract->tool_service;
-            $errors = array();
+            $errors = [];
             foreach ($tpservices as $service) {
                 $fqid = \core_ltix\helper::get_fqid($contexts, $service->service);
                 $requestsbasicoutcomes = $requestsbasicoutcomes || (substr($fqid, -13) === 'Outcomes.LTI1');
@@ -159,7 +158,7 @@ class toolproxy extends \core_ltix\local\ltiservice\resource_base {
             ];
             foreach ($resources as $resource) {
                 $launchable = false;
-                $messages = array();
+                $messages = [];
                 $tool = new \stdClass();
 
                 $iconinfo = null;
@@ -289,7 +288,7 @@ EOD;
      */
     private static function lti_extract_parameters($parameters) {
 
-        $params = array();
+        $params = [];
         foreach ($parameters as $parameter) {
             if (isset($parameter->variable)) {
                 $value = '$' . $parameter->variable;
@@ -306,7 +305,5 @@ EOD;
         }
 
         return implode("\n", $params);
-
     }
-
 }
