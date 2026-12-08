@@ -1,0 +1,10 @@
+issueNumber: MDL-90827
+notes:
+  mod_lti:
+    - message: >-
+        mod_lti\local\ltiservice\service_base, resource_base and response are
+        deprecated. Use the classes of the same names in
+        core_ltix\local\ltiservice instead. The ltiservice plugin type has been
+        replaced by ltixservice for the basicoutcomes, memberships, profile,
+        toolproxy and toolsettings services.
+      type: deprecated

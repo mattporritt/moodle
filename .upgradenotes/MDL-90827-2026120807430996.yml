@@ -1,0 +1,18 @@
+issueNumber: MDL-90827
+notes:
+  core_ltix:
+    - message: >-
+        The basicoutcomes, memberships, profile, toolproxy and toolsettings LTI
+        services moved from mod_lti to core_ltix as ltixservice_basicoutcomes,
+        ltixservice_memberships, ltixservice_profile, ltixservice_toolproxy and
+        ltixservice_toolsettings, in the new ltixservice plugin type
+        (ltix/service). The service base classes moved to
+        core_ltix\local\ltiservice\service_base, resource_base and response. The
+        service component id is the name of the plugin that provides the
+        service, so a service plugin of either type gets its own language
+        strings and settings. The service endpoints moved to /ltix/service.php
+        and /ltix/services.php, and the service URLs sent to tools use them. The
+        old /mod/lti/service.php and /mod/lti/services.php URLs are still
+        served. The memberships and tool settings service settings saved on tool
+        types are renamed from ltiservice_* to ltixservice_*.
+      type: changed
