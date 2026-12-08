@@ -23,12 +23,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-
 namespace ltixservice_toolsettings\local\resources;
 
 use ltixservice_toolsettings\local\service\toolsettings;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * A resource implementing the Context-level (ToolProxyBinding) Settings.
@@ -54,7 +51,6 @@ class contextsettings extends \core_ltix\local\ltiservice\resource_base {
         $this->formats[] = 'application/vnd.ims.lti.v2.toolsettings.simple+json';
         $this->methods[] = 'GET';
         $this->methods[] = 'PUT';
-
     }
 
     /**
@@ -76,8 +72,11 @@ class contextsettings extends \core_ltix\local\ltiservice\resource_base {
         }
         $ok = !empty($contexttype) && !empty($contextid) &&
               !empty($vendorcode) && !empty($productcode) &&
-              $this->check_tool($typeid, $response->get_request_data(),
-                  array(toolsettings::SCOPE_TOOL_SETTINGS));
+              $this->check_tool(
+                  $typeid,
+                  $response->get_request_data(),
+                  [toolsettings::SCOPE_TOOL_SETTINGS]
+              );
         if (!$ok) {
             $response->set_code(401);
         } else {
@@ -203,7 +202,5 @@ class contextsettings extends \core_ltix\local\ltiservice\resource_base {
             $value = str_replace('$ToolProxyBinding.custom.url', parent::get_endpoint(), $value);
         }
         return $value;
-
     }
-
 }

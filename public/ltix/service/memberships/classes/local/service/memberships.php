@@ -25,8 +25,6 @@
 
 namespace ltixservice_memberships\local\service;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * A service implementing Memberships.
  *
@@ -37,23 +35,23 @@ defined('MOODLE_INTERNAL') || die();
  */
 class memberships extends \core_ltix\local\ltiservice\service_base {
     /** Default prefix for context-level roles */
-    const CONTEXT_ROLE_PREFIX = 'http://purl.imsglobal.org/vocab/lis/v2/membership#';
+    public const CONTEXT_ROLE_PREFIX = 'http://purl.imsglobal.org/vocab/lis/v2/membership#';
     /** Context-level role for Instructor */
-    const CONTEXT_ROLE_INSTRUCTOR = 'http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor';
+    public const CONTEXT_ROLE_INSTRUCTOR = 'http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor';
     /** Context-level role for Learner */
-    const CONTEXT_ROLE_LEARNER = 'http://purl.imsglobal.org/vocab/lis/v2/membership#Learner';
+    public const CONTEXT_ROLE_LEARNER = 'http://purl.imsglobal.org/vocab/lis/v2/membership#Learner';
     /** Capability used to identify Instructors */
-    const INSTRUCTOR_CAPABILITY = 'moodle/course:manageactivities';
+    public const INSTRUCTOR_CAPABILITY = 'moodle/course:manageactivities';
     /** Always include field */
-    const ALWAYS_INCLUDE_FIELD = 1;
+    public const ALWAYS_INCLUDE_FIELD = 1;
     /** Allow the instructor to decide if included */
-    const DELEGATE_TO_INSTRUCTOR = 2;
+    public const DELEGATE_TO_INSTRUCTOR = 2;
     /** Instructor chose to include field */
-    const INSTRUCTOR_INCLUDED = 1;
+    public const INSTRUCTOR_INCLUDED = 1;
     /** Instructor delegated and approved for include */
-    const INSTRUCTOR_DELEGATE_INCLUDED = array(self::DELEGATE_TO_INSTRUCTOR && self::INSTRUCTOR_INCLUDED);
+    public const INSTRUCTOR_DELEGATE_INCLUDED = [self::DELEGATE_TO_INSTRUCTOR && self::INSTRUCTOR_INCLUDED];
     /** Scope for reading membership data */
-    const SCOPE_MEMBERSHIPS_READ = 'https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly';
+    public const SCOPE_MEMBERSHIPS_READ = 'https://purl.imsglobal.org/spec/lti-nrps/scope/contextmembership.readonly';
 
     /**
      * Class constructor.
@@ -63,7 +61,6 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
         parent::__construct();
         $this->id = 'memberships';
         $this->name = get_string($this->get_component_id(), $this->get_component_id());
-
     }
 
     /**
@@ -74,13 +71,12 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
     public function get_resources() {
 
         if (empty($this->resources)) {
-            $this->resources = array();
+            $this->resources = [];
             $this->resources[] = new \ltixservice_memberships\local\resources\contextmemberships($this);
             $this->resources[] = new \ltixservice_memberships\local\resources\linkmemberships($this);
         }
 
         return $this->resources;
-
     }
 
     /**
@@ -90,15 +86,16 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
      */
     public function get_permitted_scopes() {
 
-        $scopes = array();
+        $scopes = [];
         $ok = !empty($this->get_type());
-        if ($ok && isset($this->get_typeconfig()[$this->get_component_id()]) &&
-            ($this->get_typeconfig()[$this->get_component_id()] == parent::SERVICE_ENABLED)) {
+        if (
+            $ok && isset($this->get_typeconfig()[$this->get_component_id()]) &&
+            ($this->get_typeconfig()[$this->get_component_id()] == parent::SERVICE_ENABLED)
+        ) {
             $scopes[] = self::SCOPE_MEMBERSHIPS_READ;
         }
 
         return $scopes;
-
     }
 
     /**
@@ -134,10 +131,10 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
         debugging('get_users_json() has been deprecated, ' .
                   'please use memberships::get_members_json() instead.', DEBUG_DEVELOPER);
 
-        $course = $DB->get_record('course', array('id' => $contextid), 'id,shortname,fullname', IGNORE_MISSING);
+        $course = $DB->get_record('course', ['id' => $contextid], 'id,shortname,fullname', IGNORE_MISSING);
 
         $memberships = new memberships();
-        $memberships->check_tool($tool->id, null, array(self::SCOPE_MEMBERSHIPS_READ));
+        $memberships->check_tool($tool->id, null, [self::SCOPE_MEMBERSHIPS_READ]);
 
         $response = new \core_ltix\local\ltiservice\response();
 
@@ -165,7 +162,7 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
     public function get_members_json($resource, $context, $course, $role, $limitfrom, $limitnum, $lti, $info, $response) {
 
         $withcapability = '';
-        $exclude = array();
+        $exclude = [];
         if (!empty($role)) {
             if ((strpos($role, 'http://') !== 0) && (strpos($role, 'https://') !== 0)) {
                 $role = self::CONTEXT_ROLE_PREFIX . $role;
@@ -173,14 +170,24 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
             if ($role === self::CONTEXT_ROLE_INSTRUCTOR) {
                 $withcapability = self::INSTRUCTOR_CAPABILITY;
             } else if ($role === self::CONTEXT_ROLE_LEARNER) {
-                $exclude = array_keys(get_enrolled_users($context, self::INSTRUCTOR_CAPABILITY, 0, 'u.id',
-                                                         null, null, null, true));
+                $exclude = array_keys(get_enrolled_users(
+                    $context,
+                    self::INSTRUCTOR_CAPABILITY,
+                    0,
+                    'u.id',
+                    null,
+                    null,
+                    null,
+                    true
+                ));
             }
         }
         $users = get_enrolled_users($context, $withcapability, 0, 'u.*', null, 0, 0, true);
-        if (($response->get_accept() === 'application/vnd.ims.lti-nrps.v2.membershipcontainer+json') ||
+        if (
+            ($response->get_accept() === 'application/vnd.ims.lti-nrps.v2.membershipcontainer+json') ||
             (($response->get_accept() !== 'application/vnd.ims.lis.v2.membershipcontainer+json') &&
-            ($this->get_type()->ltiversion === LTI_VERSION_1P3))) {
+            ($this->get_type()->ltiversion === LTI_VERSION_1P3))
+        ) {
             $json = $this->users_to_json($resource, $users, $course, $exclude, $limitfrom, $limitnum, $lti, $info, $response);
         } else {
             $json = $this->users_to_jsonld($resource, $users, $course->id, $exclude, $limitfrom, $limitnum, $lti, $info, $response);
@@ -208,8 +215,17 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
      *
      * @return string
      */
-    private function users_to_jsonld($resource, $users, $contextid, $exclude, $limitfrom, $limitnum,
-            $lti, $info, $response) {
+    private function users_to_jsonld(
+        $resource,
+        $users,
+        $contextid,
+        $exclude,
+        $limitfrom,
+        $limitnum,
+        $lti,
+        $info,
+        $response
+    ) {
         global $DB;
 
         $tool = $this->get_type();
@@ -225,8 +241,8 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
             'membershipSubject' => [
                 '@type' => 'Context',
                 'contextId' => $contextid,
-                'membership' => []
-            ]
+                'membership' => [],
+            ],
         ];
 
         $enabledcapabilities = \core_ltix\helper::get_enabled_capabilities($tool);
@@ -261,8 +277,11 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
             if (!is_null($lti)) {
                 $instanceconfig = \core_ltix\helper::get_type_config_from_instance($lti->id);
             }
-            $isallowedlticonfig = self::is_allowed_field_set($toolconfig, $instanceconfig,
-                                    ['name' => 'sendname', 'email' => 'sendemailaddr']);
+            $isallowedlticonfig = self::is_allowed_field_set(
+                $toolconfig,
+                $instanceconfig,
+                ['name' => 'sendname', 'email' => 'sendemailaddr']
+            );
 
             $includedcapabilities = [
                 'User.id'              => ['type' => 'id',
@@ -285,14 +304,14 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
                                             'source.value' => format_string($user->email)],
                 'User.username'        => ['type' => 'name',
                                            'member.field' => 'ext_user_username',
-                                           'source.value' => format_string($user->username)]
+                                           'source.value' => format_string($user->username)],
             ];
 
             if (!is_null($lti)) {
                 $message = new \stdClass();
                 $message->message_type = 'basic-lti-launch-request';
-                $conditions = array('courseid' => $contextid, 'itemtype' => 'mod',
-                        'itemmodule' => 'lti', 'iteminstance' => $lti->id);
+                $conditions = ['courseid' => $contextid, 'itemtype' => 'mod',
+                        'itemmodule' => 'lti', 'iteminstance' => $lti->id];
 
                 if (!empty($lti->servicesalt) && $DB->record_exists('grade_items', $conditions)) {
                     $message->lis_result_sourcedid = json_encode(
@@ -315,9 +334,11 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
                         $member->{$capability['member.field']} = $capability['source.value'];
                     }
                 } else {
-                    if (($capability['type'] === 'id')
-                     || ($capability['type'] === 'name' && $isallowedlticonfig['name'])
-                     || ($capability['type'] === 'email' && $isallowedlticonfig['email'])) {
+                    if (
+                        ($capability['type'] === 'id')
+                        || ($capability['type'] === 'name' && $isallowedlticonfig['name'])
+                        || ($capability['type'] === 'email' && $isallowedlticonfig['email'])
+                    ) {
                         $member->{$capability['member.field']} = $capability['source.value'];
                     }
                 }
@@ -359,8 +380,17 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
      *
      * @return string
      */
-    private function users_to_json($resource, $users, $course, $exclude, $limitfrom, $limitnum,
-            $lti, $info, $response) {
+    private function users_to_json(
+        $resource,
+        $users,
+        $course,
+        $exclude,
+        $limitfrom,
+        $limitnum,
+        $lti,
+        $info,
+        $response
+    ) {
         global $DB, $CFG;
 
         $tool = $this->get_type();
@@ -374,7 +404,7 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
         $arrusers = [
             'id' => $resource->get_endpoint(),
             'context' => $context,
-            'members' => []
+            'members' => [],
         ];
 
         $islti2 = $tool->toolproxyid > 0;
@@ -407,13 +437,19 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
                 $instanceconfig = \core_ltix\helper::get_type_config_from_instance($lti->id);
             }
             if (!$islti2) {
-                $isallowedlticonfig = self::is_allowed_field_set($toolconfig, $instanceconfig,
-                                        ['name' => 'sendname', 'givenname' => 'sendname', 'familyname' => 'sendname',
-                                         'email' => 'sendemailaddr']);
+                $isallowedlticonfig = self::is_allowed_field_set(
+                    $toolconfig,
+                    $instanceconfig,
+                    ['name' => 'sendname', 'givenname' => 'sendname', 'familyname' => 'sendname',
+                    'email' => 'sendemailaddr']
+                );
             } else {
-                $isallowedlticonfig = self::is_allowed_capability_set($tool,
-                                        ['name' => 'Person.name.full', 'givenname' => 'Person.name.given',
-                                         'familyname' => 'Person.name.family', 'email' => 'Person.email.primary']);
+                $isallowedlticonfig = self::is_allowed_capability_set(
+                    $tool,
+                    ['name' => 'Person.name.full', 'givenname' => 'Person.name.given',
+                    'familyname' => 'Person.name.family',
+                    'email' => 'Person.email.primary']
+                );
             }
             $includedcapabilities = [
                 'User.id'              => ['type' => 'id',
@@ -442,8 +478,8 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
             if (!is_null($lti)) {
                 $message = new \stdClass();
                 $message->{'https://purl.imsglobal.org/spec/lti/claim/message_type'} = 'LtiResourceLinkRequest';
-                $conditions = array('courseid' => $course->id, 'itemtype' => 'mod',
-                        'itemmodule' => 'lti', 'iteminstance' => $lti->id);
+                $conditions = ['courseid' => $course->id, 'itemtype' => 'mod',
+                        'itemmodule' => 'lti', 'iteminstance' => $lti->id];
 
                 if (!empty($lti->servicesalt) && $DB->record_exists('grade_items', $conditions)) {
                     $basicoutcome = new \stdClass();
@@ -462,7 +498,7 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
                     if (!empty($CFG->mod_lti_forcessl)) {
                         $forcessl = true;
                     }
-                    if ((isset($toolconfig['forcessl']) && ($toolconfig['forcessl'] == '1')) or $forcessl) {
+                    if ((isset($toolconfig['forcessl']) && ($toolconfig['forcessl'] == '1')) || $forcessl) {
                         $serviceurl = \core_ltix\helper::ensure_url_is_https($serviceurl);
                     }
                     $basicoutcome->lis_outcome_service_url = $serviceurl;
@@ -504,8 +540,10 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
         $isallowedstate = [];
         foreach ($fields as $key => $field) {
             $allowed = isset($toolconfig[$field]) && (self::ALWAYS_INCLUDE_FIELD == $toolconfig[$field]);
-            if (!$allowed && isset($toolconfig[$field]) && (self::DELEGATE_TO_INSTRUCTOR == $toolconfig[$field]) &&
-                !is_null($instanceconfig)) {
+            if (
+                !$allowed && isset($toolconfig[$field]) && (self::DELEGATE_TO_INSTRUCTOR == $toolconfig[$field]) &&
+                !is_null($instanceconfig)
+            ) {
                 $allowed = isset($instanceconfig->{"lti_{$field}"}) &&
                           ($instanceconfig->{"lti_{$field}"} == self::INSTRUCTOR_INCLUDED);
             }
@@ -523,7 +561,7 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
         $elementname = $this->get_component_id();
         $options = [
             get_string('notallow', $this->get_component_id()),
-            get_string('allow', $this->get_component_id())
+            get_string('allow', $this->get_component_id()),
         ];
 
         $mform->addElement('select', $elementname, get_string($elementname, $this->get_component_id()), $options);
@@ -549,7 +587,7 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
     public function get_launch_parameters($messagetype, $courseid, $user, $typeid, $modlti = null) {
         global $COURSE;
 
-        $launchparameters = array();
+        $launchparameters = [];
         $tool = \core_ltix\helper::get_type_type_config($typeid);
         if (isset($tool->{$this->get_component_id()})) {
             if ($tool->{$this->get_component_id()} == parent::SERVICE_ENABLED && $this->is_used_in_context($typeid, $courseid)) {
@@ -573,14 +611,14 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
                 'suffix' => 'nrps',
                 'group' => 'namesroleservice',
                 'claim' => 'context_memberships_url',
-                'isarray' => false
+                'isarray' => false,
             ],
             'custom_context_memberships_versions' => [
                 'suffix' => 'nrps',
                 'group' => 'namesroleservice',
                 'claim' => 'service_versions',
-                'isarray' => true
-            ]
+                'isarray' => true,
+            ],
         ];
     }
 }

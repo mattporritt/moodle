@@ -23,12 +23,9 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-
 namespace ltixservice_profile\local\resources;
 
 use core_ltix\local\ltiservice\service_base;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * A resource implementing the Tool Consumer Profile.
@@ -52,7 +49,6 @@ class profile extends \core_ltix\local\ltiservice\resource_base {
         $this->variables[] = 'ToolConsumerProfile.url';
         $this->formats[] = 'application/vnd.ims.lti.v2.toolconsumerprofile+json';
         $this->methods[] = 'GET';
-
     }
 
     /**
@@ -69,7 +65,6 @@ class profile extends \core_ltix\local\ltiservice\resource_base {
         }
 
         return $path;
-
     }
 
     /**
@@ -204,7 +199,6 @@ EOD;
 }
 EOD;
             $response->set_body($profile);
-
         }
     }
 
@@ -220,7 +214,5 @@ EOD;
             $value = str_replace('$ToolConsumerProfile.url', $this->get_endpoint(), $value);
         }
         return $value;
-
     }
-
 }

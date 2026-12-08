@@ -23,10 +23,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-
 namespace ltixservice_toolsettings\local\service;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * A service implementing Tool Settings.
@@ -38,7 +35,7 @@ defined('MOODLE_INTERNAL') || die();
  */
 class toolsettings extends \core_ltix\local\ltiservice\service_base {
     /** Scope for managing tool settings */
-    const SCOPE_TOOL_SETTINGS = 'https://purl.imsglobal.org/spec/lti-ts/scope/toolsetting';
+    public const SCOPE_TOOL_SETTINGS = 'https://purl.imsglobal.org/spec/lti-ts/scope/toolsetting';
 
     /**
      * Class constructor.
@@ -48,7 +45,6 @@ class toolsettings extends \core_ltix\local\ltiservice\service_base {
         parent::__construct();
         $this->id = 'toolsettings';
         $this->name = 'Tool Settings';
-
     }
 
     /**
@@ -59,14 +55,13 @@ class toolsettings extends \core_ltix\local\ltiservice\service_base {
     public function get_resources() {
 
         if (empty($this->resources)) {
-            $this->resources = array();
+            $this->resources = [];
             $this->resources[] = new \ltixservice_toolsettings\local\resources\systemsettings($this);
             $this->resources[] = new \ltixservice_toolsettings\local\resources\contextsettings($this);
             $this->resources[] = new \ltixservice_toolsettings\local\resources\linksettings($this);
         }
 
         return $this->resources;
-
     }
 
     /**
@@ -76,15 +71,16 @@ class toolsettings extends \core_ltix\local\ltiservice\service_base {
      */
     public function get_permitted_scopes() {
 
-        $scopes = array();
+        $scopes = [];
         $ok = !empty($this->get_type());
-        if ($ok && isset($this->get_typeconfig()[$this->get_component_id()]) &&
-            ($this->get_typeconfig()[$this->get_component_id()] == parent::SERVICE_ENABLED)) {
+        if (
+            $ok && isset($this->get_typeconfig()[$this->get_component_id()]) &&
+            ($this->get_typeconfig()[$this->get_component_id()] == parent::SERVICE_ENABLED)
+        ) {
             $scopes[] = self::SCOPE_TOOL_SETTINGS;
         }
 
         return $scopes;
-
     }
 
     /**
@@ -107,8 +103,10 @@ class toolsettings extends \core_ltix\local\ltiservice\service_base {
 
         if (!empty($systemsettings)) {
             foreach ($systemsettings as $key => $value) {
-                if ((!empty($contextsettings) && array_key_exists($key, $contextsettings)) ||
-                    (!empty($linksettings) && array_key_exists($key, $linksettings))) {
+                if (
+                    (!empty($contextsettings) && array_key_exists($key, $contextsettings)) ||
+                    (!empty($linksettings) && array_key_exists($key, $linksettings))
+                ) {
                     unset($systemsettings[$key]);
                 }
             }
@@ -160,7 +158,6 @@ class toolsettings extends \core_ltix\local\ltiservice\service_base {
         }
 
         return $json;
-
     }
 
     /**
@@ -172,7 +169,7 @@ class toolsettings extends \core_ltix\local\ltiservice\service_base {
         $elementname = $this->get_component_id();
         $options = [
             get_string('notallow', $this->get_component_id()),
-            get_string('allow', $this->get_component_id())
+            get_string('allow', $this->get_component_id()),
         ];
 
         $mform->addElement('select', $elementname, get_string($elementname, $this->get_component_id()), $options);
@@ -198,7 +195,7 @@ class toolsettings extends \core_ltix\local\ltiservice\service_base {
     public function get_launch_parameters($messagetype, $courseid, $user, $typeid, $modlti = null) {
         global $COURSE;
 
-        $launchparameters = array();
+        $launchparameters = [];
         $tool = \core_ltix\helper::get_type_type_config($typeid);
         if (isset($tool->{$this->get_component_id()})) {
             if ($tool->{$this->get_component_id()} == self::SERVICE_ENABLED && $this->is_used_in_context($typeid, $courseid)) {
@@ -211,5 +208,4 @@ class toolsettings extends \core_ltix\local\ltiservice\service_base {
         }
         return $launchparameters;
     }
-
 }
