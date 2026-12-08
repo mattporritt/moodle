@@ -23,13 +23,10 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-
 namespace ltixservice_toolsettings\local\resources;
 
 use ltixservice_toolsettings\local\service\toolsettings;
 use core_ltix\local\ltiservice\resource_base;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * A resource implementing the System-level (ToolProxy) Settings.
@@ -55,7 +52,6 @@ class systemsettings extends resource_base {
         $this->formats[] = 'application/vnd.ims.lti.v2.toolsettings.simple+json';
         $this->methods[] = self::HTTP_GET;
         $this->methods[] = self::HTTP_PUT;
-
     }
 
     /**
@@ -68,15 +64,18 @@ class systemsettings extends resource_base {
         $params = $this->parse_template();
         $tpid = $params['tool_proxy_id'];
         $configtype = $params['config_type'];
-        $ok = (in_array($configtype, array('toolproxy', 'tool')));
+        $ok = (in_array($configtype, ['toolproxy', 'tool']));
         if ($ok) {
             $typeid = null;
             if (($configtype === 'tool') && is_numeric($tpid)) {
                 $typeid = $tpid;
             }
             $bubble = optional_param('bubble', '', PARAM_ALPHA);
-            $ok = !empty($tpid) && $this->check_tool($typeid, $response->get_request_data(),
-                array(toolsettings::SCOPE_TOOL_SETTINGS));
+            $ok = !empty($tpid) && $this->check_tool(
+                $typeid,
+                $response->get_request_data(),
+                [toolsettings::SCOPE_TOOL_SETTINGS]
+            );
         }
         if (!$ok) {
             $response->set_code(401);
@@ -111,8 +110,12 @@ class systemsettings extends resource_base {
                     $response->set_content_type($this->formats[0]);
                     $json .= "{\n  \"@context\":\"http://purl.imsglobal.org/ctx/lti/v2/ToolSettings\",\n  \"@graph\":[\n";
                 }
-                $json .= toolsettings::settings_to_json($systemsettings, $simpleformat,
-                    'ToolProxy', $this);
+                $json .= toolsettings::settings_to_json(
+                    $systemsettings,
+                    $simpleformat,
+                    'ToolProxy',
+                    $this
+                );
                 if ($simpleformat) {
                     $json .= "\n}";
                 } else {
@@ -149,7 +152,6 @@ class systemsettings extends resource_base {
                 }
             }
         }
-
     }
 
     /**
@@ -164,7 +166,5 @@ class systemsettings extends resource_base {
             $value = str_replace('$ToolProxy.custom.url', parent::get_endpoint(), $value);
         }
         return $value;
-
     }
-
 }

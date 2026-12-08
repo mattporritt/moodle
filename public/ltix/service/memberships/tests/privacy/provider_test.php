@@ -13,6 +13,7 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
 /**
  * Unit tests for ltixservice_memberships privacy provider.
  *
@@ -22,8 +23,6 @@
  */
 namespace ltixservice_memberships\privacy;
 
-defined('MOODLE_INTERNAL') || die();
-
 use core_privacy\tests\provider_testcase;
 
 /**
@@ -32,8 +31,8 @@ use core_privacy\tests\provider_testcase;
  * @copyright  2018 Mark Nelson <markn@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(provider::class)]
 final class provider_test extends provider_testcase {
-
     /**
      * Basic setup for these tests.
      */

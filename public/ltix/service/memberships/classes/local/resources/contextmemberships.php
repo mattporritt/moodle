@@ -23,14 +23,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-
 namespace ltixservice_memberships\local\resources;
 
 use core_ltix\local\ltiservice\resource_base;
 use ltixservice_memberships\local\service\memberships;
 use core_availability\info_module;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * A resource implementing Context Memberships.
@@ -55,7 +52,6 @@ class contextmemberships extends resource_base {
         $this->formats[] = 'application/vnd.ims.lis.v2.membershipcontainer+json';
         $this->formats[] = 'application/vnd.ims.lti-nrps.v2.membershipcontainer+json';
         $this->methods[] = self::HTTP_GET;
-
     }
 
     /**
@@ -79,12 +75,23 @@ class contextmemberships extends resource_base {
         }
 
         try {
-            if (!$this->check_tool($params['tool_code'], $response->get_request_data(),
-                array(memberships::SCOPE_MEMBERSHIPS_READ))) {
+            if (
+                !$this->check_tool(
+                    $params['tool_code'],
+                    $response->get_request_data(),
+                    [memberships::SCOPE_MEMBERSHIPS_READ]
+                )
+            ) {
                 throw new \Exception('', 401);
             }
-            if (!($course = $DB->get_record('course', array('id' => $params['context_id']), 'id,shortname,fullname',
-                IGNORE_MISSING))) {
+            if (
+                !($course = $DB->get_record(
+                    'course',
+                    ['id' => $params['context_id']],
+                    'id,shortname,fullname',
+                    IGNORE_MISSING
+                ))
+            ) {
                 throw new \Exception("Not Found: Course {$params['context_id']} doesn't exist", 404);
             }
             if (!$this->get_service()->is_allowed_in_context($params['tool_code'], $course->id)) {
@@ -94,7 +101,7 @@ class contextmemberships extends resource_base {
                 throw new \Exception("Not Found: Course instance {$course->id} doesn't exist", 404);
             }
             if (!empty($linkid)) {
-                if (!($lti = $DB->get_record('lti', array('id' => $linkid), 'id,course,typeid,servicesalt', IGNORE_MISSING))) {
+                if (!($lti = $DB->get_record('lti', ['id' => $linkid], 'id,course,typeid,servicesalt', IGNORE_MISSING))) {
                     throw new \Exception("Not Found: LTI link {$linkid} doesn't exist", 404);
                 }
                 $modinfo = get_fast_modinfo($course);
@@ -106,11 +113,19 @@ class contextmemberships extends resource_base {
                 }
             }
 
-            $json = $this->get_service()->get_members_json($this, $context, $course, $role, $limitfrom, $limitnum, $lti,
-                $modinfo, $response);
+            $json = $this->get_service()->get_members_json(
+                $this,
+                $context,
+                $course,
+                $role,
+                $limitfrom,
+                $limitnum,
+                $lti,
+                $modinfo,
+                $response
+            );
 
             $response->set_body($json);
-
         } catch (\Exception $e) {
             $response->set_code($e->getCode());
             $response->set_reason($e->getMessage());
@@ -140,7 +155,5 @@ class contextmemberships extends resource_base {
             $value = str_replace('$ToolProxyBinding.memberships.url', parent::get_endpoint(), $value);
         }
         return $value;
-
     }
-
 }

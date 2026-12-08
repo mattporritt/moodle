@@ -23,14 +23,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-
 namespace ltixservice_memberships\local\resources;
 
 use core_ltix\local\ltiservice\resource_base;
 use ltixservice_memberships\local\service\memberships;
 use core_availability\info_module;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * A resource implementing Link Memberships.
@@ -57,7 +54,6 @@ class linkmemberships extends resource_base {
         $this->variables[] = 'LtiLink.memberships.url';
         $this->formats[] = 'application/vnd.ims.lis.v2.membershipcontainer+json';
         $this->methods[] = 'GET';
-
     }
 
     /**
@@ -82,15 +78,15 @@ class linkmemberships extends resource_base {
             $response->set_code(404);
             return;
         }
-        if (!($lti = $DB->get_record('lti', array('id' => $linkid), 'id,course,typeid,servicesalt', IGNORE_MISSING))) {
+        if (!($lti = $DB->get_record('lti', ['id' => $linkid], 'id,course,typeid,servicesalt', IGNORE_MISSING))) {
             $response->set_code(404);
             return;
         }
-        if (!$this->check_tool($lti->typeid, $response->get_request_data(), array(memberships::SCOPE_MEMBERSHIPS_READ))) {
+        if (!$this->check_tool($lti->typeid, $response->get_request_data(), [memberships::SCOPE_MEMBERSHIPS_READ])) {
             $response->set_code(403);
             return;
         }
-        if (!($course = $DB->get_record('course', array('id' => $lti->course), 'id', IGNORE_MISSING))) {
+        if (!($course = $DB->get_record('course', ['id' => $lti->course], 'id', IGNORE_MISSING))) {
             $response->set_code(404);
             return;
         }
@@ -105,8 +101,17 @@ class linkmemberships extends resource_base {
         if ($info->is_available_for_all()) {
             $info = null;
         }
-        $json = $this->get_service()->get_members_json($this, $context, $course, $role,
-                                                       $limitfrom, $limitnum, $lti, $info, $response);
+        $json = $this->get_service()->get_members_json(
+            $this,
+            $context,
+            $course,
+            $role,
+            $limitfrom,
+            $limitnum,
+            $lti,
+            $info,
+            $response
+        );
 
         $response->set_content_type($this->formats[0]);
         $response->set_body($json);
@@ -122,9 +127,9 @@ class linkmemberships extends resource_base {
     public function get_permissions($typeid) {
         $tool = \core_ltix\helper::get_type_type_config($typeid);
         if ($tool->memberships == '1') {
-            return array('ToolProxyBinding.memberships.url:get');
+            return ['ToolProxyBinding.memberships.url:get'];
         } else {
-            return array();
+            return [];
         }
     }
 
@@ -146,7 +151,5 @@ class linkmemberships extends resource_base {
             $value = str_replace('$LtiLink.memberships.url', parent::get_endpoint(), $value);
         }
         return $value;
-
     }
-
 }
