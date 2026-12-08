@@ -169,6 +169,38 @@ final class basic_outcomes_test extends \advanced_testcase {
     }
 
     /**
+     * Provide the directories that serve the service endpoints, the new one and the old one.
+     *
+     * @return \Generator
+     */
+    public static function endpoint_dir_provider(): \Generator {
+        yield from self::lti_endpoint_dir_provider();
+    }
+
+    /**
+     * A tool replaces and reads a result at the new endpoint and at the old one that tools configured earlier still call.
+     *
+     * @param string $dir the directory of the endpoint script.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('endpoint_dir_provider')]
+    public function test_a_result_is_replaced_and_read_at_each_url(string $dir): void {
+        $this->resetAfterTest();
+        $this->ltiendpointdir = $dir;
+        $this->create_course_and_activity();
+        $this->assertNull($this->gradebook_grade());
+
+        [$answer, $thrown] = $this->post($this->lti_basic_outcomes_message('replaceResult', $this->sourcedid(), 0.6));
+        $this->assertNull($thrown);
+        $this->assertSame('success', $answer['codeMajor']);
+        $this->assertEquals(60, $this->gradebook_grade());
+
+        [$answer, $thrown] = $this->post($this->lti_basic_outcomes_message('readResult', $this->sourcedid()));
+        $this->assertNull($thrown);
+        $this->assertSame('success', $answer['codeMajor']);
+        $this->assertSame('0.6', $answer['score']);
+    }
+
+    /**
      * A result that was never set reads as an empty score.
      */
     public function test_read_a_result_that_was_never_set(): void {

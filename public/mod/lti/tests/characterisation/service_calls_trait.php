@@ -52,13 +52,27 @@ trait service_calls_trait {
      */
     abstract protected function lti_new_service_response(): object;
 
+    /** @var string The directory of the endpoint scripts that the calls go to, /ltix or the old /mod/lti. */
+    protected string $ltiendpointdir = '/ltix';
+
+    /**
+     * The directories that serve the service endpoints: the new one, and the old one that tools configured before the services
+     * moved to core_ltix still call.
+     *
+     * @return \Generator
+     */
+    public static function lti_endpoint_dir_provider(): \Generator {
+        yield 'new URL' => ['/ltix'];
+        yield 'old URL' => ['/mod/lti'];
+    }
+
     /**
      * The path of the Basic Outcomes endpoint.
      *
      * @return string
      */
     protected function lti_basic_outcomes_script(): string {
-        return '/ltix/service.php';
+        return "{$this->ltiendpointdir}/service.php";
     }
 
     /**
@@ -67,7 +81,7 @@ trait service_calls_trait {
      * @return string
      */
     protected function lti_services_script(): string {
-        return '/ltix/services.php';
+        return "{$this->ltiendpointdir}/services.php";
     }
 
     /**

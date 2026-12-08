@@ -255,25 +255,59 @@ class helper {
     /**
      * Initializes an array with the services supported by the LTI module
      *
+     * Services of the ltixservice type come first. Plugins of the old ltiservice type are still loaded until gradebookservices
+     * and third-party plugins have moved, apart from one that has the same name as an ltixservice plugin, which the ltixservice
+     * plugin replaces. A plugin of the old type, other than gradebookservices, is reported to developers.
+     *
      * @return array List of services
      */
     public static function get_services() {
         $services = [];
 
-        // Plugins of the old type are still loaded until gradebookservices and third-party plugins have moved.
-        $definedservices = core_component::get_plugin_list('ltiservice');
-        foreach ($definedservices as $name => $location) {
-            $classname = "\\ltiservice_{$name}\\local\\service\\{$name}";
-            $services[] = new $classname();
-        }
-
-        $definedservices = core_component::get_plugin_list('ltixservice');
-        foreach ($definedservices as $name => $location) {
+        $newservices = core_component::get_plugin_list('ltixservice');
+        foreach ($newservices as $name => $location) {
             $classname = "\\ltixservice_{$name}\\local\\service\\{$name}";
             $services[] = new $classname();
         }
 
+        $oldservices = core_component::get_plugin_list('ltiservice');
+        foreach ($oldservices as $name => $location) {
+            $replaced = array_key_exists($name, $newservices);
+            self::notify_legacy_service_plugin($name, $replaced);
+            if ($replaced) {
+                continue;
+            }
+            $classname = "\\ltiservice_{$name}\\local\\service\\{$name}";
+            $services[] = new $classname();
+        }
+
         return $services;
+    }
+
+    /** @var bool[] Names of the ltiservice plugins already reported to developers in this request. */
+    protected static array $legacyservicenotices = [];
+
+    /**
+     * Tell developers that a service plugin is of the old ltiservice type, once for each plugin in a request.
+     *
+     * Core still reads plugins of the old type, so nothing breaks. gradebookservices is left out because core moves it in a
+     * later step. The notice is raised at DEBUG_DEVELOPER level.
+     *
+     * @param string $name The plugin name, without the type.
+     * @param bool $replaced True if a plugin of the same name of the ltixservice type is installed, so this one is not used.
+     */
+    protected static function notify_legacy_service_plugin(string $name, bool $replaced = false): void {
+        if ($name === 'gradebookservices' || isset(self::$legacyservicenotices[$name])) {
+            return;
+        }
+        self::$legacyservicenotices[$name] = true;
+
+        $message = "The plugin ltiservice_{$name} is of the ltiservice plugin type, which is deprecated since Moodle 6.0. "
+            . "Move it to the ltixservice plugin type as ltixservice_{$name}.";
+        if ($replaced) {
+            $message .= " The installed ltixservice_{$name} plugin is used instead, so ltiservice_{$name} can be uninstalled.";
+        }
+        debugging($message, DEBUG_DEVELOPER);
     }
 
     /**
@@ -3736,6 +3770,9 @@ class helper {
         foreach (['ltixservice', 'ltiservice'] as $type) {
             $classname = "\\{$type}_{$servicename}\\local\\service\\{$servicename}";
             if (class_exists($classname)) {
+                if ($type === 'ltiservice') {
+                    self::notify_legacy_service_plugin($servicename);
+                }
                 $service = new $classname();
                 break;
             }
