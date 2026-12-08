@@ -24,6 +24,10 @@ use core_component;
  * Used for the ltisource and ltiservice types, which are replaced by ltixsource and ltixservice. Plugins of the new type
  * come first. A plugin of the old type is used for one deprecation period, with a debugging notice naming it.
  *
+ * The notice is a DEBUG_DEVELOPER debugging() call. On a site with debug display on, it is shown as an error, so a
+ * front-channel endpoint that does not define NO_DEBUG_DISPLAY (for example mod/lti/auth.php) fails. Turn debug display
+ * off, or uninstall the old plugin, to avoid this. Production sites do not show DEBUG_DEVELOPER messages.
+ *
  * @package    core_ltix
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
