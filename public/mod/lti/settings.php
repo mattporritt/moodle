@@ -67,6 +67,11 @@ $ADMIN->add('modltifolder', new admin_externalpage('ltitoolconfigure',
         get_string('manage_external_tools', 'lti'),
         new moodle_url('/mod/lti/toolconfigure.php')));
 
+foreach (core_plugin_manager::instance()->get_plugins_of_type('ltixsource') as $plugin) {
+    /** @var \core\plugininfo\ltixsource $plugin */
+    $plugin->load_settings($ADMIN, 'modltifolder', $hassiteconfig);
+}
+
 foreach (core_plugin_manager::instance()->get_plugins_of_type('ltisource') as $plugin) {
     /*
      * @var \mod_lti\plugininfo\ltisource $plugin
