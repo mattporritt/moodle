@@ -259,9 +259,17 @@ class helper {
      */
     public static function get_services() {
         $services = [];
+
+        // Plugins of the old type are still loaded until gradebookservices and third-party plugins have moved.
         $definedservices = core_component::get_plugin_list('ltiservice');
         foreach ($definedservices as $name => $location) {
             $classname = "\\ltiservice_{$name}\\local\\service\\{$name}";
+            $services[] = new $classname();
+        }
+
+        $definedservices = core_component::get_plugin_list('ltixservice');
+        foreach ($definedservices as $name => $location) {
+            $classname = "\\ltixservice_{$name}\\local\\service\\{$name}";
             $services[] = new $classname();
         }
 
@@ -3719,7 +3727,7 @@ class helper {
      *
      * @param string $servicename Name of service
      *
-     * @return bool|\mod_lti\local\ltiservice\service_base Service
+     * @return bool|\core_ltix\local\ltiservice\service_base Service
      */
     public static function get_service_by_name($servicename) {
 
@@ -3735,10 +3743,10 @@ class helper {
     /**
      * Finds a service by id
      *
-     * @param \mod_lti\local\ltiservice\service_base[] $services Array of services
+     * @param \core_ltix\local\ltiservice\service_base[] $services Array of services
      * @param string $resourceid  ID of resource
      *
-     * @return \mod_lti\local\ltiservice\service_base Service
+     * @return \core_ltix\local\ltiservice\service_base Service
      */
     public static function get_service_by_resource_id($services, $resourceid) {
 
@@ -4273,7 +4281,7 @@ class helper {
     public static function get_token_endpoint() {
         global $CFG, $DB, $PAGE, $USER, $SESSION, $OUTPUT;
 
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
 
         $contenttype = isset($_SERVER['CONTENT_TYPE']) ? explode(';', $_SERVER['CONTENT_TYPE'], 2)[0] : '';
 
@@ -4566,10 +4574,10 @@ class helper {
     public static function get_services_endpoint() {
         global $CFG, $DB, $PAGE, $USER, $SESSION, $OUTPUT;
 
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
 
-        $isget = $response->get_request_method() === \mod_lti\local\ltiservice\resource_base::HTTP_GET;
-        $isdelete = $response->get_request_method() === \mod_lti\local\ltiservice\resource_base::HTTP_DELETE;
+        $isget = $response->get_request_method() === \core_ltix\local\ltiservice\resource_base::HTTP_GET;
+        $isdelete = $response->get_request_method() === \core_ltix\local\ltiservice\resource_base::HTTP_DELETE;
 
         if ($isget) {
             $response->set_accept(isset($_SERVER['HTTP_ACCEPT']) ? $_SERVER['HTTP_ACCEPT'] : '');

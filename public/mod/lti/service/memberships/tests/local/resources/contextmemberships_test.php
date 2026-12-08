@@ -17,7 +17,7 @@
 namespace ltiservice_memberships\local\resources;
 
 use ltiservice_memberships\local\service\memberships;
-use mod_lti\local\ltiservice\response;
+use core_ltix\local\ltiservice\response;
 
 /**
  * Tests for the names and roles context memberships resource.

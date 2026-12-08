@@ -26,7 +26,7 @@
 
 namespace ltiservice_memberships\local\resources;
 
-use mod_lti\local\ltiservice\resource_base;
+use core_ltix\local\ltiservice\resource_base;
 use ltiservice_memberships\local\service\memberships;
 use core_availability\info_module;
 
@@ -64,7 +64,7 @@ class linkmemberships extends resource_base {
     /**
      * Execute the request for this resource.
      *
-     * @param \mod_lti\local\ltiservice\response $response  Response object for this request.
+     * @param \core_ltix\local\ltiservice\response $response  Response object for this request.
      */
     public function execute($response) {
         global $DB;

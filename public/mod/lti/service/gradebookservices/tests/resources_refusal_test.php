@@ -17,7 +17,7 @@
 namespace ltiservice_gradebookservices;
 
 use ltiservice_gradebookservices\local\service\gradebookservices;
-use mod_lti\local\ltiservice\response;
+use core_ltix\local\ltiservice\response;
 
 /**
  * Tests for the refusal of unauthenticated and disallowed requests by the assignment and grade service resources.

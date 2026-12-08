@@ -18,7 +18,7 @@ namespace ltiservice_toolproxy;
 
 use ltiservice_toolproxy\local\resources\toolproxy;
 use ltiservice_toolproxy\local\service\toolproxy as toolproxy_service;
-use mod_lti\local\ltiservice\response;
+use core_ltix\local\ltiservice\response;
 
 /**
  * Unit tests for the tool proxy registration resource.

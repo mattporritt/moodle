@@ -26,7 +26,7 @@
 namespace ltiservice_gradebookservices\local\resources;
 
 use ltiservice_gradebookservices\local\service\gradebookservices;
-use mod_lti\local\ltiservice\resource_base;
+use core_ltix\local\ltiservice\resource_base;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -60,7 +60,7 @@ class lineitem extends resource_base {
     /**
      * Execute the request for this resource.
      *
-     * @param \mod_lti\local\ltiservice\response $response  Response object for this request.
+     * @param \core_ltix\local\ltiservice\response $response  Response object for this request.
      */
     public function execute($response) {
         global $CFG, $DB;
@@ -119,7 +119,7 @@ class lineitem extends resource_base {
     /**
      * Process a GET request.
      *
-     * @param \mod_lti\local\ltiservice\response $response Response object for this request.
+     * @param \core_ltix\local\ltiservice\response $response Response object for this request.
      * @param object $item Grade item instance.
      * @param string $typeid Tool Type Id
      */

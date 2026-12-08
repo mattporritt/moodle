@@ -49,7 +49,7 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  *  - mod_lti generator          => core_ltix generator, create_tool_types (step 5, MDL-90303)
  *  - ltiservice_* classes and tool settings => ltixservice_* (step 6, MDL-90827; gradebookservices step 7, MDL-90828)
  *    The lti_* tables and the LTI_* constants keep their names and have no helper.
- *  - \mod_lti\local\ltiservice\response => its core_ltix class (step 6, MDL-90827); typed as object so signatures stay
+ *  - \core_ltix\local\ltiservice\response => its core_ltix class (step 6, MDL-90827); typed as object so signatures stay
  *  - the deep linking return URL's course parameter => contextid
  *  - the course of a tool restricted to a category, which has to be inside the category once the restriction is applied
  *  - resource links, which keep a deleted tool's activities launchable until the activity is deleted
@@ -573,7 +573,7 @@ trait characterisation_trait {
      * @return object
      */
     protected function lti_new_service_response(): object {
-        $class = '\\mod_lti\\local\\ltiservice\\response';
+        $class = '\\core_ltix\\local\\ltiservice\\response';
         return new $class();
     }
 

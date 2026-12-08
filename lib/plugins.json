@@ -256,6 +256,7 @@
             "toolproxy",
             "toolsettings"
         ],
+        "ltixservice": [],
         "media": [
             "html5audio",
             "html5video",
