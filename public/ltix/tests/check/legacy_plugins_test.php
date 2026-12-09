@@ -54,6 +54,39 @@ final class legacy_plugins_test extends \advanced_testcase {
     }
 
     /**
+     * The warning uses the singular for one plugin and the plural for more than one.
+     */
+    #[RunInSeparateProcess]
+    public function test_warning_summary_is_singular_or_plural(): void {
+        global $CFG;
+        $dir = "{$CFG->dirroot}/ltix/tests/fixtures/plugins/ltisource_testold";
+        $this->add_mocked_plugin('ltisource', 'testold', $dir);
+
+        $result = (new legacy_plugins())->get_result();
+        $this->assertSame(get_string('checklegacyplugins_warning', 'core_ltix', 1), $result->get_summary());
+        $this->assertStringContainsString('1 plugin uses', $result->get_summary());
+
+        $this->add_mocked_plugin('ltisource', 'testtwo', $dir);
+        $result = (new legacy_plugins())->get_result();
+        $this->assertSame(get_string('checklegacyplugins_warning_plural', 'core_ltix', 2), $result->get_summary());
+        $this->assertStringContainsString('2 plugins use', $result->get_summary());
+    }
+
+    /**
+     * The details do not tell admins to uninstall a plugin before its data has been migrated.
+     */
+    #[RunInSeparateProcess]
+    public function test_details_warn_about_data_before_uninstall(): void {
+        global $CFG;
+        $this->add_mocked_plugin('ltisource', 'testold', "{$CFG->dirroot}/ltix/tests/fixtures/plugins/ltisource_testold");
+
+        $details = (new legacy_plugins())->get_result()->get_details();
+
+        $this->assertStringContainsString('has taken over its data', $details);
+        $this->assertStringNotContainsString('or uninstall the plugin', $details);
+    }
+
+    /**
      * The check is listed on the status report.
      */
     public function test_check_is_in_status_checks(): void {

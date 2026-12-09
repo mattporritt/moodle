@@ -58,7 +58,7 @@ class ltixsource extends base {
         if (!$this->is_installed_and_upgraded()) {
             return;
         }
-        if (!!$hassiteconfig || !file_exists($this->full_path('settings.php'))) {
+        if (!$hassiteconfig || !file_exists($this->full_path('settings.php'))) {
             return;
         }
         $section  = $this->get_settings_section_name();
