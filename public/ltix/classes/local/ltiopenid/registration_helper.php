@@ -199,7 +199,7 @@ class registration_helper {
 
         // Sets Service info based on scopes.
         $config->lti_acceptgrades = LTI_SETTING_NEVER;
-        $config->ltiservice_gradesynchronization = 0;
+        $config->ltixservice_gradesynchronization = 0;
         $config->ltixservice_memberships = 0;
         $config->ltixservice_toolsettings = 0;
         if (isset($scopes)) {
@@ -207,19 +207,19 @@ class registration_helper {
 
             if (in_array(self::SCOPE_SCORE, $scopes)) {
                 $config->lti_acceptgrades = LTI_SETTING_DELEGATE;
-                $config->ltiservice_gradesynchronization = 1;
+                $config->ltixservice_gradesynchronization = 1;
             }
             if (in_array(self::SCOPE_RESULT, $scopes)) {
                 $config->lti_acceptgrades = LTI_SETTING_DELEGATE;
-                $config->ltiservice_gradesynchronization = 1;
+                $config->ltixservice_gradesynchronization = 1;
             }
             if (in_array(self::SCOPE_LINEITEM_RO, $scopes)) {
                 $config->lti_acceptgrades = LTI_SETTING_DELEGATE;
-                $config->ltiservice_gradesynchronization = 1;
+                $config->ltixservice_gradesynchronization = 1;
             }
             if (in_array(self::SCOPE_LINEITEM, $scopes)) {
                 $config->lti_acceptgrades = LTI_SETTING_DELEGATE;
-                $config->ltiservice_gradesynchronization = 2;
+                $config->ltixservice_gradesynchronization = 2;
             }
 
             // Sets Names and Role Provisioning info.
@@ -335,12 +335,12 @@ class registration_helper {
             $lticonfigurationresponse['custom_parameters'] = $params;
         }
         $scopesresponse = [];
-        if ($config->ltiservice_gradesynchronization ?? 0 > 0) {
+        if ($config->ltixservice_gradesynchronization ?? 0 > 0) {
             $scopesresponse[] = self::SCOPE_SCORE;
             $scopesresponse[] = self::SCOPE_RESULT;
             $scopesresponse[] = self::SCOPE_LINEITEM_RO;
         }
-        if ($config->ltiservice_gradesynchronization ?? 0 == 2) {
+        if ($config->ltixservice_gradesynchronization ?? 0 == 2) {
             $scopesresponse[] = self::SCOPE_LINEITEM;
         }
         if ($config->ltixservice_memberships ?? 0 == 1) {

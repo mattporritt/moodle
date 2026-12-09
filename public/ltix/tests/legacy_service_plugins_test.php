@@ -106,17 +106,17 @@ final class legacy_service_plugins_test extends \advanced_testcase {
     }
 
     /**
-     * Without a third-party plugin, and for gradebookservices, which moves in a later step, nothing is reported.
+     * Without a third-party plugin, nothing is reported.
      */
     public function test_the_standard_services_raise_no_notice(): void {
         $this->resetAfterTest();
         $this->reset_legacy_service_notices();
 
         $classes = $this->service_classes();
-        $this->assertContains(\ltiservice_gradebookservices\local\service\gradebookservices::class, $classes);
+        $this->assertContains(\ltixservice_gradebookservices\local\service\gradebookservices::class, $classes);
         $this->assertContains(\ltixservice_memberships\local\service\memberships::class, $classes);
         $this->assertInstanceOf(
-            \ltiservice_gradebookservices\local\service\gradebookservices::class,
+            \ltixservice_gradebookservices\local\service\gradebookservices::class,
             helper::get_service_by_name('gradebookservices')
         );
         $this->assertDebuggingNotCalled();

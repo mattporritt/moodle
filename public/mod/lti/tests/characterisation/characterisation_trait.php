@@ -148,9 +148,7 @@ trait characterisation_trait {
      * @return array the key and value to add to the tool configuration.
      */
     protected function lti_service_setting(string $setting, int $value): array {
-        // The gradebookservices setting keeps its old prefix until that service moves (step 7).
-        $prefix = $setting === 'gradesynchronization' ? 'ltiservice_' : 'ltixservice_';
-        return ["{$prefix}{$setting}" => $value];
+        return ["ltixservice_{$setting}" => $value];
     }
 
     /**
@@ -515,7 +513,7 @@ trait characterisation_trait {
      * @return string the table name, without the prefix.
      */
     protected function lti_gradebookservices_table(): string {
-        return 'ltiservice_gradebookservices';
+        return 'ltixservice_gradebookservices';
     }
 
     /**
@@ -603,13 +601,13 @@ trait characterisation_trait {
     }
 
     /**
-     * The plugin type of an LTI service plugin. gradebookservices is the only one still of the old type (step 7).
+     * The plugin type of an LTI service plugin.
      *
      * @param string $plugin the service plugin, e.g. 'memberships' or 'gradebookservices'.
      * @return string the plugin type.
      */
     private static function lti_service_plugin_type(string $plugin): string {
-        return $plugin === 'gradebookservices' ? 'ltiservice' : 'ltixservice';
+        return 'ltixservice';
     }
 
     /**
