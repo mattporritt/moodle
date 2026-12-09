@@ -23,6 +23,7 @@ namespace ltixservice_gradebookservices;
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversFunction('xmldb_ltixservice_gradebookservices_install')]
 final class install_test extends \advanced_testcase {
     /**
      * Set up the install function.

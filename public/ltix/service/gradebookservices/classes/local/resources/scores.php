@@ -38,7 +38,6 @@ defined('MOODLE_INTERNAL') || die();
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class scores extends resource_base {
-
     /**
      * Class constructor.
      *
@@ -53,7 +52,6 @@ class scores extends resource_base {
         $this->formats[] = 'application/vnd.ims.lis.v1.scorecontainer+json';
         $this->formats[] = 'application/vnd.ims.lis.v1.score+json';
         $this->methods[] = 'POST';
-
     }
 
     /**
@@ -84,21 +82,23 @@ class scores extends resource_base {
         $scope = gradebookservices::SCOPE_GRADEBOOKSERVICES_SCORE;
 
         try {
-            if (!$this->check_tool($typeid, $response->get_request_data(), array($scope))) {
+            if (!$this->check_tool($typeid, $response->get_request_data(), [$scope])) {
                 throw new \Exception('', 401);
             }
             $typeid = $this->get_service()->get_type()->id;
-            if (empty($contextid) || !($container ^ ($response->get_request_method() === self::HTTP_POST)) ||
-                    (!empty($contenttype) && !in_array($contenttype, $this->formats))) {
+            if (
+                empty($contextid) || !($container ^ ($response->get_request_method() === self::HTTP_POST)) ||
+                    (!empty($contenttype) && !in_array($contenttype, $this->formats))
+            ) {
                 throw new \Exception('No context or unsupported content type', 400);
             }
-            if (!($course = $DB->get_record('course', array('id' => $contextid), 'id', IGNORE_MISSING))) {
+            if (!($course = $DB->get_record('course', ['id' => $contextid], 'id', IGNORE_MISSING))) {
                 throw new \Exception("Not Found: Course {$contextid} doesn't exist", 404);
             }
             if (!$this->get_service()->is_allowed_in_context($typeid, $course->id)) {
                 throw new \Exception('Not allowed in context', 403);
             }
-            if (!$DB->record_exists('grade_items', array('id' => $itemid))) {
+            if (!$DB->record_exists('grade_items', ['id' => $itemid])) {
                 throw new \Exception("Not Found: Grade item {$itemid} doesn't exist", 404);
             }
             $item = $this->get_service()->get_lineitem($contextid, $itemid, $typeid);
@@ -114,15 +114,25 @@ class scores extends resource_base {
             }
             if ($ltilinkid != null) {
                 if (is_null($typeid)) {
-                    if (isset($item->iteminstance) && (!gradebookservices::check_lti_id($ltilinkid, $item->courseid,
-                            $this->get_service()->get_tool_proxy()->id))) {
+                    if (
+                        isset($item->iteminstance) && (!gradebookservices::check_lti_id(
+                            $ltilinkid,
+                            $item->courseid,
+                            $this->get_service()->get_tool_proxy()->id
+                        ))
+                    ) {
                         $response->set_code(403);
                         $response->set_reason("Invalid LTI id supplied.");
                         return;
                     }
                 } else {
-                    if (isset($item->iteminstance) && (!gradebookservices::check_lti_1x_id($ltilinkid, $item->courseid,
-                            $typeid))) {
+                    if (
+                        isset($item->iteminstance) && (!gradebookservices::check_lti_1x_id(
+                            $ltilinkid,
+                            $item->courseid,
+                            $typeid
+                        ))
+                    ) {
                         $response->set_code(403);
                         $response->set_reason("Invalid LTI id supplied.");
                         return;
@@ -130,7 +140,7 @@ class scores extends resource_base {
                 }
             }
             $json = '[]';
-            require_once($CFG->libdir.'/gradelib.php');
+            require_once($CFG->libdir . '/gradelib.php');
             switch ($response->get_request_method()) {
                 case 'GET':
                     $response->set_code(405);
@@ -138,8 +148,13 @@ class scores extends resource_base {
                     break;
                 case 'POST':
                     try {
-                        $json = $this->get_json_for_post_request($response, $response->get_request_data(), $item, $contextid,
-                            $typeid);
+                        $json = $this->get_json_for_post_request(
+                            $response,
+                            $response->get_request_data(),
+                            $item,
+                            $contextid,
+                            $typeid
+                        );
                         $response->set_content_type($this->formats[1]);
                     } catch (\Exception $e) {
                         $response->set_code($e->getCode());
@@ -171,7 +186,8 @@ class scores extends resource_base {
      */
     private function get_json_for_post_request($response, $body, $item, $contextid, $typeid) {
         $score = json_decode($body);
-        if (empty($score) ||
+        if (
+            empty($score) ||
                 !isset($score->userId) ||
                 !isset($score->timestamp) ||
                 !isset($score->gradingProgress) ||
@@ -182,7 +198,7 @@ class scores extends resource_base {
                 (isset($score->scoreGiven) && !isset($score->scoreMaximum)) ||
                 (isset($score->scoreMaximum) && !is_numeric($score->scoreMaximum)) ||
                 (!gradebookservices::is_user_gradable_in_course($contextid, $score->userId))
-                ) {
+        ) {
             throw new \Exception('Incorrect score received' . $body, 400);
         }
         $score->timemodified = intval($score->timestamp);
@@ -191,7 +207,7 @@ class scores extends resource_base {
             $score->scoreMaximum = 1;
         }
         $response->set_code(200);
-        $grade = \grade_grade::fetch(array('itemid' => $item->id, 'userid' => $score->userId));
+        $grade = \grade_grade::fetch(['itemid' => $item->id, 'userid' => $score->userId]);
         if ($grade &&  !empty($grade->timemodified)) {
             if ($grade->timemodified >= strtotime($score->timestamp)) {
                 $exmsg = "Refusing score with an earlier timestamp for item " . $item->id . " and user " . $score->userId;

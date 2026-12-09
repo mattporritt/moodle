@@ -38,7 +38,6 @@ defined('MOODLE_INTERNAL') || die();
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class lineitems extends resource_base {
-
     /**
      * Class constructor.
      *
@@ -54,7 +53,6 @@ class lineitems extends resource_base {
         $this->formats[] = 'application/vnd.ims.lis.v2.lineitem+json';
         $this->methods[] = self::HTTP_GET;
         $this->methods[] = self::HTTP_POST;
-
     }
 
     /**
@@ -77,7 +75,7 @@ class lineitems extends resource_base {
         // We will receive typeid when working with LTI 1.x, if not then we are in LTI 2.
         $typeid = optional_param('type_id', null, PARAM_INT);
 
-        $scopes = array(gradebookservices::SCOPE_GRADEBOOKSERVICES_LINEITEM);
+        $scopes = [gradebookservices::SCOPE_GRADEBOOKSERVICES_LINEITEM];
         if ($response->get_request_method() === self::HTTP_GET) {
             $scopes[] = gradebookservices::SCOPE_GRADEBOOKSERVICES_LINEITEM_READ;
         }
@@ -87,11 +85,13 @@ class lineitems extends resource_base {
                 throw new \Exception('', 401);
             }
             $typeid = $this->get_service()->get_type()->id;
-            if (empty($contextid) || !($container ^ ($response->get_request_method() === self::HTTP_POST)) ||
-                    (!empty($contenttype) && !in_array($contenttype, $this->formats))) {
+            if (
+                empty($contextid) || !($container ^ ($response->get_request_method() === self::HTTP_POST)) ||
+                    (!empty($contenttype) && !in_array($contenttype, $this->formats))
+            ) {
                 throw new \Exception('No context or unsupported content type', 400);
             }
-            if (!($course = $DB->get_record('course', array('id' => $contextid), 'id', IGNORE_MISSING))) {
+            if (!($course = $DB->get_record('course', ['id' => $contextid], 'id', IGNORE_MISSING))) {
                 throw new \Exception("Not Found: Course {$contextid} doesn't exist", 404);
             }
             if (!$this->get_service()->is_allowed_in_context($typeid, $course->id)) {
@@ -106,12 +106,28 @@ class lineitems extends resource_base {
                 $tag = optional_param('tag', null, PARAM_TEXT);
                 $limitnum = optional_param('limit', 0, PARAM_INT);
                 $limitfrom = optional_param('from', 0, PARAM_INT);
-                $itemsandcount = $this->get_service()->get_lineitems($contextid, $resourceid, $ltilinkid, $tag, $limitfrom,
-                        $limitnum, $typeid);
+                $itemsandcount = $this->get_service()->get_lineitems(
+                    $contextid,
+                    $resourceid,
+                    $ltilinkid,
+                    $tag,
+                    $limitfrom,
+                    $limitnum,
+                    $typeid
+                );
                 $items = $itemsandcount[1];
                 $totalcount = $itemsandcount[0];
-                $json = $this->get_json_for_get_request($items, $resourceid, $ltilinkid, $tag, $limitfrom,
-                        $limitnum, $totalcount, $typeid, $response);
+                $json = $this->get_json_for_get_request(
+                    $items,
+                    $resourceid,
+                    $ltilinkid,
+                    $tag,
+                    $limitfrom,
+                    $limitnum,
+                    $totalcount,
+                    $typeid,
+                    $response
+                );
                 $response->set_content_type($this->formats[0]);
             } else {
                 $json = $this->get_json_for_post_request($response->get_request_data(), $contextid, $typeid);
@@ -119,12 +135,10 @@ class lineitems extends resource_base {
                 $response->set_content_type($this->formats[1]);
             }
             $response->set_body($json);
-
         } catch (\Exception $e) {
             $response->set_code($e->getCode());
             $response->set_reason($e->getMessage());
         }
-
     }
 
     /**
@@ -142,8 +156,17 @@ class lineitems extends resource_base {
 
      * @return string
      */
-    private function get_json_for_get_request($items, $resourceid, $ltilinkid,
-            $tag, $limitfrom, $limitnum, $totalcount, $typeid, $response) {
+    private function get_json_for_get_request(
+        $items,
+        $resourceid,
+        $ltilinkid,
+        $tag,
+        $limitfrom,
+        $limitnum,
+        $totalcount,
+        $typeid,
+        $response
+    ) {
 
         $firstpage = null;
         $nextpage = null;
@@ -207,7 +230,7 @@ class lineitems extends resource_base {
             if (!is_null($prevpage)) {
                 $links .= ', <' . $prevpage->out() . '>; rel=“prev”';
             }
-            $links .= ', <' . $canonicalpage->out(). '>; rel=“canonical”';
+            $links .= ', <' . $canonicalpage->out() . '>; rel=“canonical”';
             if (!is_null($nextpage)) {
                 $links .= ', <' . $nextpage->out() . '>; rel=“next”';
             }
@@ -231,9 +254,11 @@ class lineitems extends resource_base {
         global $CFG, $DB;
 
         $json = json_decode($body);
-        if (empty($json) ||
+        if (
+            empty($json) ||
                 !isset($json->scoreMaximum) ||
-                !isset($json->label)) {
+                !isset($json->label)
+        ) {
             throw new \Exception('No label or Score Maximum', 400);
         }
         if (is_numeric($json->scoreMaximum)) {
@@ -241,7 +266,7 @@ class lineitems extends resource_base {
         } else {
             throw new \Exception('', 400);
         }
-        require_once($CFG->libdir.'/gradelib.php');
+        require_once($CFG->libdir . '/gradelib.php');
         $resourceid = (isset($json->resourceId)) ? $json->resourceId : '';
         $ltilinkid = (isset($json->resourceLinkId)) ? $json->resourceLinkId : null;
         if ($ltilinkid == null) {
@@ -275,8 +300,17 @@ class lineitems extends resource_base {
             $baseurl = \core_ltix\helper::get_type_type_config($typeid)->lti_toolurl;
         }
         $gradebookservices = new gradebookservices();
-        $id = $gradebookservices->add_standalone_lineitem($contextid, $json->label,
-            $max, $baseurl, $ltilinkid, $resourceid, $tag, $typeid, $toolproxyid);
+        $id = $gradebookservices->add_standalone_lineitem(
+            $contextid,
+            $json->label,
+            $max,
+            $baseurl,
+            $ltilinkid,
+            $resourceid,
+            $tag,
+            $typeid,
+            $toolproxyid
+        );
         if (is_null($typeid)) {
             $json->id = parent::get_endpoint() . "/{$id}/lineitem";
         } else {
@@ -305,6 +339,5 @@ class lineitems extends resource_base {
         }
 
         return $value;
-
     }
 }

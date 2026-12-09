@@ -26,14 +26,14 @@
 defined('MOODLE_INTERNAL') || die();
 
 // List of tasks.
-$tasks = array(
-    array(
+$tasks = [
+    [
         'classname' => 'ltixservice_gradebookservices\task\cleanup_task',
         'blocking' => 0,
         'minute' => 'R',
         'hour' => 'R',
         'day' => '*',
         'dayofweek' => '*',
-        'month' => '*'
-    )
-);
+        'month' => '*',
+    ],
+];
