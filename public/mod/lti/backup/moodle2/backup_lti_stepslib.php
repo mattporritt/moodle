@@ -214,6 +214,8 @@ class backup_lti_activity_structure_step extends backup_activity_structure_step 
         // Add support for subplugin structures.
         $this->add_subplugin_structure('ltisource', $lti, true);
         $this->add_subplugin_structure('ltiservice', $lti, true);
+        // The core plugin type holds the line items of gradebookservices and any other LTI service.
+        $this->add_plugin_structure('ltixservice', $lti, true);
 
         // Return the root element (lti), wrapped into standard activity structure.
         return $this->prepare_activity_structure($lti);
