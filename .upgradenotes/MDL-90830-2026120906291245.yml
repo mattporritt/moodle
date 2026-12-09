@@ -1,0 +1,9 @@
+issueNumber: MDL-90830
+notes:
+  mod_lti:
+    - message: >-
+        The mod/lti/auth.php, certs.php, token.php, openid-configuration.php,
+        openid-registration.php and contentitem_return.php scripts are
+        deprecated. Use the scripts of the same name in ltix/ instead. The old
+        scripts run the new ones in place.
+      type: deprecated
