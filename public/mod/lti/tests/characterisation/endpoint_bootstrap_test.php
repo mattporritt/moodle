@@ -86,28 +86,75 @@ final class endpoint_bootstrap_test extends \advanced_testcase {
     /**
      * The list of endpoints is complete: every LTI script that defines NO_MOODLE_COOKIES is in it, and every script in it does.
      *
-     * Only the LTI plugin's own directory is searched, and not its tests, so a new sessionless endpoint is not missed and a
-     * script that stops being one is noticed. Add the script to the list in the trait, or remove it, when this fails.
+     * Only the mod_lti and core_ltix directories are searched, and not their tests, so a new sessionless endpoint is not missed
+     * and a script that stops being one is noticed. Add the script to the list in the trait, or remove it, when this fails.
      */
     public function test_endpoint_list_matches_the_scripts_that_define_no_cookies(): void {
         global $CFG;
         $found = [];
-        $files = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator("{$CFG->dirroot}/mod/lti", \FilesystemIterator::SKIP_DOTS)
-        );
-        foreach ($files as $file) {
-            $path = str_replace('\\', '/', $file->getPathname());
-            if ($file->getExtension() !== 'php' || str_contains($path, '/tests/') || str_contains($path, '/vendor/')) {
-                continue;
-            }
-            if (preg_match("/^\s*define\s*\(\s*['\"]NO_MOODLE_COOKIES['\"]\s*,/m", file_get_contents($path))) {
-                $found[] = substr($path, strlen($CFG->dirroot) + 1);
+        foreach (['mod/lti', 'ltix'] as $directory) {
+            $files = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator("{$CFG->dirroot}/{$directory}", \FilesystemIterator::SKIP_DOTS)
+            );
+            foreach ($files as $file) {
+                $path = str_replace('\\', '/', $file->getPathname());
+                if ($file->getExtension() !== 'php' || str_contains($path, '/tests/') || str_contains($path, '/vendor/')) {
+                    continue;
+                }
+                if (preg_match("/^\s*define\s*\(\s*['\"]NO_MOODLE_COOKIES['\"]\s*,/m", file_get_contents($path))) {
+                    $found[] = substr($path, strlen($CFG->dirroot) + 1);
+                }
             }
         }
         $listed = $this->lti_sessionless_endpoint_scripts();
         sort($found);
         sort($listed);
         $this->assertSame($listed, $found, 'The LTI scripts that define NO_MOODLE_COOKIES differ from the list of endpoints');
+    }
+
+    /**
+     * Each script at an old URL runs the core_ltix script of the same name, so it is as sessionless as that script.
+     *
+     * @param string $script the old script, relative to the code root.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('deprecated_endpoint_provider')]
+    public function test_deprecated_endpoint_runs_the_ltix_script(string $script): void {
+        global $CFG;
+        $code = file_get_contents("{$CFG->dirroot}/{$script}");
+        $this->assertNotFalse($code);
+
+        $target = 'ltix/' . basename($script);
+        $this->assertFileExists("{$CFG->dirroot}/{$target}");
+        $this->assertSame(1, preg_match(
+            "~^require\(__DIR__ \. '/\.\./\.\./" . preg_quote($target, '~') . "'\);~m",
+            $code
+        ), "$script does not run $target");
+        $loadsconfig = preg_match('/^\s*require(_once)?\s*\(.*config\.php/m', $code);
+        $this->assertSame(0, $loadsconfig, "$script loads config.php before $target");
+        $this->assertStringContainsString('@deprecated', $code);
+    }
+
+    /**
+     * Provide the scripts at the old URLs.
+     *
+     * @return \Generator
+     */
+    public static function deprecated_endpoint_provider(): \Generator {
+        $scripts = (new class {
+            use characterisation_trait;
+
+            /**
+             * Expose the script list to the data provider.
+             *
+             * @return string[]
+             */
+            public function scripts(): array {
+                return $this->lti_deprecated_endpoint_scripts();
+            }
+        })->scripts();
+        foreach ($scripts as $script) {
+            yield $script => [$script];
+        }
     }
 
     /**

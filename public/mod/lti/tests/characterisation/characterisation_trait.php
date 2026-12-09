@@ -53,7 +53,8 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  *  - the deep linking return URL's course parameter => contextid
  *  - the course of a tool restricted to a category, which has to be inside the category once the restriction is applied
  *  - resource links, which keep a deleted tool's activities launchable until the activity is deleted
- *  - mod/lti/auth.php           => stays as a thin wrapper, then /ltix/auth.php (step 9, MDL-90830)
+ *  - mod/lti/auth.php, certs.php, token.php, openid-*.php, contentitem_return.php => /ltix/ (step 9, MDL-90830); the old
+ *    scripts stay as in-place handlers
  *  - mod/lti/coursetooledit.php, coursetools.php, request_tool.php => /ltix/ (step 11, MDL-90832); contentitem.php stays
  *    in mod_lti
  *  - the mod_lti string component of those pages' strings => core_ltix (steps 10 and 11, with the page that shows them)
@@ -192,7 +193,7 @@ trait characterisation_trait {
      * @return array [output, throwable or null]
      */
     protected function lti_auth_request(array $params): array {
-        return $this->lti_run_script('/mod/lti/auth.php', [], $params);
+        return $this->lti_run_script('/ltix/auth.php', [], $params);
     }
 
     /**
@@ -264,8 +265,20 @@ trait characterisation_trait {
      */
     protected function lti_sessionless_endpoint_scripts(): array {
         return [
-            'mod/lti/service.php', 'mod/lti/services.php', 'mod/lti/token.php', 'mod/lti/certs.php',
-            'mod/lti/openid-configuration.php', 'mod/lti/openid-registration.php',
+            'mod/lti/service.php', 'mod/lti/services.php', 'ltix/token.php', 'ltix/certs.php',
+            'ltix/openid-configuration.php', 'ltix/openid-registration.php',
+        ];
+    }
+
+    /**
+     * The scripts at the old URLs of the endpoints that moved to core_ltix. Each runs the core_ltix script in place.
+     *
+     * @return string[]
+     */
+    protected function lti_deprecated_endpoint_scripts(): array {
+        return [
+            'mod/lti/auth.php', 'mod/lti/certs.php', 'mod/lti/token.php', 'mod/lti/openid-configuration.php',
+            'mod/lti/openid-registration.php', 'mod/lti/contentitem_return.php',
         ];
     }
 

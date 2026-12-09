@@ -15,13 +15,16 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * This file responds to a login authentication request
+ * This file responds to a login authentication request.
+ *
+ * This script is kept so tools that use the old URL keep working. It runs the core_ltix script in place, with no redirect.
  *
  * @package    mod_lti
  * @copyright  2019 Stephen Vickers
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @deprecated since Moodle 6.0 MDL-90830 Use /ltix/auth.php instead.
  */
 
-require_once(__DIR__ . '/../../config.php');
-
-\core_ltix\helper::get_auth_endpoint();
+// The core_ltix script loads config.php, after it defines any constants it needs before that.
+// phpcs:ignore moodle.Files.MoodleInternal.MoodleInternalGlobalState
+require(__DIR__ . '/../../ltix/auth.php');

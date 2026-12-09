@@ -17,7 +17,7 @@
 namespace mod_lti;
 
 /**
- * Tests for the LTI 1.3 authentication endpoint, mod/lti/auth.php.
+ * Tests for the LTI 1.3 authentication endpoint, ltix/auth.php and its old URL mod/lti/auth.php.
  *
  * The endpoint is a script, not a class or function, so there is nothing for a covers attribute to name.
  *
@@ -54,9 +54,10 @@ final class auth_test extends \advanced_testcase {
      *
      * @param array $login the login request fields from {@see self::start_launch()}.
      * @param array $override request fields to change.
+     * @param string $script the endpoint script, relative to the code root.
      * @return array [output, throwable or null]
      */
-    private function send_request(array $login, array $override): array {
+    private function send_request(array $login, array $override, string $script = 'ltix/auth.php'): array {
         global $CFG, $USER, $SESSION, $DB, $PAGE, $OUTPUT;
 
         $_POST = $override + [
@@ -70,8 +71,8 @@ final class auth_test extends \advanced_testcase {
         $workingdirectory = getcwd();
         ob_start();
         try {
-            chdir($CFG->dirroot . '/mod/lti');
-            include($CFG->dirroot . '/mod/lti/auth.php');
+            chdir(dirname($CFG->dirroot . '/' . $script));
+            include($CFG->dirroot . '/' . $script);
         } catch (\Throwable $e) {
             $thrown = $e;
         } finally {
@@ -145,6 +146,33 @@ final class auth_test extends \advanced_testcase {
             ],
             'Unknown client' => [['client_id' => 'someone-else'], 'unauthorized_client'],
             'Login hint for a different user' => [['login_hint' => '-1'], 'access_denied'],
+        ];
+    }
+
+    /**
+     * The endpoint answers at its new URL and at the old one, which tools registered before the move still use.
+     *
+     * @param string $script the endpoint script, relative to the code root.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('endpoint_url_provider')]
+    public function test_endpoint_answers_at_each_url(string $script): void {
+        $this->resetAfterTest();
+
+        [$output, $thrown] = $this->send_request($this->start_launch(), ['response_type' => 'code'], $script);
+
+        $this->assertNull($thrown);
+        $this->assertSame('unsupported_response_type', $this->form_fields($output)['error']);
+    }
+
+    /**
+     * The endpoint scripts.
+     *
+     * @return array
+     */
+    public static function endpoint_url_provider(): array {
+        return [
+            'New URL' => ['ltix/auth.php'],
+            'Old URL' => ['mod/lti/auth.php'],
         ];
     }
 
