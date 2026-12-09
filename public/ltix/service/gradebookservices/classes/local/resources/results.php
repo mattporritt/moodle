@@ -38,7 +38,6 @@ defined('MOODLE_INTERNAL') || die();
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class results extends resource_base {
-
     /**
      * Class constructor.
      *
@@ -73,17 +72,17 @@ class results extends resource_base {
         $scope = gradebookservices::SCOPE_GRADEBOOKSERVICES_RESULT_READ;
 
         try {
-            if (!$this->check_tool($typeid, $response->get_request_data(), array($scope))) {
+            if (!$this->check_tool($typeid, $response->get_request_data(), [$scope])) {
                 throw new \Exception('', 401);
             }
             $typeid = $this->get_service()->get_type()->id;
-            if (!($course = $DB->get_record('course', array('id' => $contextid), 'id', IGNORE_MISSING))) {
+            if (!($course = $DB->get_record('course', ['id' => $contextid], 'id', IGNORE_MISSING))) {
                 throw new \Exception("Not Found: Course {$contextid} doesn't exist", 404);
             }
             if (!$this->get_service()->is_allowed_in_context($typeid, $course->id)) {
                 throw new \Exception('Not allowed in context', 403);
             }
-            if (!$DB->record_exists('grade_items', array('id' => $itemid))) {
+            if (!$DB->record_exists('grade_items', ['id' => $itemid])) {
                 throw new \Exception("Not Found: Grade item {$itemid} doesn't exist", 404);
             }
             $item = $this->get_service()->get_lineitem($contextid, $itemid, $typeid);
@@ -99,30 +98,46 @@ class results extends resource_base {
             }
             if ($ltilinkid != null) {
                 if (is_null($typeid)) {
-                    if (isset($item->iteminstance) && (!gradebookservices::check_lti_id($ltilinkid, $item->courseid,
-                            $this->get_service()->get_tool_proxy()->id))) {
+                    if (
+                        isset($item->iteminstance) && (!gradebookservices::check_lti_id(
+                            $ltilinkid,
+                            $item->courseid,
+                            $this->get_service()->get_tool_proxy()->id
+                        ))
+                    ) {
                         $response->set_code(403);
                         $response->set_reason("Invalid LTI id supplied.");
                         return;
                     }
                 } else {
-                    if (isset($item->iteminstance) && (!gradebookservices::check_lti_1x_id($ltilinkid, $item->courseid,
-                            $typeid))) {
+                    if (
+                        isset($item->iteminstance) && (!gradebookservices::check_lti_1x_id(
+                            $ltilinkid,
+                            $item->courseid,
+                            $typeid
+                        ))
+                    ) {
                         $response->set_code(403);
                         $response->set_reason("Invalid LTI id supplied.");
                         return;
                     }
                 }
             }
-            require_once($CFG->libdir.'/gradelib.php');
+            require_once($CFG->libdir . '/gradelib.php');
             switch ($response->get_request_method()) {
                 case 'GET':
                     $useridfilter = optional_param('user_id', 0, PARAM_INT);
                     $limitnum = optional_param('limit', 0, PARAM_INT);
                     $limitfrom = optional_param('from', 0, PARAM_INT);
                     $typeid = optional_param('type_id', null, PARAM_TEXT);
-                    $json = $this->get_json_for_get_request($item->id, $limitfrom, $limitnum,
-                            $useridfilter, $typeid, $response);
+                    $json = $this->get_json_for_get_request(
+                        $item->id,
+                        $limitfrom,
+                        $limitnum,
+                        $useridfilter,
+                        $typeid,
+                        $response
+                    );
                     $response->set_content_type($this->formats[0]);
                     $response->set_body($json);
                     break;
@@ -153,9 +168,9 @@ class results extends resource_base {
     private function get_json_for_get_request($itemid, $limitfrom, $limitnum, $useridfilter, $typeid, $response) {
 
         if ($useridfilter > 0) {
-            $grades = \grade_grade::fetch_all(array('itemid' => $itemid, 'userid' => $useridfilter));
+            $grades = \grade_grade::fetch_all(['itemid' => $itemid, 'userid' => $useridfilter]);
         } else {
-            $grades = \grade_grade::fetch_all(array('itemid' => $itemid));
+            $grades = \grade_grade::fetch_all(['itemid' => $itemid]);
         }
 
         $firstpage = null;

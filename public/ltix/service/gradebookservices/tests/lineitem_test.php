@@ -32,7 +32,6 @@ use ltixservice_gradebookservices\local\service\gradebookservices;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\ltixservice_gradebookservices\local\resources\lineitem::class)]
 final class lineitem_test extends \advanced_testcase {
-
     /**
      * Test updating a line item with an LTI link id that is unknown or in another course.
      *
@@ -230,18 +229,18 @@ final class lineitem_test extends \advanced_testcase {
         $this->set_server_for_put($course, $typeid, $lineitem);
 
         $response = new \core_ltix\local\ltiservice\response();
-        $lineitem->resourceId = $resourceid.'modified';
-        $lineitem->tag = $tag.'modified';
+        $lineitem->resourceId = $resourceid . 'modified';
+        $lineitem->tag = $tag . 'modified';
         $response->set_request_data(json_encode($lineitem));
 
         $lineitemresource->execute($response);
 
         $lineitem = gradebookservices::item_for_json($gradeitems[1][0], '', $typeid);
         $this->assertFalse(isset($lineitem->submissionReview));
-        $this->assertEquals($resourceid.'modified', $lineitem->resourceId);
-        $this->assertEquals($tag.'modified', $lineitem->tag);
+        $this->assertEquals($resourceid . 'modified', $lineitem->resourceId);
+        $this->assertEquals($tag . 'modified', $lineitem->tag);
         $responseitem = json_decode($response->get_body());
-        $this->assertEquals($resourceid.'modified', $responseitem->resourceId);
+        $this->assertEquals($resourceid . 'modified', $responseitem->resourceId);
     }
 
     /**
@@ -274,23 +273,23 @@ final class lineitem_test extends \advanced_testcase {
         $this->set_server_for_put($course, $typeid, $lineitem);
 
         $response = new \core_ltix\local\ltiservice\response();
-        $lineitem->resourceId = $resourceid.'modified';
-        $lineitem->tag = $tag.'modified';
-        $lineitem->submissionReview->url = $subreviewurl.'modified';
+        $lineitem->resourceId = $resourceid . 'modified';
+        $lineitem->tag = $tag . 'modified';
+        $lineitem->submissionReview->url = $subreviewurl . 'modified';
         $lineitem->submissionReview->custom = ['a' => '3'];
         $response->set_request_data(json_encode($lineitem));
 
         $lineitemresource->execute($response);
 
         $lineitem = gradebookservices::item_for_json($gradeitems[1][0], '', $typeid);
-        $this->assertEquals($resourceid.'modified', $lineitem->resourceId);
-        $this->assertEquals($subreviewurl.'modified', $lineitem->submissionReview->url);
+        $this->assertEquals($resourceid . 'modified', $lineitem->resourceId);
+        $this->assertEquals($subreviewurl . 'modified', $lineitem->submissionReview->url);
         $custom = $lineitem->submissionReview->custom;
-        $this->assertEquals('a=3', join("\n", array_map(fn($k) => $k.'='.$custom[$k], array_keys($custom))));
+        $this->assertEquals('a=3', join("\n", array_map(fn($k) => $k . '=' . $custom[$k], array_keys($custom))));
 
         $responseitem = json_decode($response->get_body());
-        $this->assertEquals($resourceid.'modified', $responseitem->resourceId);
-        $this->assertEquals($subreviewurl.'modified', $responseitem->submissionReview->url);
+        $this->assertEquals($resourceid . 'modified', $responseitem->resourceId);
+        $this->assertEquals($subreviewurl . 'modified', $responseitem->submissionReview->url);
     }
 
     /**
@@ -322,20 +321,20 @@ final class lineitem_test extends \advanced_testcase {
         $this->set_server_for_put($course, $typeid, $lineitem);
 
         $response = new \core_ltix\local\ltiservice\response();
-        $lineitem->resourceId = $resourceid.'modified';
-        $lineitem->tag = $tag.'modified';
+        $lineitem->resourceId = $resourceid . 'modified';
+        $lineitem->tag = $tag . 'modified';
         $lineitem->submissionReview = ['url' => $subreviewurl];
         $response->set_request_data(json_encode($lineitem));
 
         $lineitemresource->execute($response);
 
         $lineitem = gradebookservices::item_for_json($gradeitems[1][0], '', $typeid);
-        $this->assertEquals($resourceid.'modified', $lineitem->resourceId);
+        $this->assertEquals($resourceid . 'modified', $lineitem->resourceId);
         $this->assertEquals($subreviewurl, $lineitem->submissionReview->url);
         $this->assertFalse(isset($lineitem->submissionReview->custom));
 
         $responseitem = json_decode($response->get_body());
-        $this->assertEquals($resourceid.'modified', $responseitem->resourceId);
+        $this->assertEquals($resourceid . 'modified', $responseitem->resourceId);
         $this->assertEquals($subreviewurl, $responseitem->submissionReview->url);
         $this->assertFalse(isset($responseitem->submissionReview->custom));
     }
@@ -367,7 +366,7 @@ final class lineitem_test extends \advanced_testcase {
         $_SERVER['REQUEST_METHOD'] = \core_ltix\local\ltiservice\resource_base::HTTP_POST;
         $_SERVER['PATH_INFO'] = "/$course->id/lineitems/{$gradeitems[1][0]->id}/lineitem/scores?type_id=$typeid";
         $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/score']);
-        $_SERVER['HTTP_Authorization'] = 'Bearer '.$token->token;
+        $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
         $_GET['type_id'] = (string)$typeid;
         $requestdata = [
             'scoreGiven' => "8.0",
@@ -391,7 +390,7 @@ final class lineitem_test extends \advanced_testcase {
         $_SERVER['REQUEST_METHOD'] = \core_ltix\local\ltiservice\resource_base::HTTP_GET;
         $_SERVER['PATH_INFO'] = "/$course->id/lineitems/{$gradeitems[1][0]->id}/lineitem/results?type_id=$typeid";
         $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly']);
-        $_SERVER['HTTP_Authorization'] = 'Bearer '.$token->token;
+        $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
         $_GET['type_id'] = (string)$typeid;
         $result = new results($gbservice);
         $response = new \core_ltix\local\ltiservice\response();
@@ -406,7 +405,7 @@ final class lineitem_test extends \advanced_testcase {
         $_SERVER['REQUEST_METHOD'] = \core_ltix\local\ltiservice\resource_base::HTTP_POST;
         $_SERVER['PATH_INFO'] = "/$course->id/lineitems/{$gradeitems[1][0]->id}/lineitem/scores?type_id=$typeid";
         $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/score']);
-        $_SERVER['HTTP_Authorization'] = 'Bearer '.$token->token;
+        $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
         $_GET['type_id'] = (string)$typeid;
         $requestdata['scoreGiven'] = "14";
         $requestdata['timestamp'] = "2024-08-08T18:54:36.736+00:00";
@@ -420,7 +419,7 @@ final class lineitem_test extends \advanced_testcase {
         $_SERVER['REQUEST_METHOD'] = \core_ltix\local\ltiservice\resource_base::HTTP_POST;
         $_SERVER['PATH_INFO'] = "/$course->id/lineitems/{$gradeitems[1][0]->id}/lineitem/scores?type_id=$typeid";
         $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/score']);
-        $_SERVER['HTTP_Authorization'] = 'Bearer '.$token->token;
+        $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
         $_GET['type_id'] = (string)$typeid;
         $requestdata['scoreGiven'] = "15";
         $requestdata['timestamp'] = date('c', time());
@@ -443,8 +442,14 @@ final class lineitem_test extends \advanced_testcase {
      *
      * @return object lti instance created
      */
-    private function create_graded_lti(int $typeid, object $course, ?string $resourceid, ?string $tag,
-            ?string $subreviewurl = null, ?string $subreviewparams = null): object {
+    private function create_graded_lti(
+        int $typeid,
+        object $course,
+        ?string $resourceid,
+        ?string $tag,
+        ?string $subreviewurl = null,
+        ?string $subreviewparams = null
+    ): object {
 
         $lti = ['course' => $course->id,
             'typeid' => $typeid,
@@ -455,7 +460,7 @@ final class lineitem_test extends \advanced_testcase {
             'lineitemsubreviewurl' => $subreviewurl,
             'lineitemsubreviewparams' => $subreviewparams];
 
-        return $this->getDataGenerator()->create_module('lti', $lti, array());
+        return $this->getDataGenerator()->create_module('lti', $lti, []);
     }
 
     /**
@@ -487,7 +492,7 @@ final class lineitem_test extends \advanced_testcase {
         $_SERVER['PATH_INFO'] = "/$course->id/lineitems$lineitem->id";
 
         $token = \core_ltix\helper::new_access_token($typeid, ['https://purl.imsglobal.org/spec/lti-ags/scope/lineitem']);
-        $_SERVER['HTTP_Authorization'] = 'Bearer '.$token->token;
+        $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
         $_GET['type_id'] = (string)$typeid;
     }
 }
