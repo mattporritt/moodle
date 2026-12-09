@@ -25,7 +25,6 @@ namespace ltixservice_gradebookservices\task;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class cleanup_test extends \advanced_testcase {
-
     /**
      * Test set up.
      *
@@ -53,7 +52,7 @@ final class cleanup_test extends \advanced_testcase {
             'courseid' => $course->id,
             'itemtype' => 'mod',
             'itemmodule' => 'lti',
-            'iteminstance' => $lti->id
+            'iteminstance' => $lti->id,
         ];
 
         // Get the grade items.
@@ -106,7 +105,7 @@ final class cleanup_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $params = [
             'courseid' => $course->id,
-            'itemtype' => 'manual'
+            'itemtype' => 'manual',
         ];
         $gradeitem = new \grade_item($params);
         $gradeitem->insert();

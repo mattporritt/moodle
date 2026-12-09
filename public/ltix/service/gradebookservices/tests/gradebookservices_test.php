@@ -88,8 +88,16 @@ final class gradebookservices_test extends \advanced_testcase {
         $this->assertEquals($tag, $gbs->tag);
         $this->assertEquals($subreviewurl, $gbs->subreviewurl);
         $this->assertEquals($subreviewparams, $gbs->subreviewparams);
-        $this->assert_lineitems($course, $typeid, $ltiinstance->name,
-            $ltiinstance, $resourceid, $tag, $subreviewurl, $subreviewparams);
+        $this->assert_lineitems(
+            $course,
+            $typeid,
+            $ltiinstance->name,
+            $ltiinstance,
+            $resourceid,
+            $tag,
+            $subreviewurl,
+            $subreviewparams
+        );
     }
 
     /**
@@ -181,14 +189,25 @@ final class gradebookservices_test extends \advanced_testcase {
         $typeid = $this->create_type();
         $course = $this->getDataGenerator()->create_course();
 
-        $ltiinstance = $this->create_graded_lti($typeid, $course, 'resource-id', 'tag',
-            'https://example.com/subreview', 'action=review');
+        $ltiinstance = $this->create_graded_lti(
+            $typeid,
+            $course,
+            'resource-id',
+            'tag',
+            'https://example.com/subreview',
+            'action=review'
+        );
 
         $this->assertNotNull($ltiinstance);
 
         $gbservice = new gradebookservices();
-        $overrides = $gbservice->override_endpoint('LtiSubmissionReviewRequest', 'https://example.com/lti',
-            "color=blue", $course->id, $ltiinstance);
+        $overrides = $gbservice->override_endpoint(
+            'LtiSubmissionReviewRequest',
+            'https://example.com/lti',
+            "color=blue",
+            $course->id,
+            $ltiinstance
+        );
 
         $this->assertEquals('https://example.com/subreview', $overrides[0]);
         $this->assertEquals("color=blue\naction=review", $overrides[1]);
@@ -207,14 +226,25 @@ final class gradebookservices_test extends \advanced_testcase {
         $typeid = $this->create_type();
         $course = $this->getDataGenerator()->create_course();
 
-        $ltiinstance = $this->create_graded_lti($typeid, $course, 'resource-id', 'tag',
-            'DEFAULT', '');
+        $ltiinstance = $this->create_graded_lti(
+            $typeid,
+            $course,
+            'resource-id',
+            'tag',
+            'DEFAULT',
+            ''
+        );
 
         $this->assertNotNull($ltiinstance);
 
         $gbservice = new gradebookservices();
-        $overrides = $gbservice->override_endpoint('LtiSubmissionReviewRequest', 'https://example.com/lti',
-            "color=blue", $course->id, $ltiinstance);
+        $overrides = $gbservice->override_endpoint(
+            'LtiSubmissionReviewRequest',
+            'https://example.com/lti',
+            "color=blue",
+            $course->id,
+            $ltiinstance
+        );
 
         $this->assertEquals('https://example.com/lti', $overrides[0]);
         $this->assertEquals("color=blue", $overrides[1]);
@@ -282,9 +312,16 @@ final class gradebookservices_test extends \advanced_testcase {
      * @param string|null $subreviewurl submission review url
      * @param string|null $subreviewparams submission review custom params
      */
-    private function assert_lineitems(object $course, int $typeid,
-            string $label, ?object $ltiinstance, ?string $resourceid, ?string $tag,
-            ?string $subreviewurl = null, ?string $subreviewparams = null): void {
+    private function assert_lineitems(
+        object $course,
+        int $typeid,
+        string $label,
+        ?object $ltiinstance,
+        ?string $resourceid,
+        ?string $tag,
+        ?string $subreviewurl = null,
+        ?string $subreviewparams = null
+    ): void {
         $gbservice = new gradebookservices();
         $gradeitems = $gbservice->get_lineitems($course->id, null, null, null, null, null, $typeid);
 
@@ -304,7 +341,7 @@ final class gradebookservices_test extends \advanced_testcase {
             }
             if ($subreviewparams) {
                 $custom = $lineitem->submissionReview->custom;
-                $this->assertEquals($subreviewparams, join("\n", array_map(fn($k) => $k.'='.$custom[$k], array_keys($custom))));
+                $this->assertEquals($subreviewparams, join("\n", array_map(fn($k) => $k . '=' . $custom[$k], array_keys($custom))));
             } else {
                 $this->assertFalse(isset($lineitem->submissionReview->custom));
             }
@@ -363,8 +400,14 @@ final class gradebookservices_test extends \advanced_testcase {
      *
      * @return object lti instance created
      */
-    private function create_graded_lti(int $typeid, object $course, ?string $resourceid, ?string $tag,
-            ?string $subreviewurl = null, ?string $subreviewparams = null): object {
+    private function create_graded_lti(
+        int $typeid,
+        object $course,
+        ?string $resourceid,
+        ?string $tag,
+        ?string $subreviewurl = null,
+        ?string $subreviewparams = null
+    ): object {
 
         $lti = ['course' => $course->id,
             'typeid' => $typeid,
@@ -375,7 +418,7 @@ final class gradebookservices_test extends \advanced_testcase {
             'lineitemsubreviewurl' => $subreviewurl,
             'lineitemsubreviewparams' => $subreviewparams];
 
-        return $this->getDataGenerator()->create_module('lti', $lti, array());
+        return $this->getDataGenerator()->create_module('lti', $lti, []);
     }
 
      /**
@@ -392,7 +435,7 @@ final class gradebookservices_test extends \advanced_testcase {
             'typeid' => $typeid,
             'instructorchoiceacceptgrades' => LTI_SETTING_NEVER];
 
-        return $this->getDataGenerator()->create_module('lti', $lti, array());
+        return $this->getDataGenerator()->create_module('lti', $lti, []);
     }
 
     /**
@@ -405,10 +448,16 @@ final class gradebookservices_test extends \advanced_testcase {
      * @param int|null $ltiinstanceid Id of the LTI instance the standalone line item will be related to.
      *
      */
-    private function create_standalone_lineitem(int $courseid, int $typeid, ?string $resourceid,
-            ?string $tag, ?int $ltiinstanceid = null): void {
+    private function create_standalone_lineitem(
+        int $courseid,
+        int $typeid,
+        ?string $resourceid,
+        ?string $tag,
+        ?int $ltiinstanceid = null
+    ): void {
         $gbservice = new gradebookservices();
-        $gbservice->add_standalone_lineitem($courseid,
+        $gbservice->add_standalone_lineitem(
+            $courseid,
             "manualtest",
             10,
             "https://test.phpunit",
@@ -416,7 +465,8 @@ final class gradebookservices_test extends \advanced_testcase {
             $resourceid,
             $tag,
             $typeid,
-            null /*toolproxyid*/);
+            null /*toolproxyid*/
+        );
     }
 
     /**

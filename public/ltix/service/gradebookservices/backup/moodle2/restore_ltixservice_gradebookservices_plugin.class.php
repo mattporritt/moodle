@@ -26,7 +26,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
-require_once($CFG->dirroot.'/mod/lti/locallib.php');
+require_once($CFG->dirroot . '/mod/lti/locallib.php');
 
 /**
  * Restore plugin class.
@@ -51,7 +51,7 @@ class restore_ltixservice_gradebookservices_plugin extends restore_plugin {
      */
     protected function define_lti_plugin_structure() {
 
-        $paths = array();
+        $paths = [];
         $elename = $this->get_namefor('lineitem');
         $elepath = $this->get_pathfor('/lineitems/lineitem');
         $paths[] = new restore_path_element($elename, $elepath);
@@ -116,12 +116,12 @@ class restore_ltixservice_gradebookservices_plugin extends restore_plugin {
             $ltilinkid = null;
         }
         $resourceid = null;
-        if (property_exists( $data, 'resourceid' )) {
+        if (property_exists($data, 'resourceid')) {
             $resourceid = $data->resourceid;
         }
         // If this has not been restored before.
-        if ($this->get_mappingid('gbsgradeitemrestored',  $data->id, 0) == 0) {
-            $newgbsid = $DB->insert_record('ltixservice_gradebookservices', (object) array(
+        if ($this->get_mappingid('gbsgradeitemrestored', $data->id, 0) == 0) {
+            $newgbsid = $DB->insert_record('ltixservice_gradebookservices', (object) [
                     'gradeitemid' => 0,
                     'courseid' => $courseid,
                     'toolproxyid' => $newtoolproxyid,
@@ -131,8 +131,8 @@ class restore_ltixservice_gradebookservices_plugin extends restore_plugin {
                     'resourceid' => $resourceid,
                     'tag' => $data->tag,
                     'subreviewparams' => $data->subreviewparams ?? '',
-                    'subreviewurl' => $data->subreviewurl ?? ''
-            ));
+                    'subreviewurl' => $data->subreviewurl ?? '',
+            ]);
             $this->set_mapping('gbsgradeitemoldid', $newgbsid, $data->gradeitemid);
             $this->set_mapping('gbsgradeitemrestored', $data->id, $data->id);
         }
@@ -152,7 +152,7 @@ class restore_ltixservice_gradebookservices_plugin extends restore_plugin {
         $oldtoolproxyguid = $data->guid;
         $oldtoolproxyvendor = $data->vendorcode;
 
-        $dbtoolproxyjsonparams = array('guid' => $oldtoolproxyguid, 'vendorcode' => $oldtoolproxyvendor);
+        $dbtoolproxyjsonparams = ['guid' => $oldtoolproxyguid, 'vendorcode' => $oldtoolproxyvendor];
         $dbtoolproxy = $DB->get_field('lti_tool_proxies', 'id', $dbtoolproxyjsonparams, IGNORE_MISSING);
         if ($dbtoolproxy) {
             $newtoolproxyid = $dbtoolproxy;
@@ -175,34 +175,50 @@ class restore_ltixservice_gradebookservices_plugin extends restore_plugin {
         $oldtypeid = $data->typeid;
 
         // 1. Find a type with the same id in the same course.
-        $dbtypeidparameter = array('id' => $oldtypeid, 'course' => $courseid, 'baseurl' => $data->baseurl);
-        $dbtype = $DB->get_field_select('lti_types', 'id', "id=:id
-                AND course=:course AND ".$DB->sql_compare_text('baseurl')."=:baseurl",
-                $dbtypeidparameter);
+        $dbtypeidparameter = ['id' => $oldtypeid, 'course' => $courseid, 'baseurl' => $data->baseurl];
+        $dbtype = $DB->get_field_select(
+            'lti_types',
+            'id',
+            "id=:id
+                AND course=:course AND " . $DB->sql_compare_text('baseurl') . "=:baseurl",
+            $dbtypeidparameter
+        );
         if ($dbtype) {
             $newtypeid = $dbtype;
         } else {
             // 2. Find a site type for all the courses (course == 1), but with the same id.
-            $dbtypeidparameter = array('id' => $oldtypeid, 'baseurl' => $data->baseurl);
-            $dbtype = $DB->get_field_select('lti_types', 'id', "id=:id
-                    AND course=1 AND ".$DB->sql_compare_text('baseurl')."=:baseurl",
-                    $dbtypeidparameter);
+            $dbtypeidparameter = ['id' => $oldtypeid, 'baseurl' => $data->baseurl];
+            $dbtype = $DB->get_field_select(
+                'lti_types',
+                'id',
+                "id=:id
+                    AND course=1 AND " . $DB->sql_compare_text('baseurl') . "=:baseurl",
+                $dbtypeidparameter
+            );
             if ($dbtype) {
                 $newtypeid = $dbtype;
             } else {
                 // 3. Find a type with the same baseurl in the actual site.
-                $dbtypeidparameter = array('course' => $courseid, 'baseurl' => $data->baseurl);
-                $dbtype = $DB->get_field_select('lti_types', 'id', "course=:course
-                        AND ".$DB->sql_compare_text('baseurl')."=:baseurl",
-                        $dbtypeidparameter);
+                $dbtypeidparameter = ['course' => $courseid, 'baseurl' => $data->baseurl];
+                $dbtype = $DB->get_field_select(
+                    'lti_types',
+                    'id',
+                    "course=:course
+                        AND " . $DB->sql_compare_text('baseurl') . "=:baseurl",
+                    $dbtypeidparameter
+                );
                 if ($dbtype) {
                     $newtypeid = $dbtype;
                 } else {
                     // 4. Find a site type for all the courses (course == 1) with the same baseurl.
-                    $dbtypeidparameter = array('course' => 1, 'baseurl' => $data->baseurl);
-                    $dbtype = $DB->get_field_select('lti_types', 'id', "course=1
-                            AND ".$DB->sql_compare_text('baseurl')."=:baseurl",
-                            $dbtypeidparameter);
+                    $dbtypeidparameter = ['course' => 1, 'baseurl' => $data->baseurl];
+                    $dbtype = $DB->get_field_select(
+                        'lti_types',
+                        'id',
+                        "course=1
+                            AND " . $DB->sql_compare_text('baseurl') . "=:baseurl",
+                        $dbtypeidparameter
+                    );
                     if ($dbtype) {
                         $newtypeid = $dbtype;
                     }
@@ -220,7 +236,7 @@ class restore_ltixservice_gradebookservices_plugin extends restore_plugin {
         global $DB;
         $activitytask = $this->task;
         $courseid = $activitytask->get_courseid();
-        $gbstoupdate = $DB->get_records('ltixservice_gradebookservices', array('gradeitemid' => 0, 'courseid' => $courseid));
+        $gbstoupdate = $DB->get_records('ltixservice_gradebookservices', ['gradeitemid' => 0, 'courseid' => $courseid]);
         foreach ($gbstoupdate as $gbs) {
             $oldgradeitemid = $this->get_mappingid('gbsgradeitemoldid', $gbs->id, 0);
             $newgradeitemid = $this->get_mappingid('grade_item', $oldgradeitemid, 0);
@@ -234,27 +250,26 @@ class restore_ltixservice_gradebookservices_plugin extends restore_plugin {
             }
         }
         // Pre 3.9 backups did not include a gradebookservices record. Adding one here if missing for the restored instance.
-        $gi = $DB->get_record('grade_items', array('itemtype' => 'mod', 'itemmodule' => 'lti', 'courseid' => $courseid,
-            'iteminstance' => $this->task->get_activityid()));
+        $gi = $DB->get_record('grade_items', ['itemtype' => 'mod', 'itemmodule' => 'lti', 'courseid' => $courseid,
+            'iteminstance' => $this->task->get_activityid()]);
         if ($gi) {
             $gbs = $DB->get_records('ltixservice_gradebookservices', ['gradeitemid' => $gi->id]);
             if (empty($gbs)) {
                 // The currently restored LTI link has a grade item but no gbs, so let's create a gbs entry.
-                if ($instance = $DB->get_record('lti', array('id' => $gi->iteminstance))) {
+                if ($instance = $DB->get_record('lti', ['id' => $gi->iteminstance])) {
                     if ($tool = \core_ltix\helper::get_instance_type($instance)) {
-                        $DB->insert_record('ltixservice_gradebookservices', (object) array(
+                        $DB->insert_record('ltixservice_gradebookservices', (object) [
                             'gradeitemid' => $gi->id,
                             'courseid' => $courseid,
                             'toolproxyid' => $tool->toolproxyid,
                             'ltilinkid' => $gi->iteminstance,
                             'typeid' => $tool->id,
                             'baseurl' => $tool->baseurl,
-                            'resourceid' => $gi->idnumber
-                        ));
+                            'resourceid' => $gi->idnumber,
+                        ]);
                     }
                 }
             }
         }
     }
-
 }

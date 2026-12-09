@@ -46,7 +46,6 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class gradebookservices extends service_base {
-
     /** Read-only access to Gradebook services */
     const GRADEBOOKSERVICES_READ = 1;
     /** Full access to Gradebook services */
@@ -69,7 +68,6 @@ class gradebookservices extends service_base {
         parent::__construct();
         $this->id = 'gradebookservices';
         $this->name = get_string($this->get_component_id(), $this->get_component_id());
-
     }
 
     /**
@@ -82,7 +80,7 @@ class gradebookservices extends service_base {
         // The containers should be ordered in the array after their elements.
         // Lineitems should be after lineitem.
         if (empty($this->resources)) {
-            $this->resources = array();
+            $this->resources = [];
             $this->resources[] = new lineitem($this);
             $this->resources[] = new lineitems($this);
             $this->resources[] = new results($this);
@@ -99,7 +97,7 @@ class gradebookservices extends service_base {
      */
     public function get_permitted_scopes() {
 
-        $scopes = array();
+        $scopes = [];
         $ok = !empty($this->get_type());
         if ($ok && isset($this->get_typeconfig()['ltixservice_gradesynchronization'])) {
             if (!empty($setting = $this->get_typeconfig()['ltixservice_gradesynchronization'])) {
@@ -113,7 +111,6 @@ class gradebookservices extends service_base {
         }
 
         return $scopes;
-
     }
 
     /**
@@ -138,7 +135,7 @@ class gradebookservices extends service_base {
         $options = [
             get_string('nevergs', $this->get_component_id()),
             get_string('partialgs', $this->get_component_id()),
-            get_string('alwaysgs', $this->get_component_id())
+            get_string('alwaysgs', $this->get_component_id()),
         ];
 
         $mform->addElement('select', $selectelementname, get_string($identifier, $this->get_component_id()), $options);
@@ -158,11 +155,16 @@ class gradebookservices extends service_base {
      *
      * @return array containing the target link URL and the custom params string to use.
      */
-    public function override_endpoint(string $messagetype, string $targetlinkuri, ?string $customstr, int $courseid,
-            ?object $lti = null): array {
+    public function override_endpoint(
+        string $messagetype,
+        string $targetlinkuri,
+        ?string $customstr,
+        int $courseid,
+        ?object $lti = null
+    ): array {
         global $DB;
         if ($messagetype == 'LtiSubmissionReviewRequest' && isset($lti->id)) {
-            $conditions = array('courseid' => $courseid, 'ltilinkid' => $lti->id);
+            $conditions = ['courseid' => $courseid, 'ltilinkid' => $lti->id];
             $coupledlineitems = $DB->get_records('ltixservice_gradebookservices', $conditions);
             if (count($coupledlineitems) == 1) {
                 $item = reset($coupledlineitems);
@@ -195,44 +197,44 @@ class gradebookservices extends service_base {
                 'suffix' => 'ags',
                 'group' => 'endpoint',
                 'claim' => 'scope',
-                'isarray' => true
+                'isarray' => true,
             ],
             'custom_lineitems_url' => [
                 'suffix' => 'ags',
                 'group' => 'endpoint',
                 'claim' => 'lineitems',
-                'isarray' => false
+                'isarray' => false,
             ],
             'custom_lineitem_url' => [
                 'suffix' => 'ags',
                 'group' => 'endpoint',
                 'claim' => 'lineitem',
-                'isarray' => false
+                'isarray' => false,
             ],
             'custom_results_url' => [
                 'suffix' => 'ags',
                 'group' => 'endpoint',
                 'claim' => 'results',
-                'isarray' => false
+                'isarray' => false,
             ],
             'custom_result_url' => [
                 'suffix' => 'ags',
                 'group' => 'endpoint',
                 'claim' => 'result',
-                'isarray' => false
+                'isarray' => false,
             ],
             'custom_scores_url' => [
                 'suffix' => 'ags',
                 'group' => 'endpoint',
                 'claim' => 'scores',
-                'isarray' => false
+                'isarray' => false,
             ],
             'custom_score_url' => [
                 'suffix' => 'ags',
                 'group' => 'endpoint',
                 'claim' => 'score',
-                'isarray' => false
-            ]
+                'isarray' => false,
+            ],
         ];
     }
 
@@ -252,22 +254,24 @@ class gradebookservices extends service_base {
      */
     public function get_launch_parameters($messagetype, $courseid, $user, $typeid, $modlti = null) {
         global $DB;
-        $launchparameters = array();
+        $launchparameters = [];
         $this->set_type(\core_ltix\helper::get_type($typeid));
         $this->set_typeconfig(\core_ltix\helper::get_type_config($typeid));
         // Only inject parameters if the service is enabled for this tool.
         if (isset($this->get_typeconfig()['ltixservice_gradesynchronization'])) {
-            if ($this->get_typeconfig()['ltixservice_gradesynchronization'] == self::GRADEBOOKSERVICES_READ ||
-                    $this->get_typeconfig()['ltixservice_gradesynchronization'] == self::GRADEBOOKSERVICES_FULL) {
+            if (
+                $this->get_typeconfig()['ltixservice_gradesynchronization'] == self::GRADEBOOKSERVICES_READ ||
+                    $this->get_typeconfig()['ltixservice_gradesynchronization'] == self::GRADEBOOKSERVICES_FULL
+            ) {
                 // Check for used in context is only needed because there is no explicit site tool - course relation.
                 if ($this->is_allowed_in_context($typeid, $courseid)) {
                     $id = null;
                     if (!is_null($modlti)) {
-                        $conditions = array('courseid' => $courseid, 'itemtype' => 'mod',
-                                'itemmodule' => 'lti', 'iteminstance' => $modlti);
+                        $conditions = ['courseid' => $courseid, 'itemtype' => 'mod',
+                                'itemmodule' => 'lti', 'iteminstance' => $modlti];
 
                         $coupledlineitems = $DB->get_records('grade_items', $conditions);
-                        $conditionsgbs = array('courseid' => $courseid, 'ltilinkid' => $modlti);
+                        $conditionsgbs = ['courseid' => $courseid, 'ltilinkid' => $modlti];
                         $lineitemsgbs = $DB->get_records('ltixservice_gradebookservices', $conditionsgbs);
                         // If a link has more that one attached grade items, per spec we do not populate line item url.
                         if (count($lineitemsgbs) == 1) {
@@ -311,7 +315,7 @@ class gradebookservices extends service_base {
         global $DB;
 
         // Select all lti potential linetiems in site.
-        $params = array('courseid' => $courseid);
+        $params = ['courseid' => $courseid];
 
         $sql = "SELECT i.*
                   FROM {grade_items} i
@@ -321,14 +325,16 @@ class gradebookservices extends service_base {
 
         // For each one, check the gbs id, and check that toolproxy matches. If so, add the
         // tag to the result and add it to a final results array.
-        $lineitemstoreturn = array();
-        $lineitemsandtotalcount = array();
+        $lineitemstoreturn = [];
+        $lineitemsandtotalcount = [];
         if ($lineitems) {
             foreach ($lineitems as $lineitem) {
                 $gbs = $this->find_ltiservice_gradebookservice_for_lineitem($lineitem->id);
-                if ($gbs && (!isset($tag) || (isset($tag) && $gbs->tag == $tag))
+                if (
+                    $gbs && (!isset($tag) || (isset($tag) && $gbs->tag == $tag))
                         && (!isset($ltilinkid) || (isset($ltilinkid) && $gbs->ltilinkid == $ltilinkid))
-                        && (!isset($resourceid) || (isset($resourceid) && $gbs->resourceid == $resourceid))) {
+                        && (!isset($resourceid) || (isset($resourceid) && $gbs->resourceid == $resourceid))
+                ) {
                     if (is_null($typeid)) {
                         if ($this->get_tool_proxy()->id == $gbs->toolproxyid) {
                             array_push($lineitemstoreturn, $lineitem);
@@ -338,15 +344,17 @@ class gradebookservices extends service_base {
                             array_push($lineitemstoreturn, $lineitem);
                         }
                     }
-                } else if (($lineitem->itemtype == 'mod' && $lineitem->itemmodule == 'lti'
+                } else if (
+                    ($lineitem->itemtype == 'mod' && $lineitem->itemmodule == 'lti'
                         && !isset($resourceid) && !isset($tag)
                         && (!isset($ltilinkid) || (isset($ltilinkid)
-                        && $lineitem->iteminstance == $ltilinkid)))) {
+                        && $lineitem->iteminstance == $ltilinkid)))
+                ) {
                     // We will need to check if the activity related belongs to our tool proxy.
-                    $ltiactivity = $DB->get_record('lti', array('id' => $lineitem->iteminstance));
+                    $ltiactivity = $DB->get_record('lti', ['id' => $lineitem->iteminstance]);
                     if (($ltiactivity) && (isset($ltiactivity->typeid))) {
                         if ($ltiactivity->typeid != 0) {
-                            $tool = $DB->get_record('lti_types', array('id' => $ltiactivity->typeid));
+                            $tool = $DB->get_record('lti_types', ['id' => $ltiactivity->typeid]);
                         } else {
                             $tool = \core_ltix\helper::get_tool_by_url_match($ltiactivity->toolurl, $courseid);
                             if (!$tool) {
@@ -365,7 +373,7 @@ class gradebookservices extends service_base {
                     }
                 }
             }
-            $lineitemsandtotalcount = array();
+            $lineitemsandtotalcount = [];
             array_push($lineitemsandtotalcount, count($lineitemstoreturn));
             // Return the right array based in the paging parameters limit and from.
             if (($limitnum) && ($limitnum > 0)) {
@@ -391,15 +399,15 @@ class gradebookservices extends service_base {
         global $DB, $CFG;
 
         require_once($CFG->libdir . '/gradelib.php');
-        $lineitem = \grade_item::fetch(array('id' => $itemid));
+        $lineitem = \grade_item::fetch(['id' => $itemid]);
         if ($lineitem) {
             $gbs = $this->find_ltiservice_gradebookservice_for_lineitem($itemid);
             if (!$gbs) {
                 // We will need to check if the activity related belongs to our tool proxy.
-                $ltiactivity = $DB->get_record('lti', array('id' => $lineitem->iteminstance));
+                $ltiactivity = $DB->get_record('lti', ['id' => $lineitem->iteminstance]);
                 if (($ltiactivity) && (isset($ltiactivity->typeid))) {
                     if ($ltiactivity->typeid != 0) {
-                        $tool = $DB->get_record('lti_types', array('id' => $ltiactivity->typeid));
+                        $tool = $DB->get_record('lti_types', ['id' => $ltiactivity->typeid]);
                     } else {
                         $tool = \core_ltix\helper::get_tool_by_url_match($ltiactivity->toolurl, $courseid);
                         if (!$tool) {
@@ -444,21 +452,29 @@ class gradebookservices extends service_base {
      *
      * @return int id of the created gradeitem
      */
-    public function add_standalone_lineitem(string $courseid, string $label, float $maximumscore,
-            string $baseurl, ?int $ltilinkid, ?string $resourceid, ?string $tag, int $typeid,
-            ?int $toolproxyid = null): int {
+    public function add_standalone_lineitem(
+        string $courseid,
+        string $label,
+        float $maximumscore,
+        string $baseurl,
+        ?int $ltilinkid,
+        ?string $resourceid,
+        ?string $tag,
+        int $typeid,
+        ?int $toolproxyid = null
+    ): int {
         global $DB;
-        $params = array();
+        $params = [];
         $params['itemname'] = $label;
         $params['gradetype'] = GRADE_TYPE_VALUE;
         $params['grademax']  = $maximumscore;
         $params['grademin']  = 0;
-        $item = new \grade_item(array('id' => 0, 'courseid' => $courseid));
+        $item = new \grade_item(['id' => 0, 'courseid' => $courseid]);
         \grade_item::set_properties($item, $params);
         $item->itemtype = 'manual';
         $item->grademax = $maximumscore;
         $id = $item->insert('mod/ltixservice_gradebookservices');
-        $DB->insert_record('ltixservice_gradebookservices', (object)array(
+        $DB->insert_record('ltixservice_gradebookservices', (object)[
                 'gradeitemid' => $id,
                 'courseid' => $courseid,
                 'toolproxyid' => $toolproxyid,
@@ -466,8 +482,8 @@ class gradebookservices extends service_base {
                 'baseurl' => $baseurl,
                 'ltilinkid' => $ltilinkid,
                 'resourceid' => $resourceid,
-                'tag' => $tag
-        ));
+                'tag' => $tag,
+        ]);
         return $id;
     }
 
@@ -499,7 +515,7 @@ class gradebookservices extends service_base {
     public function save_grade_item($gradeitem, $score, $userid) {
         global $DB, $CFG;
         $source = 'mod' . $this->get_component_id();
-        if ($DB->get_record('user', array('id' => $userid)) === false) {
+        if ($DB->get_record('user', ['id' => $userid]) === false) {
             throw new \Exception('', 400);
         }
         require_once($CFG->libdir . '/gradelib.php');
@@ -531,7 +547,7 @@ class gradebookservices extends service_base {
         if ($gradeitem->is_manual_item()) {
             $result = $gradeitem->update_final_grade($userid, $finalgrade, null, $feedback, FORMAT_PLAIN, null, $timemodified);
         } else {
-            if (!$grade = \grade_grade::fetch(array('itemid' => $gradeitem->id, 'userid' => $userid))) {
+            if (!$grade = \grade_grade::fetch(['itemid' => $gradeitem->id, 'userid' => $userid])) {
                 $grade = new \grade_grade();
                 $grade->userid = $userid;
                 $grade->itemid = $gradeitem->id;
@@ -542,17 +558,22 @@ class gradebookservices extends service_base {
             $grade->feedback = $feedback;
             $grade->rawgrade = $finalgrade;
             $grade->dategraded = $timemodified;
-            $status = grade_update($source, $gradeitem->courseid,
-                $gradeitem->itemtype, $gradeitem->itemmodule,
-                $gradeitem->iteminstance, $gradeitem->itemnumber, $grade);
+            $status = grade_update(
+                $source,
+                $gradeitem->courseid,
+                $gradeitem->itemtype,
+                $gradeitem->itemmodule,
+                $gradeitem->iteminstance,
+                $gradeitem->itemnumber,
+                $grade
+            );
 
             $result = ($status == GRADE_UPDATE_OK);
         }
         if (!$result) {
-            debugging("failed to save score for item ".$gradeitem->id." and user ".$grade->userid);
+            debugging("failed to save score for item " . $gradeitem->id . " and user " . $grade->userid);
             throw new \Exception('', 500);
         }
-
     }
 
     /**
@@ -602,7 +623,6 @@ class gradebookservices extends service_base {
         }
 
         return $lineitem;
-
     }
 
     /**
@@ -666,7 +686,7 @@ class gradebookservices extends service_base {
             }
             return (($tool) && ($toolproxy == $tool->toolproxyid));
         } else {
-            $sqlparams2 = array();
+            $sqlparams2 = [];
             $sqlparams2['linkid'] = $linkid;
             $sqlparams2['course'] = $course;
             $sqlparams2['toolproxy'] = $toolproxy;
@@ -720,7 +740,7 @@ class gradebookservices extends service_base {
                 }
                 return (($tool) && ($typeid == $tool->id));
             } else {
-                $sqlparams2 = array();
+                $sqlparams2 = [];
                 $sqlparams2['linkid'] = $linkid;
                 $sqlparams2['course'] = $course;
                 $sqlparams2['typeid'] = $typeid;
@@ -747,12 +767,17 @@ class gradebookservices extends service_base {
      * @param string|null $subreviewparams The submission review custom parameters.
      *
      */
-    public static function update_coupled_gradebookservices(object $ltiinstance,
-            ?string $resourceid, ?string $tag, ?\moodle_url $subreviewurl, ?string $subreviewparams): void {
+    public static function update_coupled_gradebookservices(
+        object $ltiinstance,
+        ?string $resourceid,
+        ?string $tag,
+        ?\moodle_url $subreviewurl,
+        ?string $subreviewparams
+    ): void {
         global $DB;
 
         if ($ltiinstance && $ltiinstance->typeid) {
-            $gradeitem = $DB->get_record('grade_items', array('itemmodule' => 'lti', 'iteminstance' => $ltiinstance->id));
+            $gradeitem = $DB->get_record('grade_items', ['itemmodule' => 'lti', 'iteminstance' => $ltiinstance->id]);
             if ($gradeitem) {
                 $resourceid = (isset($resourceid) && empty(trim($resourceid))) ? null : $resourceid;
                 $subreviewurlstr = $subreviewurl ? $subreviewurl->out(false) : null;
@@ -768,7 +793,7 @@ class gradebookservices extends service_base {
                     // Only create the row while the tool still exists. Deleting a tool removes its rows, and an
                     // activity left behind must not recreate one that points at the deleted tool.
                     $baseurl = \core_ltix\helper::get_type_type_config($ltiinstance->typeid)->lti_toolurl;
-                    $DB->insert_record('ltixservice_gradebookservices', (object)array(
+                    $DB->insert_record('ltixservice_gradebookservices', (object)[
                         'gradeitemid' => $gradeitem->id,
                         'courseid' => $gradeitem->courseid,
                         'typeid' => $ltiinstance->typeid,
@@ -777,8 +802,8 @@ class gradebookservices extends service_base {
                         'resourceid' => $resourceid,
                         'tag' => $tag,
                         'subreviewurl' => $subreviewurlstr,
-                        'subreviewparams' => $subreviewparams
-                    ));
+                        'subreviewparams' => $subreviewparams,
+                    ]);
                 }
             }
         }
@@ -790,9 +815,13 @@ class gradebookservices extends service_base {
      * @param object $lti LTI Instance.
      */
     public function instance_added(object $lti): void {
-        self::update_coupled_gradebookservices($lti, $lti->lineitemresourceid ?? null, $lti->lineitemtag ?? null,
+        self::update_coupled_gradebookservices(
+            $lti,
+            $lti->lineitemresourceid ?? null,
+            $lti->lineitemtag ?? null,
             isset($lti->lineitemsubreviewurl) ? new moodle_url($lti->lineitemsubreviewurl) : null,
-            $lti->lineitemsubreviewparams ?? null);
+            $lti->lineitemsubreviewparams ?? null
+        );
     }
 
     /**
@@ -801,9 +830,13 @@ class gradebookservices extends service_base {
      * @param object $lti LTI Instance.
      */
     public function instance_updated(object $lti): void {
-        self::update_coupled_gradebookservices($lti, $lti->lineitemresourceid ?? null, $lti->lineitemtag ?? null,
+        self::update_coupled_gradebookservices(
+            $lti,
+            $lti->lineitemresourceid ?? null,
+            $lti->lineitemtag ?? null,
             isset($lti->lineitemsubreviewurl) ? new moodle_url($lti->lineitemsubreviewurl) : null,
-            $lti->lineitemsubreviewparams ?? null);
+            $lti->lineitemsubreviewparams ?? null
+        );
     }
 
     /**
@@ -882,7 +915,7 @@ class gradebookservices extends service_base {
         global $DB;
 
         if ($instanceid) {
-            $gradeitem = $DB->get_record('grade_items', array('itemmodule' => 'lti', 'iteminstance' => $instanceid));
+            $gradeitem = $DB->get_record('grade_items', ['itemmodule' => 'lti', 'iteminstance' => $instanceid]);
             if ($gradeitem) {
                 return self::find_ltiservice_gradebookservice_for_lineitem($gradeitem->id);
             }
@@ -898,8 +931,10 @@ class gradebookservices extends service_base {
     public static function find_ltiservice_gradebookservice_for_lineitem($lineitemid) {
         global $DB;
         if ($lineitemid) {
-            return $DB->get_record('ltixservice_gradebookservices',
-                    array('gradeitemid' => $lineitemid));
+            return $DB->get_record(
+                'ltixservice_gradebookservices',
+                ['gradeitemid' => $lineitemid]
+            );
         }
     }
 
@@ -911,10 +946,12 @@ class gradebookservices extends service_base {
      *
      */
     public static function validate_iso8601_date($date) {
-        if (preg_match('/^([\+-]?\d{4}(?!\d{2}\b))((-?)((0[1-9]|1[0-2])' .
+        if (
+            preg_match('/^([\+-]?\d{4}(?!\d{2}\b))((-?)((0[1-9]|1[0-2])' .
                 '(\3([12]\d|0[1-9]|3[01]))?|W([0-4]\d|5[0-2])(-?[1-7])?|(00[1-9]|0[1-9]\d|[12]\d{2}|3([0-5]\d|6[1-6])))' .
                 '([T\s]((([01]\d|2[0-3])((:?)[0-5]\d)?|24\:?00)([\.,]\d+(?!:))?)?(\17[0-5]\d([\.,]\d+)?)' .
-                '?([zZ]|([\+-])([01]\d|2[0-3]):?([0-5]\d)?)?)?)?$/', $date) > 0) {
+                '?([zZ]|([\+-])([01]\d|2[0-3]):?([0-5]\d)?)?)?)?$/', $date) > 0
+        ) {
             return true;
         } else {
             return false;

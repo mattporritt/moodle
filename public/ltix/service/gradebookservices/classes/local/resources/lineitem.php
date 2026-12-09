@@ -38,7 +38,6 @@ defined('MOODLE_INTERNAL') || die();
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class lineitem extends resource_base {
-
     /**
      * Class constructor.
      *
@@ -54,7 +53,6 @@ class lineitem extends resource_base {
         $this->methods[] = self::HTTP_GET;
         $this->methods[] = self::HTTP_PUT;
         $this->methods[] = self::HTTP_DELETE;
-
     }
 
     /**
@@ -72,7 +70,7 @@ class lineitem extends resource_base {
         // We will receive typeid when working with LTI 1.x, if not then we are in LTI 2.
         $typeid = optional_param('type_id', null, PARAM_INT);
 
-        $scopes = array(gradebookservices::SCOPE_GRADEBOOKSERVICES_LINEITEM);
+        $scopes = [gradebookservices::SCOPE_GRADEBOOKSERVICES_LINEITEM];
         if ($response->get_request_method() === self::HTTP_GET) {
             $scopes[] = gradebookservices::SCOPE_GRADEBOOKSERVICES_LINEITEM_READ;
         }
@@ -82,20 +80,20 @@ class lineitem extends resource_base {
                 throw new \Exception('', 401);
             }
             $typeid = $this->get_service()->get_type()->id;
-            if (!($course = $DB->get_record('course', array('id' => $contextid), 'id', IGNORE_MISSING))) {
+            if (!($course = $DB->get_record('course', ['id' => $contextid], 'id', IGNORE_MISSING))) {
                 throw new \Exception("Not Found: Course {$contextid} doesn't exist", 404);
             }
             if (!$this->get_service()->is_allowed_in_context($typeid, $course->id)) {
                 throw new \Exception('Not allowed in context', 403);
             }
-            if (!$DB->record_exists('grade_items', array('id' => $itemid))) {
+            if (!$DB->record_exists('grade_items', ['id' => $itemid])) {
                 throw new \Exception("Not Found: Grade item {$itemid} doesn't exist", 404);
             }
             $item = $this->get_service()->get_lineitem($contextid, $itemid, $typeid);
             if ($item === false) {
                 throw new \Exception('Line item does not exist', 404);
             }
-            require_once($CFG->libdir.'/gradelib.php');
+            require_once($CFG->libdir . '/gradelib.php');
             switch ($response->get_request_method()) {
                 case self::HTTP_GET:
                     $this->get_request($response, $item, $typeid);
@@ -126,10 +124,12 @@ class lineitem extends resource_base {
     private function get_request($response, $item, $typeid) {
 
         $response->set_content_type($this->formats[0]);
-        $lineitem = gradebookservices::item_for_json($item, substr(parent::get_endpoint(),
-            0, strrpos(parent::get_endpoint(), "/", -10)), $typeid);
+        $lineitem = gradebookservices::item_for_json($item, substr(
+            parent::get_endpoint(),
+            0,
+            strrpos(parent::get_endpoint(), "/", -10)
+        ), $typeid);
         $response->set_body(json_encode($lineitem));
-
     }
 
     /**
@@ -145,12 +145,14 @@ class lineitem extends resource_base {
     private function process_put_request($body, $olditem, $typeid) {
         global $DB;
         $json = json_decode($body);
-        if (empty($json) ||
+        if (
+            empty($json) ||
                 !isset($json->scoreMaximum) ||
-                !isset($json->label)) {
+                !isset($json->label)
+        ) {
             throw new \Exception('', 400);
         }
-        $item = \grade_item::fetch(array('id' => $olditem->id, 'courseid' => $olditem->courseid));
+        $item = \grade_item::fetch(['id' => $olditem->id, 'courseid' => $olditem->courseid]);
         $gbs = gradebookservices::find_ltiservice_gradebookservice_for_lineitem($olditem->id);
         $updategradeitem = false;
         $rescalegrades = false;
@@ -163,8 +165,12 @@ class lineitem extends resource_base {
         if (!is_numeric($json->scoreMaximum)) {
             throw new \Exception('', 400);
         } else {
-            if (grade_floats_different($oldgrademax,
-                    grade_floatval($json->scoreMaximum))) {
+            if (
+                grade_floats_different(
+                    $oldgrademax,
+                    grade_floatval($json->scoreMaximum)
+                )
+            ) {
                 $updategradeitem = true;
                 $rescalegrades = true;
             }
@@ -264,7 +270,7 @@ class lineitem extends resource_base {
                 $toolproxyid = null;
                 $baseurl = \core_ltix\helper::get_type_type_config($typeid)->lti_toolurl;
             }
-            $DB->update_record('ltixservice_gradebookservices', (object)array(
+            $DB->update_record('ltixservice_gradebookservices', (object)[
                     'id' => $gbs->id,
                     'gradeitemid' => $gbs->gradeitemid,
                     'courseid' => $gbs->courseid,
@@ -275,8 +281,8 @@ class lineitem extends resource_base {
                     'resourceid' => $resourceid,
                     'tag' => $gbs->tag,
                     'subreviewurl' => $gbs->subreviewurl,
-                    'subreviewparams' => $gbs->subreviewparams
-            ));
+                    'subreviewparams' => $gbs->subreviewparams,
+            ]);
         }
 
         if (is_null($typeid)) {
@@ -287,7 +293,6 @@ class lineitem extends resource_base {
             $json->id = $id;
         }
         return json_encode($json, JSON_UNESCAPED_SLASHES);
-
     }
 
     /**
@@ -299,14 +304,14 @@ class lineitem extends resource_base {
     private function process_delete_request($item) {
         global $DB;
 
-        $gradeitem = \grade_item::fetch(array('id' => $item->id));
+        $gradeitem = \grade_item::fetch(['id' => $item->id]);
         if (($gbs = gradebookservices::find_ltiservice_gradebookservice_for_lineitem($item->id)) == false) {
             throw new \Exception('', 403);
         }
         if (!$gradeitem->delete('mod/ltixservice_gradebookservices')) {
             throw new \Exception('', 500);
         } else {
-            $sqlparams = array();
+            $sqlparams = [];
             $sqlparams['id'] = $gbs->id;
             if (!$DB->delete_records('ltixservice_gradebookservices', $sqlparams)) {
                 throw new \Exception('', 500);
