@@ -47,17 +47,17 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  */
 class gradebookservices extends service_base {
     /** Read-only access to Gradebook services */
-    const GRADEBOOKSERVICES_READ = 1;
+    public const GRADEBOOKSERVICES_READ = 1;
     /** Full access to Gradebook services */
-    const GRADEBOOKSERVICES_FULL = 2;
+    public const GRADEBOOKSERVICES_FULL = 2;
     /** Scope for full access to Lineitem service */
-    const SCOPE_GRADEBOOKSERVICES_LINEITEM = 'https://purl.imsglobal.org/spec/lti-ags/scope/lineitem';
+    public const SCOPE_GRADEBOOKSERVICES_LINEITEM = 'https://purl.imsglobal.org/spec/lti-ags/scope/lineitem';
     /** Scope for full access to Lineitem service */
-    const SCOPE_GRADEBOOKSERVICES_LINEITEM_READ = 'https://purl.imsglobal.org/spec/lti-ags/scope/lineitem.readonly';
+    public const SCOPE_GRADEBOOKSERVICES_LINEITEM_READ = 'https://purl.imsglobal.org/spec/lti-ags/scope/lineitem.readonly';
     /** Scope for access to Result service */
-    const SCOPE_GRADEBOOKSERVICES_RESULT_READ = 'https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly';
+    public const SCOPE_GRADEBOOKSERVICES_RESULT_READ = 'https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly';
     /** Scope for access to Score service */
-    const SCOPE_GRADEBOOKSERVICES_SCORE = 'https://purl.imsglobal.org/spec/lti-ags/scope/score';
+    public const SCOPE_GRADEBOOKSERVICES_SCORE = 'https://purl.imsglobal.org/spec/lti-ags/scope/score';
 
 
     /**
@@ -868,7 +868,7 @@ class gradebookservices extends service_base {
      * This method will clean these orphans. It will happens based on a task
      * because it is not urgent and we don't want to slow the service
      */
-    public static function delete_orphans_ltiservice_gradebookservices_rows() {
+    public static function delete_orphans_gradebookservices_rows() {
         global $DB;
 
         $sql = "DELETE
