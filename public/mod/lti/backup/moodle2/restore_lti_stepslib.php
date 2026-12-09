@@ -83,6 +83,8 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
         // Add support for subplugin structures.
         $this->add_subplugin_structure('ltisource', $lti);
         $this->add_subplugin_structure('ltiservice', $lti);
+        // The core plugin type holds the line items of gradebookservices and any other LTI service.
+        $this->add_plugin_structure('ltixservice', $lti);
 
         // Return the paths wrapped into standard activity structure.
         return $this->prepare_activity_structure($paths);
