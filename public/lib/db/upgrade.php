@@ -2501,5 +2501,29 @@ function xmldb_main_upgrade($oldversion) {
         upgrade_main_savepoint(true, 2026120300.05);
     }
 
+    if ($oldversion < 2026120300.06) {
+        // The gradebookservices LTI service moved from mod_lti to core_ltix as an ltixservice plugin. Its table is renamed
+        // so that removing the old plugin does not drop it. The install of the new plugin copies the rows across.
+        $dbman = $DB->get_manager();
+        $table = new xmldb_table('ltiservice_gradebookservices');
+        if ($dbman->table_exists($table) && !$dbman->table_exists('tmp_ltiservice_gradebookservices')) {
+            $dbman->rename_table($table, 'tmp_ltiservice_gradebookservices');
+        }
+        if (!file_exists($CFG->dirroot . '/mod/lti/service/gradebookservices/version.php')) {
+            uninstall_plugin('ltiservice', 'gradebookservices');
+        }
+
+        // Keep the grade synchronisation setting saved on tool types, which is stored under the plugin name.
+        $DB->execute(
+            "UPDATE {lti_types_config}
+                SET name = :newname
+              WHERE name = :oldname",
+            ['newname' => 'ltixservice_gradesynchronization', 'oldname' => 'ltiservice_gradesynchronization']
+        );
+
+        // Main savepoint reached.
+        upgrade_main_savepoint(true, 2026120300.06);
+    }
+
     return true;
 }
