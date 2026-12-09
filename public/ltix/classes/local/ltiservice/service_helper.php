@@ -364,7 +364,7 @@ class service_helper {
         if (!empty($plugins)) {
             // There can only be one.
             if (count($plugins) > 1) {
-                throw new coding_exception('More than one ltixsource plugin handler found');
+                throw new coding_exception('More than one LTI source plugin handler found: ' . implode(', ', $plugins));
             }
             $data->xml = new SimpleXMLElement($data->body);
             component_callback($plugins[0], $data->messagetype, [$data]);

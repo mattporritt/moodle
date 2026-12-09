@@ -223,6 +223,17 @@ function lti_delete_instance($id) {
 }
 
 /**
+ * Add the status checks of the LTI plugin types to the Status report.
+ *
+ * Registers the check for deprecated LTI plugin types that core_ltix provides.
+ *
+ * @return \core\check\check[]
+ */
+function lti_status_checks(): array {
+    return [new \core_ltix\check\legacy_plugins()];
+}
+
+/**
  * Return the preconfigured tools which are configured for inclusion in the activity picker.
  *
  * @param \core_course\local\entity\content_item $defaultmodulecontentitem reference to the content item for the LTI module.

@@ -62,6 +62,10 @@ class legacy_plugins extends check {
 
         $details = \html_writer::tag('p', get_string('checklegacyplugins_details', 'core_ltix'));
         $details .= \html_writer::alist(array_map(fn($component) => s($component), $components));
-        return new result(result::WARNING, get_string('checklegacyplugins_warning', 'core_ltix', count($components)), $details);
+        return new result(result::WARNING, get_string(
+            count($components) == 1 ? 'checklegacyplugins_warning' : 'checklegacyplugins_warning_plural',
+            'core_ltix',
+            count($components)
+        ), $details);
     }
 }

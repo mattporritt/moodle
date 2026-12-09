@@ -4,7 +4,11 @@ notes:
     - message: >-
         The ltisource plugin type of mod_lti is deprecated in favour of the new
         ltixsource plugin type in core. Plugins of the old type still work for
-        now, with a debugging notice. Move them to ltixsource: the plugin
+        now, with a notice in the error log when debugging is set to DEVELOPER. Move them to ltixsource: the plugin
         directory goes to ltix/source and the component name changes from
-        ltisource_NAME to ltixsource_NAME.
+        ltisource_NAME to ltixsource_NAME. A plugin with its own tables or
+        settings must migrate them when it changes type, because the new
+        component name gives them new names. Do not uninstall the old plugin
+        until its data has been migrated, because uninstalling it deletes its
+        tables and settings.
       type: deprecated

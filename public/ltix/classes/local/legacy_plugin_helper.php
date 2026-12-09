@@ -24,9 +24,14 @@ use core_component;
  * Used for the ltisource and ltiservice types, which are replaced by ltixsource and ltixservice. Plugins of the new type
  * come first. A plugin of the old type is used for one deprecation period, with a debugging notice naming it.
  *
- * The notice is a DEBUG_DEVELOPER debugging() call. On a site with debug display on, it is shown as an error, so a
- * front-channel endpoint that does not define NO_DEBUG_DISPLAY (for example mod/lti/auth.php) fails. Turn debug display
- * off, or uninstall the old plugin, to avoid this. Production sites do not show DEBUG_DEVELOPER messages.
+ * The notice is written to the error log, and only when debugging is set to DEVELOPER. It is never displayed. This code
+ * runs on every launch and on the add-instance form, and a displayed debugging() message would break those pages on a
+ * site with debug display on, for example the response of mod/lti/auth.php that carries the signed token. Site
+ * administrators see the same plugins on Site administration > Reports > Status.
+ *
+ * Do not uninstall a plugin of an old type until its replacement has taken over its data. A plugin that changes type
+ * changes its component name, so its tables and settings get new names, and uninstalling the old plugin deletes the old
+ * ones.
  *
  * @package    core_ltix
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
@@ -80,7 +85,11 @@ class legacy_plugin_helper {
 
         $a = (object) ['plugin' => $component, 'newtype' => $newtype];
         $identifier = $duplicate ? 'legacypluginduplicate' : 'legacyplugin';
-        debugging(get_string($identifier, 'core_ltix', $a), DEBUG_DEVELOPER);
+        if (debugging('', DEBUG_DEVELOPER)) {
+            // Log only, as debugging() would display the notice and break the page. It does the same when NO_DEBUG_DISPLAY is set.
+            // phpcs:ignore moodle.PHP.ForbiddenFunctions.FoundWithAlternative
+            error_log('Debugging: ' . get_string($identifier, 'core_ltix', $a));
+        }
     }
 
     /**
