@@ -19,6 +19,9 @@
 require_once(__DIR__ . '/../../../../lib/behat/behat_base.php');
 
 use Behat\Mink\Exception\ExpectationException;
+use core_ltix\local\ltiopenid\jwks_helper;
+use core_ltix\local\ltiopenid\registration_helper;
+use Firebase\JWT\JWT;
 
 /**
  * Behat steps for mod_lti.
@@ -67,6 +70,63 @@ class behat_mod_lti extends behat_base {
         }
         if (preg_match('/(Warning|Notice|Deprecated|Fatal error)<\/b>:|^(Warning|Notice|Deprecated): /m', $body)) {
             throw new ExpectationException("{$path} body contains PHP debug output:\n{$body}", $this->getSession());
+        }
+    }
+
+    /**
+     * Register a new tool through the LTI dynamic registration endpoint, as a tool would.
+     *
+     * The request is sent directly with a registration token for a new registration, the same token that
+     * mod/lti/startltiadvregistration.php creates. The endpoint must answer with the new client registration.
+     *
+     * @When /^a tool registers itself as "([^"]*)" using the LTI dynamic registration endpoint$/
+     * @param string $name the client name the tool registers with
+     * @throws ExpectationException
+     */
+    public function a_tool_registers_using_dynamic_registration(string $name): void {
+        global $CFG;
+
+        $now = time();
+        $privatekey = jwks_helper::get_private_key();
+        $token = JWT::encode([
+            'sub' => registration_helper::get()->new_clientid(),
+            'scope' => registration_helper::REG_TOKEN_OP_NEW_REG,
+            'iat' => $now,
+            'exp' => $now + HOURSECS,
+        ], $privatekey['key'], 'RS256', $privatekey['kid']);
+
+        $payload = json_encode([
+            'application_type' => 'web',
+            'response_types' => ['id_token'],
+            'grant_types' => ['implict', 'client_credentials'],
+            'initiate_login_uri' => 'https://client.example.org/lti/init',
+            'redirect_uris' => ['https://client.example.org/callback'],
+            'client_name' => $name,
+            'jwks_uri' => 'https://client.example.org/.well-known/jwks.json',
+            'token_endpoint_auth_method' => 'private_key_jwt',
+            'https://purl.imsglobal.org/spec/lti-tool-configuration' => [
+                'domain' => 'www.example.org',
+                'target_link_uri' => 'https://www.example.org/lti',
+            ],
+        ]);
+
+        $curl = new \curl();
+        $curl->setHeader(['Authorization: Bearer ' . $token, 'Content-Type: application/json']);
+        $body = (string) $curl->post("{$CFG->wwwroot}/mod/lti/openid-registration.php", $payload);
+        $status = (int) ($curl->get_info()['http_code'] ?? 0);
+
+        if ($status !== 200) {
+            throw new ExpectationException(
+                "Dynamic registration responded with status {$status}, expected 200:\n{$body}",
+                $this->getSession()
+            );
+        }
+        $response = json_decode($body, true);
+        if (!is_array($response) || ($response['client_name'] ?? null) !== $name || empty($response['client_id'])) {
+            throw new ExpectationException(
+                "Dynamic registration did not return the new client registration:\n{$body}",
+                $this->getSession()
+            );
         }
     }
 }
