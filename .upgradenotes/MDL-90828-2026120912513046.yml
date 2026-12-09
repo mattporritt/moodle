@@ -1,0 +1,8 @@
+issueNumber: MDL-90828
+notes:
+  mod_lti:
+    - message: >-
+        The ltiservice plugin type is no longer used by any standard plugin: the
+        gradebookservices service is now ltixservice_gradebookservices. The
+        ltiservice_gradebookservices classes and table no longer exist.
+      type: removed
