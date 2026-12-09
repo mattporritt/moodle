@@ -223,6 +223,24 @@ final class basic_outcomes_test extends \advanced_testcase {
     }
 
     /**
+     * A message of a type the endpoint does not handle is answered as unsupported and raises no error.
+     *
+     * No message handler plugin or event observer takes the message, so the endpoint falls through to its unsupported answer.
+     * This runs the call to the message handler plugins, which no other test reaches.
+     */
+    public function test_a_message_of_an_unsupported_type_is_answered_as_unsupported(): void {
+        $this->resetAfterTest();
+        $this->create_course_and_activity();
+
+        [$answer, $thrown] = $this->post($this->lti_basic_outcomes_message('unsupportedMessage', $this->sourcedid()));
+
+        $this->assertNull($thrown);
+        $this->assertNotNull($answer);
+        $this->assertSame('unsupported', $answer['codeMajor']);
+        $this->assertSame('unsupportedMessageRequest', $answer['operationRef']);
+    }
+
+    /**
      * A call leaves the exception handler and the php:// streams as it found them, whether or not the endpoint answers.
      */
     public function test_a_call_leaves_the_exception_handler_and_streams_as_it_found_them(): void {

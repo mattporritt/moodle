@@ -4526,7 +4526,7 @@ class helper {
                 $eventdata['other']['consumerkey'] = $consumerkey;
 
                 // Before firing the event, allow subplugins a chance to handle.
-                if (core_ltix\local\ltiservice\service_helper::extend_lti_services($data)) {
+                if (service_helper::extend_lti_services($data)) {
                     break;
                 }
 
