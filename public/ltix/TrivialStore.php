@@ -32,6 +32,9 @@
 // of the Universitat Politecnica de Catalunya http://www.upc.edu
 // Contact info: Marc Alier Forment granludo @ gmail.com or marc.alier @ upc.edu.
 
+// Legacy OAuth library moved from mod_lti: PHPCS is skipped so the move stays reviewable as moved code.
+// phpcs:ignoreFile
+
 /**
  * This file contains a Trivial memory-based store - no support for tokens
  *

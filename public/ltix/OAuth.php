@@ -54,6 +54,9 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle. If not, see <http://www.gnu.org/licenses/>.
 
+// Legacy OAuth library moved from mod_lti: PHPCS is skipped so the move stays reviewable as moved code.
+// phpcs:ignoreFile
+
 /**
  * This file contains the OAuth 1.0a implementation used for support for LTI 1.1.
  *
