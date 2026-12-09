@@ -30,7 +30,7 @@ use core_ltix\local\ltiopenid\registration_helper;
 define('NO_DEBUG_DISPLAY', true);
 define('NO_MOODLE_COOKIES', true);
 require_once(__DIR__ . '/../config.php');
-require_once($CFG->libdir.'/weblib.php');
+require_once($CFG->libdir . '/weblib.php');
 
 $scopes = registration_helper::get()->lti_get_service_scopes();
 $scopes[] = 'openid';
@@ -53,7 +53,7 @@ $conf = [
         'messages_supported' => [['type' => 'LtiResourceLinkRequest'],
             ['type' => 'LtiDeepLinkingRequest', 'placements' => ['ContentArea']]],
         'variables' => array_keys(\core_ltix\helper::get_capabilities()),
-    ]
+    ],
 ];
 
 @header('Content-Type: application/json; charset=utf-8');

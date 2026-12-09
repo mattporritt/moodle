@@ -70,7 +70,7 @@ if (!empty($jwt)) {
     \core_ltix\oauth_helper::verify_oauth_signature($id, $consumerkey);
 }
 
-$course = $DB->get_record('course', array('id' => $courseid), '*', MUST_EXIST);
+$course = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
 require_login($course);
 require_sesskey();
 require_capability('moodle/course:manageactivities', $context);
@@ -103,7 +103,6 @@ echo $OUTPUT->footer();
 if ($errormsg) {
     // Content item selection has encountered an error.
     \core\notification::error($errormsg);
-
 } else if (!empty($returndata)) {
     // Means success.
     if (!$msg) {
