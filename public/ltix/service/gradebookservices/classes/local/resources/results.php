@@ -28,8 +28,6 @@ namespace ltixservice_gradebookservices\local\resources;
 use ltixservice_gradebookservices\local\service\gradebookservices;
 use core_ltix\local\ltiservice\resource_base;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * A resource implementing LISResult container.
  *

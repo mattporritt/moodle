@@ -42,6 +42,7 @@ namespace core_ltix\local\ltiopenid;
  * @author     Claude Vervoort
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(registration_helper::class)]
 final class registration_helper_test extends \advanced_testcase {
     /**
      * @var string A has-it-all client registration.
@@ -339,6 +340,54 @@ EOD;
         $this->assertFalse(in_array('family_name', $lti['claims']));
         $this->assertFalse(in_array('given_name', $lti['claims']));
         $this->assertFalse(in_array('name', $lti['claims']));
+    }
+
+    /**
+     * Test that the scopes in the registration response follow the saved service settings exactly.
+     *
+     * @param array $settings The service settings saved on the tool type.
+     * @param string[] $expected The scope suffixes expected in the response.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('config_to_registration_scope_provider')]
+    public function test_config_to_registration_scopes(array $settings, array $expected): void {
+        $reghelper = registration_helper::get();
+        $config = $reghelper->registration_to_config(json_decode($this->registrationminimaljson, true), 'clid');
+        foreach ($settings as $name => $value) {
+            $config->{"ltixservice_{$name}"} = $value;
+        }
+
+        $reg = $reghelper->config_to_registration($config, 12);
+
+        $scopes = $reg['scope'] === '' ? [] : explode(' ', $reg['scope']);
+        $prefix = 'https://purl.imsglobal.org/spec/';
+        $this->assertEqualsCanonicalizing(array_map(fn($scope) => $prefix . $scope, $expected), $scopes);
+    }
+
+    /**
+     * Data for test_config_to_registration_scopes.
+     *
+     * @return array
+     */
+    public static function config_to_registration_scope_provider(): array {
+        $read = ['lti-ags/scope/score', 'lti-ags/scope/result.readonly', 'lti-ags/scope/lineitem.readonly'];
+        return [
+            'nothing enabled' => [
+                ['gradesynchronization' => 0, 'memberships' => 0, 'toolsettings' => 0],
+                [],
+            ],
+            'grade synchronisation without line item management' => [
+                ['gradesynchronization' => 1, 'memberships' => 0, 'toolsettings' => 0],
+                $read,
+            ],
+            'grade synchronisation with line item management' => [
+                ['gradesynchronization' => 2, 'memberships' => 0, 'toolsettings' => 0],
+                array_merge($read, ['lti-ags/scope/lineitem']),
+            ],
+            'memberships and tool settings' => [
+                ['gradesynchronization' => 0, 'memberships' => 1, 'toolsettings' => 1],
+                ['lti-nrps/scope/contextmembership.readonly', 'lti-ts/scope/toolsetting'],
+            ],
+        ];
     }
 
     /**

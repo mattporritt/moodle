@@ -335,18 +335,18 @@ class registration_helper {
             $lticonfigurationresponse['custom_parameters'] = $params;
         }
         $scopesresponse = [];
-        if ($config->ltixservice_gradesynchronization ?? 0 > 0) {
+        if (($config->ltixservice_gradesynchronization ?? 0) > 0) {
             $scopesresponse[] = self::SCOPE_SCORE;
             $scopesresponse[] = self::SCOPE_RESULT;
             $scopesresponse[] = self::SCOPE_LINEITEM_RO;
         }
-        if ($config->ltixservice_gradesynchronization ?? 0 == 2) {
+        if (($config->ltixservice_gradesynchronization ?? 0) == 2) {
             $scopesresponse[] = self::SCOPE_LINEITEM;
         }
-        if ($config->ltixservice_memberships ?? 0 == 1) {
+        if (($config->ltixservice_memberships ?? 0) == 1) {
             $scopesresponse[] = self::SCOPE_NRPS;
         }
-        if ($config->ltixservice_toolsettings ?? 0 == 1) {
+        if (($config->ltixservice_toolsettings ?? 0) == 1) {
             $scopesresponse[] = self::SCOPE_TOOL_SETTING;
         }
         $registrationresponse['scope'] = implode(' ', $scopesresponse);

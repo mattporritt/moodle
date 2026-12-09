@@ -27,8 +27,6 @@ namespace ltixservice_gradebookservices\task;
 use core\task\scheduled_task;
 use ltixservice_gradebookservices\local\service\gradebookservices;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Class containing the scheduled task for gradebookservices.
  *
@@ -51,6 +49,6 @@ class cleanup_task extends scheduled_task {
      * Run forum cron.
      */
     public function execute() {
-        gradebookservices::delete_orphans_ltiservice_gradebookservices_rows();
+        gradebookservices::delete_orphans_gradebookservices_rows();
     }
 }
