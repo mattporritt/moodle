@@ -1,0 +1,13 @@
+issueNumber: MDL-90828
+notes:
+  core_ltix:
+    - message: >-
+        The gradebookservices LTI service moved from mod_lti to core_ltix as
+        ltixservice_gradebookservices. Its table is now
+        ltixservice_gradebookservices, the grade source is
+        modltixservice_gradebookservices, and the saved grade synchronisation
+        setting of tool types is renamed to ltixservice_gradesynchronization.
+        Line items keep their ids on upgrade. Line items are backed up under the
+        plugin_ltixservice_gradebookservices_lti element, and backups made on
+        Moodle 5.3 and earlier still restore.
+      type: changed
