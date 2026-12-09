@@ -255,9 +255,9 @@ class helper {
     /**
      * Initializes an array with the services supported by the LTI module
      *
-     * Services of the ltixservice type come first. Plugins of the old ltiservice type are still loaded until gradebookservices
-     * and third-party plugins have moved, apart from one that has the same name as an ltixservice plugin, which the ltixservice
-     * plugin replaces. A plugin of the old type, other than gradebookservices, is reported to developers.
+     * Services of the ltixservice type come first. Plugins of the old ltiservice type are still loaded for third-party plugins,
+     * apart from one that has the same name as an ltixservice plugin, which the ltixservice plugin replaces. A plugin of the
+     * old type is reported to developers.
      *
      * @return array List of services
      */
@@ -290,14 +290,13 @@ class helper {
     /**
      * Tell developers that a service plugin is of the old ltiservice type, once for each plugin in a request.
      *
-     * Core still reads plugins of the old type, so nothing breaks. gradebookservices is left out because core moves it in a
-     * later step. The notice is raised at DEBUG_DEVELOPER level.
+     * Core still reads plugins of the old type, so nothing breaks. The notice is raised at DEBUG_DEVELOPER level.
      *
      * @param string $name The plugin name, without the type.
      * @param bool $replaced True if a plugin of the same name of the ltixservice type is installed, so this one is not used.
      */
     protected static function notify_legacy_service_plugin(string $name, bool $replaced = false): void {
-        if ($name === 'gradebookservices' || isset(self::$legacyservicenotices[$name])) {
+        if (isset(self::$legacyservicenotices[$name])) {
             return;
         }
         self::$legacyservicenotices[$name] = true;
@@ -1537,7 +1536,7 @@ class helper {
         $DB->delete_records('lti_coursevisible', ['typeid' => $id]);
         $DB->delete_records('lti_access_tokens', ['typeid' => $id]);
         $DB->delete_records('lti_tool_settings', ['typeid' => $id]);
-        $DB->delete_records('ltiservice_gradebookservices', ['typeid' => $id]);
+        $DB->delete_records('ltixservice_gradebookservices', ['typeid' => $id]);
         $transaction->allow_commit();
     }
 

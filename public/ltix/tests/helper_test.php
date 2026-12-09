@@ -1484,7 +1484,7 @@ final class helper_test extends lti_testcase {
 
         $course = $this->getDataGenerator()->create_course();
         $generator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
-        $tables = ['lti_coursevisible', 'lti_access_tokens', 'lti_tool_settings', 'ltiservice_gradebookservices'];
+        $tables = ['lti_coursevisible', 'lti_access_tokens', 'lti_tool_settings', 'ltixservice_gradebookservices'];
 
         $typeids = [];
         foreach ([1, 2] as $i) {
@@ -1511,7 +1511,7 @@ final class helper_test extends lti_testcase {
                 'timecreated' => time(),
                 'timemodified' => time(),
             ]);
-            $DB->insert_record('ltiservice_gradebookservices', [
+            $DB->insert_record('ltixservice_gradebookservices', [
                 'gradeitemid' => $i,
                 'courseid' => $course->id,
                 'typeid' => $typeid,
@@ -1538,7 +1538,7 @@ final class helper_test extends lti_testcase {
 
         $course = $this->getDataGenerator()->create_course();
         $generator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
-        $tables = ['lti_coursevisible', 'lti_access_tokens', 'lti_tool_settings', 'ltiservice_gradebookservices'];
+        $tables = ['lti_coursevisible', 'lti_access_tokens', 'lti_tool_settings', 'ltixservice_gradebookservices'];
 
         $proxyid = $DB->insert_record('lti_tool_proxies', (object) [
             'name' => 'Proxy',
@@ -1577,7 +1577,7 @@ final class helper_test extends lti_testcase {
                 'timecreated' => time(),
                 'timemodified' => time(),
             ]);
-            $DB->insert_record('ltiservice_gradebookservices', [
+            $DB->insert_record('ltixservice_gradebookservices', [
                 'gradeitemid' => $i,
                 'courseid' => $course->id,
                 'typeid' => $typeid,
