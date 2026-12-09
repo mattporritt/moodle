@@ -34,7 +34,7 @@ require_once(__DIR__ . '/OAuth.php');
 
 $code = 200;
 $message = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' or ($_SERVER['REQUEST_METHOD'] === 'GET')) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' || $_SERVER['REQUEST_METHOD'] === 'GET') {
     $doregister = $_SERVER['REQUEST_METHOD'] === 'POST';
     // Retrieve registration token from Bearer Authorization header.
     $authheader = core_ltix\OAuthUtil::get_headers()['Authorization'] ?? '';
@@ -42,7 +42,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' or ($_SERVER['REQUEST_METHOD'] === 'GE
         $message = 'missing_registration_token';
         $code = 401;
     } else {
-
         // Registers tool.
         try {
             $tokenres = registration_helper::get()->validate_registration_token(trim(substr($authheader, 7)));
