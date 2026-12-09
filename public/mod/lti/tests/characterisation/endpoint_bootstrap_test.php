@@ -115,6 +115,51 @@ final class endpoint_bootstrap_test extends \advanced_testcase {
     }
 
     /**
+     * Each script at an old URL runs the core_ltix script of the same name, so it is as sessionless as that script.
+     *
+     * @param string $script the old script, relative to the code root.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('deprecated_endpoint_provider')]
+    public function test_deprecated_endpoint_runs_the_ltix_script(string $script): void {
+        global $CFG;
+        $code = file_get_contents("{$CFG->dirroot}/{$script}");
+        $this->assertNotFalse($code);
+
+        $target = 'ltix/' . basename($script);
+        $this->assertFileExists("{$CFG->dirroot}/{$target}");
+        $this->assertSame(1, preg_match(
+            "~^require\(__DIR__ \. '/\.\./\.\./" . preg_quote($target, '~') . "'\);~m",
+            $code
+        ), "$script does not run $target");
+        $loadsconfig = preg_match('/^\s*require(_once)?\s*\(.*config\.php/m', $code);
+        $this->assertSame(0, $loadsconfig, "$script loads config.php before $target");
+        $this->assertStringContainsString('@deprecated', $code);
+    }
+
+    /**
+     * Provide the scripts at the old URLs.
+     *
+     * @return \Generator
+     */
+    public static function deprecated_endpoint_provider(): \Generator {
+        $scripts = (new class {
+            use characterisation_trait;
+
+            /**
+             * Expose the script list to the data provider.
+             *
+             * @return string[]
+             */
+            public function scripts(): array {
+                return $this->lti_deprecated_endpoint_scripts();
+            }
+        })->scripts();
+        foreach ($scripts as $script) {
+            yield $script => [$script];
+        }
+    }
+
+    /**
      * Find where a pattern first matches.
      *
      * @param string $code the code.

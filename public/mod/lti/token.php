@@ -15,16 +15,16 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * This file contains a service for issuing access tokens
+ * This file contains a service for issuing access tokens.
+ *
+ * This script is kept so tools that use the old URL keep working. It runs the core_ltix script in place, with no redirect.
  *
  * @package    mod_lti
  * @copyright  1999 onwards Martin Dougiamas  {@link http://moodle.com}
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @deprecated since Moodle 6.0 MDL-90830 Use /ltix/token.php instead.
  */
 
-define('NO_DEBUG_DISPLAY', true);
-define('NO_MOODLE_COOKIES', true);
-
-require_once(__DIR__ . '/../../config.php');
-
-\core_ltix\helper::get_token_endpoint();
+// The core_ltix script loads config.php, after it defines any constants it needs before that.
+// phpcs:ignore moodle.Files.MoodleInternal.MoodleInternalGlobalState
+require(__DIR__ . '/../../ltix/token.php');

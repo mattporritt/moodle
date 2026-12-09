@@ -9,11 +9,15 @@ Feature: LTI endpoints called by other servers do not start a session
 
     Examples:
       | path                              | status | contenttype      |
+      | ltix/certs.php                    | 200    | application/json |
+      | ltix/openid-configuration.php     | 200    | application/json |
+      | ltix/token.php                    | 400    | text/html        |
+      | ltix/openid-registration.php      | 401    | text/html        |
       | mod/lti/certs.php                 | 200    | application/json |
       | mod/lti/openid-configuration.php  | 200    | application/json |
-      | mod/lti/services.php              | 405    | application/json |
       | mod/lti/token.php                 | 400    | text/html        |
-      | mod/lti/service.php               | 200    | text/html        |
       | mod/lti/openid-registration.php   | 401    | text/html        |
       | ltix/services.php                 | 405    | application/json |
       | ltix/service.php                  | 200    | text/html        |
+      | mod/lti/services.php              | 405    | application/json |
+      | mod/lti/service.php               | 200    | text/html        |
