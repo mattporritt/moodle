@@ -248,11 +248,10 @@
             "database",
             "standard"
         ],
-        "ltiservice": [
-            "gradebookservices"
-        ],
+        "ltiservice": [],
         "ltixservice": [
             "basicoutcomes",
+            "gradebookservices",
             "memberships",
             "profile",
             "toolproxy",
@@ -623,6 +622,7 @@
         ],
         "ltiservice": [
             "basicoutcomes",
+            "gradebookservices",
             "memberships",
             "profile",
             "toolproxy",
