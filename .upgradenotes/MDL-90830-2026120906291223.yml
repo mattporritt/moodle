@@ -1,0 +1,10 @@
+issueNumber: MDL-90830
+notes:
+  core_ltix:
+    - message: >-
+        The LTI endpoints that tools call moved from mod_lti to core_ltix:
+        ltix/auth.php, certs.php, token.php, openid-configuration.php,
+        openid-registration.php and contentitem_return.php. The URLs that Moodle
+        gives to tools and the content item return URL now use /ltix/. The old
+        /mod/lti/ URLs keep answering in place, with no redirect.
+      type: changed
