@@ -3908,11 +3908,11 @@ class helper {
             $urls['course'] = $courseurl;
         }
 
-        $url = new moodle_url('/mod/lti/certs.php');
+        $url = new moodle_url('/ltix/certs.php');
         $urls['publickeyset'] = $url->out();
-        $url = new moodle_url('/mod/lti/token.php');
+        $url = new moodle_url('/ltix/token.php');
         $urls['accesstoken'] = $url->out();
-        $url = new moodle_url('/mod/lti/auth.php');
+        $url = new moodle_url('/ltix/auth.php');
         $urls['authrequest'] = $url->out();
 
         return $urls;
@@ -4202,7 +4202,7 @@ class helper {
                     'id' => $typeid,
                     'sesskey' => sesskey(),
                 ];
-                $returnurl = new \moodle_url('/mod/lti/contentitem_return.php', $returnurlparams);
+                $returnurl = new \moodle_url('/ltix/contentitem_return.php', $returnurlparams);
                 // Prepare the request.
                 $title = base64_decode($titleb64);
                 $text = base64_decode($textb64);
