@@ -160,4 +160,37 @@ class upgrade_helper {
         $new->component = 'moodle';
         $DB->insert_record('task_scheduled', $new);
     }
+
+    /**
+     * Rename the table of the old ltiservice_gradebookservices plugin so that removing the plugin keeps its rows.
+     *
+     * Uninstalling a plugin drops its tables. The renamed table is read by the install of ltixservice_gradebookservices, which
+     * copies the rows across and drops it. Does nothing if the old table does not exist or has already been renamed.
+     */
+    public static function rename_gradebookservices_table(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('ltiservice_gradebookservices');
+        if ($dbman->table_exists($table) && !$dbman->table_exists('tmp_ltiservice_gradebookservices')) {
+            $dbman->rename_table($table, 'tmp_ltiservice_gradebookservices');
+        }
+    }
+
+    /**
+     * Keep the grade synchronisation setting saved on tool types.
+     *
+     * The setting is stored under the plugin name, which changed from ltiservice_gradesynchronization to
+     * ltixservice_gradesynchronization.
+     */
+    public static function rename_gradesynchronization_setting(): void {
+        global $DB;
+
+        $DB->execute(
+            "UPDATE {lti_types_config}
+                SET name = :newname
+              WHERE name = :oldname",
+            ['newname' => 'ltixservice_gradesynchronization', 'oldname' => 'ltiservice_gradesynchronization']
+        );
+    }
 }

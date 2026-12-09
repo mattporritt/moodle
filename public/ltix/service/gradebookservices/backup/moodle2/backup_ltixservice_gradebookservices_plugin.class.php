@@ -39,7 +39,7 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  */
 class backup_ltixservice_gradebookservices_plugin extends backup_plugin {
     /** TypeId contained in DB but is invalid */
-    const NONVALIDTYPEID = 0;
+    public const NONVALIDTYPEID = 0;
 
     /**
      * Returns the plugin information to attach to the lti element

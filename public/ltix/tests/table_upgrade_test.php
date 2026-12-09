@@ -52,7 +52,15 @@ final class table_upgrade_test extends \advanced_testcase {
 
     #[\Override]
     protected function tearDown(): void {
+        global $DB;
+
         // Leave the tables as the install file defines them.
+        $dbman = $DB->get_manager();
+        foreach (['ltiservice_gradebookservices', 'tmp_ltiservice_gradebookservices'] as $name) {
+            if ($dbman->table_exists($name)) {
+                $dbman->drop_table(new \xmldb_table($name));
+            }
+        }
         upgrade_helper::create_missing_tables();
         upgrade_helper::make_toolproxyid_nullable();
         parent::tearDown();
@@ -274,6 +282,131 @@ final class table_upgrade_test extends \advanced_testcase {
         $this->assertMatchesRegularExpression(
             '/if \(\$oldversion < ' . preg_quote($version, '/') . '\) \{.*?upgrade_helper::create_missing_tables\(\);'
                 . '.*?upgrade_helper::delete_orphan_tool_rows\(\);.*?upgrade_helper::make_toolproxyid_nullable\(\);'
+                . '.*?upgrade_main_savepoint\(true, ' . preg_quote($version, '/') . '\);/s',
+            $upgrade,
+        );
+    }
+
+    /**
+     * Create a table with the structure of ltiservice_gradebookservices, as the old plugin defined it.
+     *
+     * @param string $name The table name.
+     */
+    private function create_gradebookservices_table(string $name): void {
+        global $DB;
+
+        $table = new \xmldb_table($name);
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+        $table->add_field('gradeitemid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $table->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+        $table->add_field('toolproxyid', XMLDB_TYPE_INTEGER, '10');
+        $table->add_field('typeid', XMLDB_TYPE_INTEGER, '10');
+        $table->add_field('baseurl', XMLDB_TYPE_TEXT);
+        $table->add_field('ltilinkid', XMLDB_TYPE_INTEGER, '10');
+        $table->add_field('resourceid', XMLDB_TYPE_CHAR, '512');
+        $table->add_field('tag', XMLDB_TYPE_CHAR, '255');
+        $table->add_field('subreviewurl', XMLDB_TYPE_TEXT);
+        $table->add_field('subreviewparams', XMLDB_TYPE_TEXT);
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $DB->get_manager()->create_table($table);
+    }
+
+    /**
+     * Insert a line item row with the given id into a gradebookservices table.
+     *
+     * @param string $table The table name.
+     * @param int $id The row id.
+     * @param int $typeid The tool type id.
+     */
+    private function insert_line_item(string $table, int $id, int $typeid): void {
+        global $DB;
+
+        $DB->import_record($table, (object) [
+            'id' => $id,
+            'gradeitemid' => 100 + $id,
+            'courseid' => 1,
+            'toolproxyid' => null,
+            'typeid' => $typeid,
+            'baseurl' => 'https://tool.example.com/lineitem/' . $id,
+            'ltilinkid' => 5,
+            'resourceid' => 'res' . $id,
+            'tag' => 'tag' . $id,
+            'subreviewurl' => null,
+            'subreviewparams' => null,
+        ]);
+    }
+
+    public function test_rename_gradebookservices_table(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $this->create_gradebookservices_table('ltiservice_gradebookservices');
+        $this->insert_line_item('ltiservice_gradebookservices', 7, $this->typeid);
+
+        upgrade_helper::rename_gradebookservices_table();
+
+        $this->assertFalse($dbman->table_exists('ltiservice_gradebookservices'));
+        $this->assertTrue($dbman->table_exists('tmp_ltiservice_gradebookservices'));
+        $this->assertEquals([7], array_keys($DB->get_records('tmp_ltiservice_gradebookservices')));
+
+        // A second run, or a site that never had the old table, changes nothing.
+        upgrade_helper::rename_gradebookservices_table();
+        $this->assertEquals([7], array_keys($DB->get_records('tmp_ltiservice_gradebookservices')));
+    }
+
+    public function test_rename_gradebookservices_table_without_the_old_table(): void {
+        global $DB;
+
+        upgrade_helper::rename_gradebookservices_table();
+
+        $this->assertFalse($DB->get_manager()->table_exists('tmp_ltiservice_gradebookservices'));
+    }
+
+    public function test_renamed_gradebookservices_table_is_copied_by_the_install(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/ltix/service/gradebookservices/db/install.php');
+
+        $this->create_gradebookservices_table('ltiservice_gradebookservices');
+        $this->insert_line_item('ltiservice_gradebookservices', 7, $this->typeid);
+        $this->insert_line_item('ltiservice_gradebookservices', 9, $this->missingtypeid);
+
+        // The core upgrade renames the table, then the install of the new plugin copies the rows.
+        upgrade_helper::rename_gradebookservices_table();
+        $this->assertTrue(xmldb_ltixservice_gradebookservices_install());
+
+        $this->assertEquals([7], array_keys($DB->get_records('ltixservice_gradebookservices')));
+        $this->assertFalse($DB->get_manager()->table_exists('tmp_ltiservice_gradebookservices'));
+    }
+
+    public function test_rename_gradesynchronization_setting(): void {
+        global $DB;
+
+        $config = fn(string $name, string $value) => $DB->insert_record('lti_types_config', [
+            'typeid' => $this->typeid, 'name' => $name, 'value' => $value,
+        ]);
+        $config('ltiservice_gradesynchronization', '2');
+        $config('ltixservice_memberships', '1');
+        $config('ltiservice_other', '5');
+
+        upgrade_helper::rename_gradesynchronization_setting();
+
+        $names = $DB->get_records_menu('lti_types_config', ['typeid' => $this->typeid], '', 'name, value');
+        $this->assertSame('2', $names['ltixservice_gradesynchronization']);
+        $this->assertArrayNotHasKey('ltiservice_gradesynchronization', $names);
+        // Other settings are not touched.
+        $this->assertSame('1', $names['ltixservice_memberships']);
+        $this->assertSame('5', $names['ltiservice_other']);
+    }
+
+    public function test_gradebookservices_core_upgrade_step_is_wired_to_the_helper(): void {
+        global $CFG;
+
+        $upgrade = file_get_contents($CFG->dirroot . '/lib/db/upgrade.php');
+        $version = '2026120300.06';
+        $this->assertMatchesRegularExpression(
+            '/if \(\$oldversion < ' . preg_quote($version, '/') . '\) \{.*?upgrade_helper::rename_gradebookservices_table\(\);'
+                . '.*?uninstall_plugin\(\'ltiservice\', \'gradebookservices\'\);'
+                . '.*?upgrade_helper::rename_gradesynchronization_setting\(\);'
                 . '.*?upgrade_main_savepoint\(true, ' . preg_quote($version, '/') . '\);/s',
             $upgrade,
         );
