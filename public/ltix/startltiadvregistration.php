@@ -24,12 +24,11 @@
  */
 
 use Firebase\JWT\JWT;
-
 use core_ltix\local\ltiopenid\jwks_helper;
 use core_ltix\local\ltiopenid\registration_helper;
 
 require_once(__DIR__ . '/../config.php');
-require_once($CFG->libdir.'/weblib.php');
+require_once($CFG->libdir . '/weblib.php');
 
 require_login();
 $context = context_system::instance();
@@ -67,7 +66,7 @@ if (!empty($types) && $typeid == -1) {
         "sub" => $sub,
         "scope" => $scope,
         "iat" => $now,
-        "exp" => $now + HOURSECS
+        "exp" => $now + HOURSECS,
     ];
     $privatekey = jwks_helper::get_private_key();
     $regtoken = JWT::encode($token, $privatekey['key'], 'RS256', $privatekey['kid']);
@@ -75,5 +74,5 @@ if (!empty($types) && $typeid == -1) {
     $url = new moodle_url($starturl);
     $url->param('openid_configuration', $confurl->out(false));
     $url->param('registration_token', $regtoken);
-    header("Location: ".$url->out(false));
+    header("Location: " . $url->out(false));
 }

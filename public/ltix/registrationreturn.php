@@ -23,8 +23,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-require_once('../config.php');
-require_once($CFG->dirroot.'/ltix/constants.php');
+require_once(__DIR__ . '/../config.php');
+require_once($CFG->dirroot . '/ltix/constants.php');
 
 $top = optional_param('top', 0, PARAM_INT);
 $msg = optional_param('lti_msg', '', PARAM_TEXT);
@@ -39,8 +39,7 @@ $systemcontext = context_system::instance();
 require_capability('moodle/site:config', $systemcontext);
 
 if (empty($top)) {
-
-    $params = array();
+    $params = [];
     $params['sesskey'] = sesskey();
     $params['top'] = '1';
     if (!empty($msg)) {
@@ -55,7 +54,7 @@ if (empty($top)) {
     $redirect = new moodle_url('/ltix/registrationreturn.php', $params);
     $redirect = $redirect->out(false);
 
-    $clickhere = get_string('click_to_continue', 'core_ltix', (object)array('link' => $redirect));
+    $clickhere = get_string('click_to_continue', 'core_ltix', (object)['link' => $redirect]);
     $html = <<< EOD
 <html>
 <head>
@@ -77,10 +76,8 @@ EOD;
     // We always send the headers because they set the encoding.
     send_headers('text/html; charset=utf-8', false);
     echo $html;
-
 } else if (!empty($msg) && !empty($err)) {
-
-    $params = array();
+    $params = [];
     $params['sesskey'] = sesskey();
     $params['top'] = '1';
     if (!empty($err)) {
@@ -92,13 +89,11 @@ EOD;
     $redirect = new moodle_url('/ltix/registrationreturn.php', $params);
     $redirect = $redirect->out(false);
     redirect($redirect, $err);
-
 } else {
-
     $redirect = new moodle_url('/ltix/toolproxies.php');
     if (!empty($id)) {
-        $toolproxy = $DB->get_record('lti_tool_proxies', array('id' => $id));
-        switch($toolproxy->state) {
+        $toolproxy = $DB->get_record('lti_tool_proxies', ['id' => $id]);
+        switch ($toolproxy->state) {
             case LTI_TOOL_PROXY_STATE_ACCEPTED:
                 $redirect->param('tab', 'tp_accepted');
                 break;
@@ -118,5 +113,4 @@ EOD;
         $msg = $err;
     }
     redirect($redirect, $msg);
-
 }

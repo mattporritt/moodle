@@ -23,8 +23,6 @@
  */
 namespace mod_lti\output;
 
-defined('MOODLE_INTERNAL') || die;
-
 use plugin_renderer_base;
 
 /**
@@ -35,43 +33,6 @@ use plugin_renderer_base;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class renderer extends plugin_renderer_base {
-
-    /**
-     * Defer to template.
-     *
-     * @param tool_configure_page $page
-     *
-     * @return string html for the page
-     */
-    public function render_tool_configure_page($page) {
-        $data = $page->export_for_template($this);
-        return parent::render_from_template('core_ltix/tool_configure', $data);
-    }
-
-    /**
-     * Render the external registration return page
-     *
-     * @param tool_configure_page $page
-     *
-     * @return string html for the page
-     */
-    public function render_external_registration_return_page($page) {
-        $data = $page->export_for_template($this);
-        return parent::render_from_template('core_ltix/external_registration_return', $data);
-    }
-
-    /**
-     * Render the external registration return page
-     *
-     * @param tool_configure_page $page
-     *
-     * @return string html for the page
-     */
-    public function render_registration_upgrade_choice_page($page) {
-        $data = $page->export_for_template($this);
-        return parent::render_from_template('core_ltix/registration_upgrade_choice_page', $data);
-    }
-
     /**
      * Render the reposting of the cross site request.
      *
