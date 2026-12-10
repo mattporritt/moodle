@@ -22,7 +22,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-require_once('../config.php');
+require_once(__DIR__ . '/../config.php');
 
 $status = optional_param('status', '', PARAM_TEXT);
 $msg = optional_param('lti_msg', '', PARAM_TEXT);
@@ -54,7 +54,7 @@ if ($status !== 'success' && empty($err)) {
         $err = get_string('failedtocreatetooltype', 'core_ltix');
     }
 }
-$params = array('message' => s($msg), 'error' => s($err), 'id' => $id, 'status' => s($status));
+$params = ['message' => s($msg), 'error' => s($err), 'id' => $id, 'status' => s($status)];
 
 $page = new \core_ltix\output\external_registration_return_page();
 echo $output->render($page);
