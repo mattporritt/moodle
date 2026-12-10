@@ -52,7 +52,7 @@ $pageheading = !empty($typeid) ? get_string('courseexternaltooledit', 'core_ltix
 
 $PAGE->set_pagelayout('incourse');
 $PAGE->set_title($pageheading);
-$PAGE->set_secondary_active_tab('coursetools');
+$PAGE->set_secondary_active_tab('lticoursetools');
 $PAGE->add_body_class('limitedwidth');
 
 $form = new \core_ltix\form\edit_types($url, (object) ['id' => $typeid, 'clientid' => $type->lti_clientid, 'iscoursetool' => true]);
