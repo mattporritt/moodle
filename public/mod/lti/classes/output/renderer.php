@@ -45,7 +45,7 @@ class renderer extends plugin_renderer_base {
      */
     public function render_tool_configure_page($page) {
         $data = $page->export_for_template($this);
-        return parent::render_from_template('mod_lti/tool_configure', $data);
+        return parent::render_from_template('core_ltix/tool_configure', $data);
     }
 
     /**
@@ -57,7 +57,7 @@ class renderer extends plugin_renderer_base {
      */
     public function render_external_registration_return_page($page) {
         $data = $page->export_for_template($this);
-        return parent::render_from_template('mod_lti/external_registration_return', $data);
+        return parent::render_from_template('core_ltix/external_registration_return', $data);
     }
 
     /**
@@ -69,7 +69,7 @@ class renderer extends plugin_renderer_base {
      */
     public function render_registration_upgrade_choice_page($page) {
         $data = $page->export_for_template($this);
-        return parent::render_from_template('mod_lti/registration_upgrade_choice_page', $data);
+        return parent::render_from_template('core_ltix/registration_upgrade_choice_page', $data);
     }
 
     /**
