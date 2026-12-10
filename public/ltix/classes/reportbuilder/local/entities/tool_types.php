@@ -33,7 +33,6 @@ use core_reportbuilder\local\report\filter;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class tool_types extends base {
-
     /**
      * Database tables that this entity uses
      *
@@ -71,17 +70,20 @@ class tool_types extends base {
         ))
             ->set_type(column::TYPE_TEXT)
             ->add_fields("{$tablealias}.name, {$tablealias}.icon")
-            ->add_callback(static function(string $name, \stdClass $data) {
+            ->add_callback(static function (string $name, \stdClass $data) {
                 global $OUTPUT;
 
                 $iconurl = $data->icon ?: $OUTPUT->image_url('monologo', 'lti')->out();
                 $iconclass = $data->icon ? ' nofilter' : '';
                 $iconcontainerclass = 'activityiconcontainer smaller';
                 $name = $data->name;
-                $img = \html_writer::img($iconurl, get_string('courseexternaltooliconalt', 'core_ltix', $name),
-                    ['class' => 'activityicon' . $iconclass]);
+                $img = \html_writer::img(
+                    $iconurl,
+                    get_string('courseexternaltooliconalt', 'core_ltix', $name),
+                    ['class' => 'activityicon' . $iconclass]
+                );
                 $name = \html_writer::span($name, 'align-self-center');
-                return \html_writer::div(\html_writer::div($img, 'me-2 '.$iconcontainerclass) . $name, 'd-flex');
+                return \html_writer::div(\html_writer::div($img, 'me-2 ' . $iconcontainerclass) . $name, 'd-flex');
             });
 
         // Description column.
@@ -149,9 +151,9 @@ class tool_types extends base {
                 $this->get_entity_name(),
                 "{$tablealias}.ltiversion"
             ))
-                ->set_options_callback(static function(): array {
+                ->set_options_callback(static function (): array {
                     return ['LTI-1p0' => 'Legacy LTI', '1.3.0' => "LTI Advantage"];
-                })
+                }),
         ];
     }
 }

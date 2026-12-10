@@ -27,7 +27,6 @@ use renderer_base;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class course_tools_page_header implements \templatable {
-
     /**
      * Constructor.
      *
@@ -35,7 +34,14 @@ class course_tools_page_header implements \templatable {
      * @param int $toolcount the number of tools available in the course.
      * @param bool $canadd whether the user can add tools to the course or not.
      */
-    public function __construct(protected int $courseid, protected int $toolcount, protected bool $canadd) {
+    public function __construct(
+        /** @var int the course id. */
+        protected int $courseid,
+        /** @var int the number of tools available in the course. */
+        protected int $toolcount,
+        /** @var bool whether the user can add tools to the course or not. */
+        protected bool $canadd,
+    ) {
     }
 
     /**
@@ -53,7 +59,11 @@ class course_tools_page_header implements \templatable {
         }
 
         if ($this->toolcount == 0) {
-            $notification = new notification(get_string('nocourseexternaltoolsnotice', 'core_ltix'), notification::NOTIFY_INFO, true);
+            $notification = new notification(
+                get_string('nocourseexternaltoolsnotice', 'core_ltix'),
+                notification::NOTIFY_INFO,
+                true,
+            );
             $context->notoolsnotice = $notification->export_for_template($output);
         }
 

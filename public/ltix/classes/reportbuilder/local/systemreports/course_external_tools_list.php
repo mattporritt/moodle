@@ -30,7 +30,6 @@ use core_reportbuilder\system_report;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class course_external_tools_list extends system_report {
-
     /** @var \stdClass the course to constrain the report to. */
     protected \stdClass $course;
 
@@ -61,7 +60,7 @@ class course_external_tools_list extends system_report {
         // We need id and course in the actions column, without entity prefixes, so add these here.
         // We also need access to the tool usage count in a few places (the usage column as well as the actions column).
         $ti = database::generate_param_name(); // Tool instance param.
-        $this->add_base_fields("{$entitymainalias}.id, {$entitymainalias}.course, ".
+        $this->add_base_fields("{$entitymainalias}.id, {$entitymainalias}.course, " .
             "(SELECT COUNT($ti.id)
                 FROM {lti} $ti
                 WHERE $ti.typeid = {$entitymainalias}.id) AS toolusage");
@@ -78,16 +77,16 @@ class course_external_tools_list extends system_report {
         $categoryparam = database::generate_param_name();
         $toolstateparam = database::generate_param_name();
         [$insql, $params] = $DB->get_in_or_equal([get_site()->id, $this->course->id], SQL_PARAMS_NAMED, "{$paramprefix}_");
-        $wheresql = "{$entitymainalias}.course {$insql} ".
-            "AND {$entitymainalias}.coursevisible NOT IN (:{$coursevisibleparam}) ".
-            "AND ({$cattablealias}.id IS NULL OR {$cattablealias}.categoryid = :{$categoryparam}) ".
+        $wheresql = "{$entitymainalias}.course {$insql} " .
+            "AND {$entitymainalias}.coursevisible NOT IN (:{$coursevisibleparam}) " .
+            "AND ({$cattablealias}.id IS NULL OR {$cattablealias}.categoryid = :{$categoryparam}) " .
             "AND {$entitymainalias}.state = :{$toolstateparam}";
         $params = array_merge(
             $params,
             [
                 $coursevisibleparam => LTI_COURSEVISIBLE_NO,
                 $categoryparam => $this->course->category,
-                $toolstateparam => LTI_TOOL_STATE_CONFIGURED
+                $toolstateparam => LTI_TOOL_STATE_CONFIGURED,
             ]
         );
         $this->add_base_condition_sql($wheresql, $params);
@@ -106,6 +105,11 @@ class course_external_tools_list extends system_report {
         return has_capability('moodle/ltix:viewcoursetools', $this->get_context());
     }
 
+    /**
+     * Store the tool usage of the row, for the actions column.
+     *
+     * @param \stdClass $row the row.
+     */
     public function row_callback(\stdClass $row): void {
         $this->perrowtoolusage = $row->toolusage;
     }
@@ -146,11 +150,13 @@ class course_external_tools_list extends system_report {
             $tooltypesentity->get_entity_name()
         ))
             // Site tools can be overridden on course level.
-            ->add_join("LEFT JOIN {lti_coursevisible} lc ON lc.typeid = {$entitymainalias}.id AND lc.courseid = " . $this->course->id)
+            ->add_join(
+                "LEFT JOIN {lti_coursevisible} lc ON lc.typeid = {$entitymainalias}.id AND lc.courseid = " . $this->course->id
+            )
             ->set_type(column::TYPE_INTEGER)
             ->add_fields("{$entitymainalias}.id, {$entitymainalias}.coursevisible, lc.coursevisible as coursevisibleoverridden")
             ->set_is_sortable(false)
-            ->set_callback(function(int $id, \stdClass $row): string {
+            ->set_callback(function (int $id, \stdClass $row): string {
                 global $PAGE;
                 $coursevisible = $row->coursevisible;
                 $courseid = $this->course->id;
@@ -184,26 +190,28 @@ class course_external_tools_list extends system_report {
                     'label' => $label,
                     'labelclasses' => 'visually-hidden',
                 ]);
-            })
-        );
+            }));
 
         // Attempt to create a dummy actions column, working around the limitations of the official actions feature.
         $this->add_column(new column(
-            'actions', new \lang_string('actions'),
+            'actions',
+            new \lang_string('actions'),
             $tooltypesentity->get_entity_name()
         ))
             ->set_type(column::TYPE_TEXT)
             ->set_is_sortable(false)
             ->add_fields("{$entitymainalias}.id, {$entitymainalias}.course, {$entitymainalias}.name")
-            ->add_callback(function($field, $row) {
+            ->add_callback(function ($field, $row) {
                 global $OUTPUT;
 
                 // Lock actions for site-level preconfigured tools.
                 if (get_site()->id == $row->course) {
                     return \html_writer::div(
                         \html_writer::div(
-                            $OUTPUT->pix_icon('t/locked', get_string('courseexternaltoolsnoeditpermissions', 'core_ltix')
-                        ), 'tool-action-icon-container'), 'd-flex justify-content-end'
+                            $OUTPUT->pix_icon('t/locked', get_string('courseexternaltoolsnoeditpermissions', 'core_ltix')),
+                            'tool-action-icon-container'
+                        ),
+                        'd-flex justify-content-end'
                     );
                 }
 
@@ -211,8 +219,10 @@ class course_external_tools_list extends system_report {
                 if (!has_capability('moodle/ltix:addcoursetool', \context_course::instance($row->course))) {
                     return \html_writer::div(
                         \html_writer::div(
-                            $OUTPUT->pix_icon('t/locked', get_string('courseexternaltoolsnoeditpermissions', 'core_ltix')
-                        ), 'tool-action-icon-container'), 'd-flex justify-content-end'
+                            $OUTPUT->pix_icon('t/locked', get_string('courseexternaltoolsnoeditpermissions', 'core_ltix')),
+                            'tool-action-icon-container'
+                        ),
+                        'd-flex justify-content-end'
                     );
                 }
 
