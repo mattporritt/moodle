@@ -49,7 +49,7 @@ class types_helper {
     /**
      * Override coursevisible for a given tool on course level.
      *
-     * @deprecated since Moodle 4.4
+     * @deprecated since Moodle 6.0
      * @param int $tooltypeid Type ID
      * @param int $courseid Course ID
      * @param \core\context\course $context Course context

@@ -28,19 +28,28 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
 /**
  * External function to toggle showinactivitychooser setting.
  *
- * The logic lives in \core_ltix\external\toggle_showinactivitychooser. This class is deliberately not deprecated
- * yet, as it is converted to a deprecated wrapper in step 11 of the LTI in core slice 1 (MDL-90832).
- *
  * @package    mod_lti
  * @copyright  2023 Ilya Tregubov <ilya.a.tregubov@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @deprecated since Moodle 6.0 use \core_ltix\external\toggle_showinactivitychooser instead
  */
+#[\core\attribute\deprecated(
+    reason: 'Use \core_ltix\external\toggle_showinactivitychooser instead',
+    since: '6.0',
+    mdl: 'MDL-90832',
+)]
 class toggle_showinactivitychooser extends external_api {
     /**
      * Get parameter definition.
      *
+     * @deprecated since Moodle 6.0
      * @return external_function_parameters
      */
+    #[\core\attribute\deprecated(
+        reason: 'Use \core_ltix\external\toggle_showinactivitychooser::execute_parameters() instead',
+        since: '6.0',
+        mdl: 'MDL-90832',
+    )]
     public static function execute_parameters(): external_function_parameters {
         return \core_ltix\external\toggle_showinactivitychooser::execute_parameters();
     }
@@ -48,21 +57,43 @@ class toggle_showinactivitychooser extends external_api {
     /**
      * Toggles showinactivitychooser setting.
      *
+     * @deprecated since Moodle 6.0
      * @param int $tooltypeid the id of the course external tool type.
      * @param int $courseid the id of the course we are in.
      * @param bool $showinactivitychooser Show in activity chooser setting.
      * @return bool true or false
      */
+    #[\core\attribute\deprecated(
+        reason: 'Use \core_ltix\external\toggle_showinactivitychooser::execute() instead',
+        since: '6.0',
+        mdl: 'MDL-90832',
+    )]
     public static function execute(int $tooltypeid, int $courseid, bool $showinactivitychooser): bool {
+        \core\deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);
         return \core_ltix\external\toggle_showinactivitychooser::execute($tooltypeid, $courseid, $showinactivitychooser);
     }
 
     /**
      * Get service returns definition.
      *
+     * @deprecated since Moodle 6.0
      * @return external_value
      */
+    #[\core\attribute\deprecated(
+        reason: 'Use \core_ltix\external\toggle_showinactivitychooser::execute_returns() instead',
+        since: '6.0',
+        mdl: 'MDL-90832',
+    )]
     public static function execute_returns(): external_value {
         return \core_ltix\external\toggle_showinactivitychooser::execute_returns();
+    }
+
+    /**
+     * Mark the function as deprecated.
+     *
+     * @return bool
+     */
+    public static function execute_is_deprecated() {
+        return true;
     }
 }
