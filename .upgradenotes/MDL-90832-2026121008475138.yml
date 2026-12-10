@@ -1,0 +1,13 @@
+issueNumber: MDL-90832
+notes:
+  core_ltix:
+    - message: >-
+        The mod/lti:manage, mod/lti:admin, mod/lti:addcoursetool and
+        mod/lti:requesttooladd capabilities are replaced by moodle/ltix:manage,
+        moodle/ltix:admin, moodle/ltix:addcoursetool and
+        moodle/ltix:requesttooladd. A new moodle/ltix:viewcoursetools capability
+        controls who can view the course tools. Role permissions are copied from
+        the old capabilities, which are deprecated. The course navigation
+        options returned by course_get_user_navigation_options() have a new ltix
+        option.
+      type: changed

@@ -1,0 +1,14 @@
+issueNumber: MDL-90832
+notes:
+  core_ltix:
+    - message: >-
+        The LTI course tool pages and request tool page moved from mod_lti to
+        core_ltix: ltix/coursetools.php, coursetooledit.php, return.php and
+        request_tool.php, with the course tools output classes, report and
+        entity, and the course_tools_list, repository and contentitem_return AMD
+        modules. The URLs that Moodle gives out use /ltix/. The old /mod/lti/
+        URLs keep answering in place, with no redirect. The mod_lti repository
+        and contentitem_return AMD modules, the mod_lti renderer and
+        repost_crosssite_page classes are deprecated. The mod_lti language
+        strings that moved are deprecated.
+      type: changed
