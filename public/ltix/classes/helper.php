@@ -3116,7 +3116,7 @@ class helper {
             }
             $html .= '</table></div>';
         } else {
-            $html .= get_string('no_' . $id, 'lti');
+            $html .= get_string('no_' . $id, 'core_ltix');
         }
 
         return $html;
@@ -3223,7 +3223,7 @@ class helper {
             }
             $html .= '</table></div>';
         } else {
-            $html = get_string('no_' . $id, 'lti');
+            $html = get_string('no_' . $id, 'core_ltix');
         }
 
         return $html;
