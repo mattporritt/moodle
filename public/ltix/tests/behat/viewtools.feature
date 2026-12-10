@@ -1,4 +1,4 @@
-@mod @mod_lti
+@core @core_ltix
 Feature: Navigate existing LTI tool types using pagination
   In order to manage reusable activities for teachers
   As an admin
@@ -10,7 +10,7 @@ Feature: Navigate existing LTI tool types using pagination
       |description |Example description [count]        |
       |baseurl     |https://www.example.com/tool[count]|
     And I log in as "admin"
-    And I navigate to "Plugins > Activity modules > External tool > Manage tools" in site administration
+    And I navigate to "LTI > Manage tools" in site administration
 
   @javascript
   Scenario: View first page of tool types.
