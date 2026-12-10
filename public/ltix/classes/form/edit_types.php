@@ -69,16 +69,16 @@ class edit_types extends moodleform {
 
         $mform->addElement('text', 'lti_typename', get_string('typename', 'core_ltix'));
         $mform->setType('lti_typename', PARAM_TEXT);
-        $mform->addHelpButton('lti_typename', 'typename', 'lti');
+        $mform->addHelpButton('lti_typename', 'typename', 'core_ltix');
         $mform->addRule('lti_typename', null, 'required', null, 'client');
 
         $mform->addElement('text', 'lti_toolurl', get_string('toolurl', 'core_ltix'), ['size' => '64']);
         $mform->setType('lti_toolurl', PARAM_URL);
-        $mform->addHelpButton('lti_toolurl', 'toolurl', 'lti');
+        $mform->addHelpButton('lti_toolurl', 'toolurl', 'core_ltix');
 
         $mform->addElement('textarea', 'lti_description', get_string('tooldescription', 'core_ltix'), ['rows' => 4, 'cols' => 60]);
         $mform->setType('lti_description', PARAM_TEXT);
-        $mform->addHelpButton('lti_description', 'tooldescription', 'lti');
+        $mform->addHelpButton('lti_description', 'tooldescription', 'core_ltix');
         if (!$istool) {
             $mform->addRule('lti_toolurl', null, 'required', null, 'client');
         } else {
@@ -92,24 +92,24 @@ class edit_types extends moodleform {
             ];
             $mform->addElement('select', 'lti_ltiversion', get_string('ltiversion', 'core_ltix'), $options);
             $mform->setType('lti_ltiversion', PARAM_TEXT);
-            $mform->addHelpButton('lti_ltiversion', 'ltiversion', 'lti');
+            $mform->addHelpButton('lti_ltiversion', 'ltiversion', 'core_ltix');
             $mform->setDefault('lti_ltiversion', LTI_VERSION_1);
 
             $mform->addElement('text', 'lti_resourcekey', get_string('resourcekey_admin', 'core_ltix'));
             $mform->setType('lti_resourcekey', PARAM_TEXT);
-            $mform->addHelpButton('lti_resourcekey', 'resourcekey_admin', 'lti');
+            $mform->addHelpButton('lti_resourcekey', 'resourcekey_admin', 'core_ltix');
             $mform->hideIf('lti_resourcekey', 'lti_ltiversion', 'eq', LTI_VERSION_1P3);
             $mform->setForceLtr('lti_resourcekey');
 
             $mform->addElement('passwordunmask', 'lti_password', get_string('password_admin', 'core_ltix'));
             $mform->setType('lti_password', PARAM_RAW);
-            $mform->addHelpButton('lti_password', 'password_admin', 'lti');
+            $mform->addHelpButton('lti_password', 'password_admin', 'core_ltix');
             $mform->hideIf('lti_password', 'lti_ltiversion', 'eq', LTI_VERSION_1P3);
 
             if (!empty($typeid)) {
                 $mform->addElement('text', 'lti_clientid_disabled', get_string('clientidadmin', 'core_ltix'));
                 $mform->setType('lti_clientid_disabled', PARAM_TEXT);
-                $mform->addHelpButton('lti_clientid_disabled', 'clientidadmin', 'lti');
+                $mform->addHelpButton('lti_clientid_disabled', 'clientidadmin', 'core_ltix');
                 $mform->hideIf('lti_clientid_disabled', 'lti_ltiversion', 'neq', LTI_VERSION_1P3);
                 $mform->disabledIf('lti_clientid_disabled', null);
                 $mform->setForceLtr('lti_clientid_disabled');
@@ -123,27 +123,27 @@ class edit_types extends moodleform {
             ];
             $mform->addElement('select', 'lti_keytype', get_string('keytype', 'core_ltix'), $keyoptions);
             $mform->setType('lti_keytype', PARAM_TEXT);
-            $mform->addHelpButton('lti_keytype', 'keytype', 'lti');
+            $mform->addHelpButton('lti_keytype', 'keytype', 'core_ltix');
             $mform->setDefault('lti_keytype', LTI_JWK_KEYSET);
             $mform->hideIf('lti_keytype', 'lti_ltiversion', 'neq', LTI_VERSION_1P3);
 
             $mform->addElement('textarea', 'lti_publickey', get_string('publickey', 'core_ltix'), ['rows' => 8, 'cols' => 60]);
             $mform->setType('lti_publickey', PARAM_TEXT);
-            $mform->addHelpButton('lti_publickey', 'publickey', 'lti');
+            $mform->addHelpButton('lti_publickey', 'publickey', 'core_ltix');
             $mform->hideIf('lti_publickey', 'lti_keytype', 'neq', LTI_RSA_KEY);
             $mform->hideIf('lti_publickey', 'lti_ltiversion', 'neq', LTI_VERSION_1P3);
             $mform->setForceLtr('lti_publickey');
 
             $mform->addElement('text', 'lti_publickeyset', get_string('publickeyset', 'core_ltix'), ['size' => '64']);
             $mform->setType('lti_publickeyset', PARAM_TEXT);
-            $mform->addHelpButton('lti_publickeyset', 'publickeyset', 'lti');
+            $mform->addHelpButton('lti_publickeyset', 'publickeyset', 'core_ltix');
             $mform->hideIf('lti_publickeyset', 'lti_keytype', 'neq', LTI_JWK_KEYSET);
             $mform->hideIf('lti_publickeyset', 'lti_ltiversion', 'neq', LTI_VERSION_1P3);
             $mform->setForceLtr('lti_publickeyset');
 
             $mform->addElement('text', 'lti_initiatelogin', get_string('initiatelogin', 'core_ltix'), ['size' => '64']);
             $mform->setType('lti_initiatelogin', PARAM_URL);
-            $mform->addHelpButton('lti_initiatelogin', 'initiatelogin', 'lti');
+            $mform->addHelpButton('lti_initiatelogin', 'initiatelogin', 'core_ltix');
             $mform->hideIf('lti_initiatelogin', 'lti_ltiversion', 'neq', LTI_VERSION_1P3);
 
             $mform->addElement(
@@ -153,7 +153,7 @@ class edit_types extends moodleform {
                 ['rows' => 3, 'cols' => 60]
             );
             $mform->setType('lti_redirectionuris', PARAM_TEXT);
-            $mform->addHelpButton('lti_redirectionuris', 'redirectionuris', 'lti');
+            $mform->addHelpButton('lti_redirectionuris', 'redirectionuris', 'core_ltix');
             $mform->hideIf('lti_redirectionuris', 'lti_ltiversion', 'neq', LTI_VERSION_1P3);
             $mform->setForceLtr('lti_redirectionuris');
         }
@@ -161,14 +161,14 @@ class edit_types extends moodleform {
         if ($istool) {
             $mform->addElement('textarea', 'lti_parameters', get_string('parameter', 'core_ltix'), ['rows' => 4, 'cols' => 60]);
             $mform->setType('lti_parameters', PARAM_TEXT);
-            $mform->addHelpButton('lti_parameters', 'parameter', 'lti');
+            $mform->addHelpButton('lti_parameters', 'parameter', 'core_ltix');
             $mform->disabledIf('lti_parameters', null);
             $mform->setForceLtr('lti_parameters');
         }
 
         $mform->addElement('textarea', 'lti_customparameters', get_string('custom', 'core_ltix'), ['rows' => 4, 'cols' => 60]);
         $mform->setType('lti_customparameters', PARAM_TEXT);
-        $mform->addHelpButton('lti_customparameters', 'custom', 'lti');
+        $mform->addHelpButton('lti_customparameters', 'custom', 'core_ltix');
         $mform->setForceLtr('lti_customparameters');
 
         if (!empty($this->_customdata->isadmin)) {
@@ -186,8 +186,8 @@ class edit_types extends moodleform {
                 } else {
                     $stringname = 'show_in_course_lti1';
                 }
-                $mform->addElement('select', 'lti_coursevisible', get_string($stringname, 'lti'), $options);
-                $mform->addHelpButton('lti_coursevisible', $stringname, 'lti');
+                $mform->addElement('select', 'lti_coursevisible', get_string($stringname, 'core_ltix'), $options);
+                $mform->addHelpButton('lti_coursevisible', $stringname, 'core_ltix');
                 $mform->setDefault('lti_coursevisible', '1');
             }
         } else {
@@ -206,11 +206,11 @@ class edit_types extends moodleform {
 
         $mform->addElement('select', 'lti_launchcontainer', get_string('default_launch_container', 'core_ltix'), $launchoptions);
         $mform->setDefault('lti_launchcontainer', LTI_LAUNCH_CONTAINER_EMBED_NO_BLOCKS);
-        $mform->addHelpButton('lti_launchcontainer', 'default_launch_container', 'lti');
+        $mform->addHelpButton('lti_launchcontainer', 'default_launch_container', 'core_ltix');
         $mform->setType('lti_launchcontainer', PARAM_INT);
 
         $mform->addElement('advcheckbox', 'lti_contentitem', get_string('contentitem_deeplinking', 'core_ltix'));
-        $mform->addHelpButton('lti_contentitem', 'contentitem_deeplinking', 'lti');
+        $mform->addHelpButton('lti_contentitem', 'contentitem_deeplinking', 'core_ltix');
         if ($istool) {
             $mform->disabledIf('lti_contentitem', null);
         }
@@ -222,7 +222,7 @@ class edit_types extends moodleform {
             ['size' => '64']
         );
         $mform->setType('lti_toolurl_ContentItemSelectionRequest', PARAM_URL);
-        $mform->addHelpButton('lti_toolurl_ContentItemSelectionRequest', 'toolurl_contentitemselectionrequest', 'lti');
+        $mform->addHelpButton('lti_toolurl_ContentItemSelectionRequest', 'toolurl_contentitemselectionrequest', 'core_ltix');
         $mform->disabledIf('lti_toolurl_ContentItemSelectionRequest', 'lti_contentitem', 'notchecked');
         if ($istool) {
             $mform->disabledIf('lti_toolurl__ContentItemSelectionRequest', null);
@@ -234,17 +234,17 @@ class edit_types extends moodleform {
         $mform->addElement('text', 'lti_icon', get_string('icon_url', 'core_ltix'), ['size' => '64']);
         $mform->setType('lti_icon', PARAM_URL);
         $mform->setAdvanced('lti_icon');
-        $mform->addHelpButton('lti_icon', 'icon_url', 'lti');
+        $mform->addHelpButton('lti_icon', 'icon_url', 'core_ltix');
 
         $mform->addElement('text', 'lti_secureicon', get_string('secure_icon_url', 'core_ltix'), ['size' => '64']);
         $mform->setType('lti_secureicon', PARAM_URL);
         $mform->setAdvanced('lti_secureicon');
-        $mform->addHelpButton('lti_secureicon', 'secure_icon_url', 'lti');
+        $mform->addHelpButton('lti_secureicon', 'secure_icon_url', 'core_ltix');
 
         // Restrict to course categories.
         if (empty($this->_customdata->iscoursetool) || !$this->_customdata->iscoursetool) {
             $mform->addElement('header', 'coursecategory', get_string('restricttocategory', 'core_ltix'));
-            $mform->addHelpButton('coursecategory', 'restricttocategory', 'lti');
+            $mform->addHelpButton('coursecategory', 'restricttocategory', 'core_ltix');
             $records = $DB->get_records('course_categories', [], 'sortorder, id', 'id,parent,name');
             // Convert array of objects to two dimentional array.
             $tree = $this->lti_build_category_tree(array_map(fn($record) => (array)$record, $records));
@@ -269,12 +269,12 @@ class edit_types extends moodleform {
             $mform->addElement('select', 'lti_sendname', get_string('share_name_admin', 'core_ltix'), $options);
             $mform->setType('lti_sendname', PARAM_INT);
             $mform->setDefault('lti_sendname', '0');
-            $mform->addHelpButton('lti_sendname', 'share_name_admin', 'lti');
+            $mform->addHelpButton('lti_sendname', 'share_name_admin', 'core_ltix');
 
             $mform->addElement('select', 'lti_sendemailaddr', get_string('share_email_admin', 'core_ltix'), $options);
             $mform->setType('lti_sendemailaddr', PARAM_INT);
             $mform->setDefault('lti_sendemailaddr', '0');
-            $mform->addHelpButton('lti_sendemailaddr', 'share_email_admin', 'lti');
+            $mform->addHelpButton('lti_sendemailaddr', 'share_email_admin', 'core_ltix');
 
             // LTI Extensions.
 
@@ -287,7 +287,7 @@ class edit_types extends moodleform {
             $mform->addElement('select', 'lti_acceptgrades', get_string('accept_grades_admin', 'core_ltix'), $gradeoptions);
             $mform->setType('lti_acceptgrades', PARAM_INT);
             $mform->setDefault('lti_acceptgrades', '2');
-            $mform->addHelpButton('lti_acceptgrades', 'accept_grades_admin', 'lti');
+            $mform->addHelpButton('lti_acceptgrades', 'accept_grades_admin', 'core_ltix');
 
             $mform->addElement('checkbox', 'lti_forcessl', get_string('force_ssl', 'core_ltix'));
             $mform->setType('lti_forcessl', PARAM_BOOL);
@@ -301,7 +301,7 @@ class edit_types extends moodleform {
             } else {
                 $mform->setDefault('lti_forcessl', '0');
             }
-            $mform->addHelpButton('lti_forcessl', 'force_ssl', 'lti');
+            $mform->addHelpButton('lti_forcessl', 'force_ssl', 'core_ltix');
 
             if (!empty($this->_customdata->isadmin)) {
                 // Add setup parameters fieldset.
@@ -320,15 +320,15 @@ class edit_types extends moodleform {
                 );
                 $mform->setType('lti_organizationid_default', PARAM_TEXT);
                 $mform->setDefault('lti_organizationid_default', LTI_DEFAULT_ORGID_SITEID);
-                $mform->addHelpButton('lti_organizationid_default', 'organizationid_default', 'lti');
+                $mform->addHelpButton('lti_organizationid_default', 'organizationid_default', 'core_ltix');
 
                 $mform->addElement('text', 'lti_organizationid', get_string('organizationidguid', 'core_ltix'));
                 $mform->setType('lti_organizationid', PARAM_TEXT);
-                $mform->addHelpButton('lti_organizationid', 'organizationidguid', 'lti');
+                $mform->addHelpButton('lti_organizationid', 'organizationidguid', 'core_ltix');
 
                 $mform->addElement('text', 'lti_organizationurl', get_string('organizationurl', 'core_ltix'));
                 $mform->setType('lti_organizationurl', PARAM_URL);
-                $mform->addHelpButton('lti_organizationurl', 'organizationurl', 'lti');
+                $mform->addHelpButton('lti_organizationurl', 'organizationurl', 'core_ltix');
             }
         }
 
