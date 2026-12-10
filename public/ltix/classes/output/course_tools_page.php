@@ -27,7 +27,6 @@ use core_ltix\reportbuilder\local\systemreports\course_external_tools_list;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class course_tools_page implements \renderable {
-
     /** @var course_external_tools_list the course tools system report instance. */
     protected course_external_tools_list $coursetoolsreport;
 
