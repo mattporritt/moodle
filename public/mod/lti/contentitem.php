@@ -55,7 +55,7 @@ $returnurlparams = [
     'id' => $id,
     'sesskey' => sesskey()
 ];
-$returnurl = new \moodle_url('/mod/lti/contentitem_return.php', $returnurlparams);
+$returnurl = new \moodle_url('/ltix/contentitem_return.php', $returnurlparams);
 
 // Prepare the request.
 $request = \core_ltix\helper::build_content_item_selection_request($id, $course, $returnurl, $title, $text, [], []);
