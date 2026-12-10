@@ -2520,7 +2520,7 @@ class helper {
 
         // Add the return URL.
         $returnurlparams = ['id' => $toolproxy->id, 'sesskey' => sesskey()];
-        $url = new \moodle_url('/mod/lti/externalregistrationreturn.php', $returnurlparams);
+        $url = new \moodle_url('/ltix/externalregistrationreturn.php', $returnurlparams);
         $returnurl = $url->out(false);
 
         $requestparams['launch_presentation_return_url'] = $returnurl;
@@ -3097,7 +3097,7 @@ class helper {
                 $delete = get_string('delete', 'core_ltix');
 
                 if (empty($type->toolproxyid)) {
-                    $baseurl = new \moodle_url('/mod/lti/typessettings.php', [
+                    $baseurl = new \moodle_url('/ltix/typessettings.php', [
                             'action' => 'accept',
                             'id' => $type->id,
                             'sesskey' => sesskey(),
@@ -3105,7 +3105,7 @@ class helper {
                         ]);
                     $ref = $type->baseurl;
                 } else {
-                    $baseurl = new \moodle_url('/mod/lti/toolssettings.php', [
+                    $baseurl = new \moodle_url('/ltix/toolssettings.php', [
                             'action' => 'accept',
                             'id' => $type->id,
                             'sesskey' => sesskey(),
@@ -3213,14 +3213,14 @@ class helper {
                 $update = get_string('update', 'core_ltix');
                 $delete = get_string('delete', 'core_ltix');
 
-                $baseurl = new \moodle_url('/mod/lti/registersettings.php', [
+                $baseurl = new \moodle_url('/ltix/registersettings.php', [
                         'action' => 'accept',
                         'id' => $toolproxy->id,
                         'sesskey' => sesskey(),
                         'tab' => $id,
                     ]);
 
-                $registerurl = new \moodle_url('/mod/lti/register.php', [
+                $registerurl = new \moodle_url('/ltix/register.php', [
                         'id' => $toolproxy->id,
                         'sesskey' => sesskey(),
                         'tab' => 'tool_proxy',
@@ -3908,7 +3908,7 @@ class helper {
      */
     public static function get_tool_type_edit_url(stdClass $type) {
         $url = new moodle_url(
-            '/mod/lti/typessettings.php',
+            '/ltix/typessettings.php',
             ['action' => 'update', 'id' => $type->id, 'sesskey' => sesskey(), 'returnto' => 'toolconfigure']
         );
         return $url->out();
@@ -3923,7 +3923,7 @@ class helper {
      */
     public static function get_tool_proxy_edit_url(stdClass $proxy) {
         $url = new moodle_url(
-            '/mod/lti/registersettings.php',
+            '/ltix/registersettings.php',
             ['action' => 'update', 'id' => $proxy->id, 'sesskey' => sesskey(), 'returnto' => 'toolconfigure']
         );
         return $url->out();
