@@ -66,7 +66,7 @@ final class capability_matrix_test extends \advanced_testcase {
                 ['moodle/course:manageactivities', self::lti_capability('addcoursetool')],
             ],
             'coursetooledit.php' => [self::lti_page_path('coursetooledit.php'), [self::lti_capability('addcoursetool')]],
-            'coursetools.php' => [self::lti_page_path('coursetools.php'), [self::lti_capability('addpreconfiguredinstance')]],
+            'coursetools.php' => [self::lti_page_path('coursetools.php'), [self::lti_capability('viewcoursetools')]],
             'request_tool.php' => [self::lti_page_path('request_tool.php'), [self::lti_capability('requesttooladd')]],
         ];
     }

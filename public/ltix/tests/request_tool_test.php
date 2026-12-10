@@ -14,12 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace mod_lti;
+namespace core_ltix;
 
 /**
  * Tests for request_tool.php.
  *
- * @package    mod_lti
+ * @package    core_ltix
  * @category   test
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -47,15 +47,11 @@ final class request_tool_test extends \advanced_testcase {
 
         $_GET['instanceid'] = $lti->id;
         $_GET['sesskey'] = sesskey();
-        // The script includes config.php with a path relative to its own directory.
-        $cwd = getcwd();
-        chdir($CFG->dirroot . '/mod/lti');
         ob_start();
         try {
-            require($CFG->dirroot . '/mod/lti/request_tool.php');
+            require($CFG->dirroot . '/ltix/request_tool.php');
         } finally {
             $output = ob_get_clean();
-            chdir($cwd);
         }
         return $output;
     }
@@ -70,7 +66,7 @@ final class request_tool_test extends \advanced_testcase {
         $before = $DB->count_records('lti_types');
         $output = $this->request_tool('');
 
-        $this->assertStringContainsString(get_string('lti_tool_request_nourl', 'lti'), $output);
+        $this->assertStringContainsString(get_string('lti_tool_request_nourl', 'core_ltix'), $output);
         $this->assertSame($before, $DB->count_records('lti_types'));
     }
 
@@ -84,7 +80,7 @@ final class request_tool_test extends \advanced_testcase {
         $before = $DB->count_records('lti_types');
         $output = $this->request_tool("  \t ");
 
-        $this->assertStringContainsString(get_string('lti_tool_request_nourl', 'lti'), $output);
+        $this->assertStringContainsString(get_string('lti_tool_request_nourl', 'core_ltix'), $output);
         $this->assertSame($before, $DB->count_records('lti_types'));
     }
 
@@ -97,7 +93,7 @@ final class request_tool_test extends \advanced_testcase {
 
         $output = $this->request_tool('https://unmatched.example.com/launch');
 
-        $this->assertStringContainsString(get_string('lti_tool_request_added', 'lti'), $output);
+        $this->assertStringContainsString(get_string('lti_tool_request_added', 'core_ltix'), $output);
         $types = $DB->get_records('lti_types');
         $this->assertCount(1, $types);
         $type = reset($types);
@@ -115,7 +111,7 @@ final class request_tool_test extends \advanced_testcase {
         $this->request_tool('https://unmatched.example.com/launch');
         $output = $this->request_tool('https://unmatched.example.com/other');
 
-        $this->assertStringContainsString(get_string('lti_tool_request_existing', 'lti'), $output);
+        $this->assertStringContainsString(get_string('lti_tool_request_existing', 'core_ltix'), $output);
         $this->assertEquals(1, $DB->count_records('lti_types'));
     }
 }
