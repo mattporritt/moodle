@@ -271,14 +271,15 @@ trait characterisation_trait {
     }
 
     /**
-     * The scripts at the old URLs of the endpoints that moved to core_ltix. Each runs the core_ltix script in place.
+     * The scripts at the old URLs of the pages and endpoints that moved to core_ltix. Each runs the core_ltix script in place.
      *
      * @return string[]
      */
     protected function lti_deprecated_endpoint_scripts(): array {
         return [
             'mod/lti/auth.php', 'mod/lti/certs.php', 'mod/lti/token.php', 'mod/lti/openid-configuration.php',
-            'mod/lti/openid-registration.php', 'mod/lti/contentitem_return.php',
+            'mod/lti/openid-registration.php', 'mod/lti/contentitem_return.php', 'mod/lti/coursetools.php',
+            'mod/lti/coursetooledit.php', 'mod/lti/return.php', 'mod/lti/request_tool.php',
         ];
     }
 
@@ -650,17 +651,21 @@ trait characterisation_trait {
      * @return string the path from the code root, with a leading slash.
      */
     protected static function lti_page_path(string $script): string {
-        return "/mod/lti/{$script}";
+        // Only contentitem.php stays in mod_lti.
+        $component = $script === 'contentitem.php' ? 'mod/lti' : 'ltix';
+        return "/{$component}/{$script}";
     }
 
     /**
-     * A tool management capability.
+     * A capability of the LTI code.
      *
      * @param string $name the capability name without the component, e.g. 'addcoursetool'.
      * @return string the capability.
      */
     protected static function lti_capability(string $name): string {
-        return "mod/lti:{$name}";
+        // The activity capabilities stay in mod_lti. The tool capabilities are in core.
+        $component = in_array($name, ['view', 'addpreconfiguredinstance'], true) ? 'mod/lti' : 'moodle/ltix';
+        return "{$component}:{$name}";
     }
 
     /**
@@ -670,6 +675,6 @@ trait characterisation_trait {
      * @return string the string.
      */
     protected static function lti_string(string $identifier): string {
-        return get_string($identifier, 'mod_lti');
+        return get_string($identifier, 'core_ltix');
     }
 }

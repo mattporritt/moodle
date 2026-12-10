@@ -17,61 +17,15 @@
 /**
  * Submits a request to administrators to add a tool configuration for the requested site.
  *
- * @package mod_lti
+ * This script is kept so links to the old URL keep working. It runs the core_ltix script in place, with no redirect.
+ *
+ * @package    mod_lti
  * @copyright  Copyright (c) 2011 Moodlerooms Inc. (http://www.moodlerooms.com)
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @author     Chris Scribner
+ * @deprecated since Moodle 6.0 MDL-90832 Use /ltix/request_tool.php instead.
  */
 
-require_once('../../config.php');
-require_once($CFG->dirroot.'/mod/lti/lib.php');
-require_once($CFG->dirroot.'/mod/lti/locallib.php');
-require_once($CFG->dirroot . '/ltix/constants.php');
-
-$instanceid = required_param('instanceid', PARAM_INT);
-
-$lti = $DB->get_record('lti', array('id' => $instanceid));
-$course = $DB->get_record('course', array('id' => $lti->course));
-$cm = get_coursemodule_from_instance('lti', $lti->id, $lti->course, false, MUST_EXIST);
-$context = context_module::instance($cm->id);
-
-require_login($course);
-
-require_sesskey();
-
-require_capability('moodle/ltix:requesttooladd', context_course::instance($lti->course));
-
-// A blank or whitespace-only tool URL has no domain to request a tool for.
-$baseurl = trim((string) \core_ltix\helper::get_domain_from_url($lti->toolurl));
-
-$url = new moodle_url('/mod/lti/request_tool.php', array('instanceid' => $instanceid));
-$PAGE->set_url($url);
-
-$pagetitle = strip_tags($course->shortname);
-$PAGE->set_title($pagetitle);
-$PAGE->set_heading($course->fullname);
-
-$PAGE->set_pagelayout('incourse');
-
-echo $OUTPUT->header();
-echo $OUTPUT->heading(format_string($lti->name, true, array('context' => $context)));
-
-if (empty($baseurl)) {
-    // The activity does not specify a tool URL, so there is nothing to request a tool for.
-    echo $OUTPUT->notification(get_string('lti_tool_request_nourl', 'lti'), \core\output\notification::NOTIFY_ERROR);
-} else if (!\core_ltix\helper::get_tool_by_url_match($lti->toolurl, $lti->course, LTI_TOOL_STATE_ANY)) {
-    // There are no tools (active, pending, or rejected) for the launch URL. Create a new pending tool.
-    $tooltype = new stdClass();
-    $toolconfig = new stdClass();
-
-    $toolconfig->lti_toolurl = $baseurl;
-    $toolconfig->lti_typename = $toolconfig->lti_toolurl;
-
-    \core_ltix\helper::add_type($tooltype, $toolconfig);
-
-    echo get_string('lti_tool_request_added', 'lti');
-} else {
-    echo get_string('lti_tool_request_existing', 'lti');
-}
-
-echo $OUTPUT->footer();
+// The core_ltix script loads config.php.
+// phpcs:ignore moodle.Files.MoodleInternal.MoodleInternalGlobalState
+require(__DIR__ . '/../../ltix/request_tool.php');

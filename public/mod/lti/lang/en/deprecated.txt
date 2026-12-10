@@ -147,3 +147,10 @@ coursetooldeleted,mod_lti
 deletecoursetool,mod_lti
 deletecoursetoolconfirm,mod_lti
 deletecoursetoolwithusageconfirm,mod_lti
+lti_launch_error,mod_lti
+lti_launch_error_tool_request,mod_lti
+lti_launch_error_unsigned_help,mod_lti
+lti_tool_request_added,mod_lti
+lti_tool_request_existing,mod_lti
+lti_tool_request_nourl,mod_lti
+return_to_course,mod_lti
