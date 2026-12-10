@@ -32,8 +32,8 @@ $instanceid = required_param('instanceid', PARAM_INT);
 $url = new moodle_url('/ltix/request_tool.php', ['instanceid' => $instanceid]);
 $PAGE->set_url($url);
 
-$lti = $DB->get_record('lti', array('id' => $instanceid));
-$course = $DB->get_record('course', array('id' => $lti->course));
+$lti = $DB->get_record('lti', ['id' => $instanceid]);
+$course = $DB->get_record('course', ['id' => $lti->course]);
 $cm = get_coursemodule_from_instance('lti', $lti->id, $lti->course, false, MUST_EXIST);
 $context = context_module::instance($cm->id);
 
@@ -53,7 +53,7 @@ $PAGE->set_heading($course->fullname);
 $PAGE->set_pagelayout('incourse');
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(format_string($lti->name, true, array('context' => $context)));
+echo $OUTPUT->heading(format_string($lti->name, true, ['context' => $context]));
 
 if (empty($baseurl)) {
     // The activity does not specify a tool URL, so there is nothing to request a tool for.

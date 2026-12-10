@@ -35,11 +35,11 @@ $unsigned = optional_param('unsigned', '0', PARAM_INT);
 
 $launchcontainer = optional_param('launch_container', LTI_LAUNCH_CONTAINER_WINDOW, PARAM_INT);
 
-$course = $DB->get_record('course', array('id' => $courseid), '*', MUST_EXIST);
+$course = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
 $lti = null;
 $context = null;
 if (!empty($instanceid)) {
-    $lti = $DB->get_record('lti', array('id' => $instanceid), '*', MUST_EXIST);
+    $lti = $DB->get_record('lti', ['id' => $instanceid], '*', MUST_EXIST);
     $cm = get_coursemodule_from_instance('lti', $lti->id, $lti->course, false, MUST_EXIST);
     $context = context_module::instance($cm->id);
 }
@@ -64,8 +64,8 @@ if (!empty($errormsg) || !empty($msg)) {
     }
 
     echo $OUTPUT->header();
-    if (!empty($lti) and !empty($context)) {
-        echo $OUTPUT->heading(format_string($lti->name, true, array('context' => $context)));
+    if (!empty($lti) && !empty($context)) {
+        echo $OUTPUT->heading(format_string($lti->name, true, ['context' => $context]));
     }
 }
 
@@ -75,7 +75,6 @@ if (!empty($errormsg)) {
     p($errormsg);
 
     if ($unsigned == 1) {
-
         $contextcourse = context_course::instance($courseid);
         echo '<br /><br />';
         $links = new stdClass();
@@ -88,7 +87,7 @@ if (!empty($errormsg)) {
         }
 
         if (!empty($lti) && has_capability('moodle/ltix:requesttooladd', $contextcourse)) {
-            $adminrequesturl = new moodle_url('/ltix/request_tool.php', array('instanceid' => $lti->id, 'sesskey' => sesskey()));
+            $adminrequesturl = new moodle_url('/ltix/request_tool.php', ['instanceid' => $lti->id, 'sesskey' => sesskey()]);
             $links->admin_request_url = $adminrequesturl->out(false);
 
             echo get_string('lti_launch_error_tool_request', 'core_ltix', $links);
@@ -97,13 +96,11 @@ if (!empty($errormsg)) {
 
     echo $OUTPUT->footer();
 } else if (!empty($msg)) {
-
     p($msg);
 
     echo $OUTPUT->footer();
-
 } else {
-    $courseurl = new moodle_url('/course/view.php', array('id' => $courseid));
+    $courseurl = new moodle_url('/course/view.php', ['id' => $courseid]);
     $url = $courseurl->out();
 
     // Avoid frame-in-frame action.
@@ -124,7 +121,7 @@ if (!empty($errormsg)) {
             </script>
         ";
 
-        $clickhere = get_string('return_to_course', 'core_ltix', (object)array('link' => $url));
+        $clickhere = get_string('return_to_course', 'core_ltix', (object)['link' => $url]);
 
         $noscript = "
             <noscript>
