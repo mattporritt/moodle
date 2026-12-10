@@ -3403,14 +3403,14 @@ $functions = array(
         'classname'     => 'core_ltix\external\delete_course_tool_type',
         'description'   => 'Delete a course tool type',
         'type'          => 'write',
-        'capabilities'  => 'mod/lti:addcoursetool',
+        'capabilities'  => 'moodle/ltix:addcoursetool',
         'ajax'          => true,
     ],
     'core_ltix_toggle_showinactivitychooser' => [
         'classname'     => 'core_ltix\external\toggle_showinactivitychooser',
         'description'   => 'Toggle showinactivitychooser for a tool type in a course',
         'type'          => 'write',
-        'capabilities'  => 'mod/lti:addcoursetool',
+        'capabilities'  => 'moodle/ltix:addcoursetool',
         'ajax'          => true,
     ],
     'core_ltix_is_cartridge' => [

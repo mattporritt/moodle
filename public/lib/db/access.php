@@ -2860,4 +2860,65 @@ $capabilities = array(
             'manager' => CAP_ALLOW,
         ],
     ],
+
+    // The ability to create or edit tool configurations for particular courses.
+    'moodle/ltix:addcoursetool' => [
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_COURSE,
+        'clonepermissionsfrom' => 'mod/lti:addcoursetool',
+        'archetypes' => [
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+
+    // When the user arrives at the external tool, if they have this capability
+    // in Moodle, then they are given the Instructor role in the remote system,
+    // otherwise they are given Learner. See the \core_ltix\helper::get_ims_role function.
+    'moodle/ltix:manage' => [
+        'riskbitmask' => RISK_PERSONAL, // A bit of a guess, but seems likely.
+
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_MODULE,
+        'clonepermissionsfrom' => 'mod/lti:manage',
+        'archetypes' => [
+            'teacher' => CAP_ALLOW,
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+
+    // When the user arrives at the external tool, if they have this capability
+    // in Moodle, then they are given the Administrator role in the remote system,
+    // otherwise they are given Learner. See the \core_ltix\helper::get_ims_role function.
+    'moodle/ltix:admin' => [
+        'riskbitmask' => RISK_PERSONAL, // A bit of a guess, but seems likely.
+
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_MODULE,
+        'clonepermissionsfrom' => 'mod/lti:admin',
+    ],
+
+    // Controls users ability to view the course tools.
+    'moodle/ltix:viewcoursetools' => [
+        'captype' => 'read',
+        'contextlevel' => CONTEXT_COURSE,
+        'clonepermissionsfrom' => 'mod/lti:addpreconfiguredinstance',
+        'archetypes' => [
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+
+    // The ability to request the administrator to configure a particular
+    // External tool globally.
+    'moodle/ltix:requesttooladd' => [
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_COURSE,
+        'clonepermissionsfrom' => 'mod/lti:requesttooladd',
+        'archetypes' => [
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+    ],
 );

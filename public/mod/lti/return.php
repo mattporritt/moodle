@@ -82,14 +82,14 @@ if (!empty($errormsg)) {
         echo '<br /><br />';
         $links = new stdClass();
 
-        if (has_capability('mod/lti:addcoursetool', $contextcourse)) {
+        if (has_capability('moodle/ltix:addcoursetool', $contextcourse)) {
             $coursetooleditor = new moodle_url('mod/lti/coursetools.php', ['id' => $courseid]);
             $links->course_tool_editor = $coursetooleditor->out(false);
 
             echo get_string('lti_launch_error_unsigned_help', 'lti', $links);
         }
 
-        if (!empty($lti) && has_capability('mod/lti:requesttooladd', $contextcourse)) {
+        if (!empty($lti) && has_capability('moodle/ltix:requesttooladd', $contextcourse)) {
             $adminrequesturl = new moodle_url('/mod/lti/request_tool.php', array('instanceid' => $lti->id, 'sesskey' => sesskey()));
             $links->admin_request_url = $adminrequesturl->out(false);
 

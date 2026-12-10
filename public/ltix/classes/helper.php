@@ -1357,7 +1357,7 @@ class helper {
     ): bool {
         global $DB;
 
-        require_capability('mod/lti:addcoursetool', $context);
+        require_capability('moodle/ltix:addcoursetool', $context);
 
         $ltitype = self::get_type($tooltypeid);
         if ($ltitype && ($ltitype->coursevisible != LTI_COURSEVISIBLE_NO)) {
@@ -3256,14 +3256,14 @@ class helper {
         } else {
             $context = \context_module::instance($cmid);
 
-            if (has_capability('mod/lti:manage', $context)) {
+            if (has_capability('moodle/ltix:manage', $context)) {
                 array_push($roles, 'Instructor');
             } else {
                 array_push($roles, 'Learner');
             }
         }
 
-        if (!is_role_switched($courseid) && (is_siteadmin($user)) || has_capability('mod/lti:admin', $context)) {
+        if (!is_role_switched($courseid) && (is_siteadmin($user)) || has_capability('moodle/ltix:admin', $context)) {
             // Make sure admins do not have the Learner role, then set admin role.
             $roles = array_diff($roles, ['Learner']);
             if (!$islti2) {
@@ -4209,7 +4209,7 @@ class helper {
                 require_login($course);
                 $context = context_course::instance($courseid);
                 require_capability('moodle/course:manageactivities', $context);
-                require_capability('mod/lti:addcoursetool', $context);
+                require_capability('moodle/ltix:addcoursetool', $context);
                 // Set the return URL. We send the launch container along to help us avoid frames-within-frames when the
                 // user returns.
                 $returnurlparams = [
