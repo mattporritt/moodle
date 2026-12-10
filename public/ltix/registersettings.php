@@ -26,10 +26,10 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-require_once('../config.php');
-require_once($CFG->libdir.'/adminlib.php');
-require_once($CFG->dirroot.'/ltix/constants.php');
-require_once($CFG->dirroot.'/ltix/classes/form/register_form.php');
+require_once(__DIR__ . '/../config.php');
+require_once($CFG->libdir . '/adminlib.php');
+require_once($CFG->dirroot . '/ltix/constants.php');
+require_once($CFG->dirroot . '/ltix/classes/form/register_form.php');
 
 $action       = optional_param('action', null, PARAM_ALPHANUMEXT);
 $id           = optional_param('id', null, PARAM_INT);
@@ -55,7 +55,7 @@ $PAGE->set_url($pageurl);
 
 admin_externalpage_setup('ltixtoolproxies');
 
-$redirect = new moodle_url('/ltix/toolproxies.php', array('tab' => $tab));
+$redirect = new moodle_url('/ltix/toolproxies.php', ['tab' => $tab]);
 $redirect = $redirect->out();
 if (!empty($returnurl)) {
     $redirect = $returnurl;
@@ -68,7 +68,7 @@ if ($action == 'delete') {
     redirect($redirect);
 }
 
-$data = array();
+$data = [];
 if ($isupdate) {
     $data['isupdate'] = true;
 }

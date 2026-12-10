@@ -23,11 +23,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-require_once("../config.php");
+require_once(__DIR__ . '/../config.php');
 
 $id = required_param('id', PARAM_INT); // Tool Proxy ID.
 
-$toolproxy = $DB->get_record('lti_tool_proxies', array('id' => $id), '*', MUST_EXIST);
+$toolproxy = $DB->get_record('lti_tool_proxies', ['id' => $id], '*', MUST_EXIST);
 
 require_login(0, false);
 require_sesskey();

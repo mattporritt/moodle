@@ -49,9 +49,9 @@
  */
 
 
-require_once('../config.php');
-require_once($CFG->libdir.'/adminlib.php');
-require_once($CFG->dirroot.'/ltix/constants.php');
+require_once(__DIR__ . '/../config.php');
+require_once($CFG->libdir . '/adminlib.php');
+require_once($CFG->dirroot . '/ltix/constants.php');
 
 $action       = optional_param('action', null, PARAM_ALPHANUMEXT);
 $id           = optional_param('id', null, PARAM_INT);
@@ -72,7 +72,7 @@ if (!empty($id)) {
     $type = \core_ltix\helper::get_type_type_config($id);
     if (!empty($type->toolproxyid)) {
         $sesskey = required_param('sesskey', PARAM_RAW);
-        $params = array('action' => $action, 'id' => $id, 'sesskey' => $sesskey, 'tab' => $tab);
+        $params = ['action' => $action, 'id' => $id, 'sesskey' => $sesskey, 'tab' => $tab];
         if (!empty($returnto)) {
             $params['returnto'] = $returnto;
         }
@@ -80,8 +80,14 @@ if (!empty($id)) {
         redirect($redirect);
     }
     $type->lti_coursecategories = '';
-    if ($records = $DB->get_fieldset_select('lti_types_categories', 'categoryid', 'typeid = :typeid',
-            ['typeid' => $id])) {
+    if (
+        $records = $DB->get_fieldset_select(
+            'lti_types_categories',
+            'categoryid',
+            'typeid = :typeid',
+            ['typeid' => $id]
+        )
+    ) {
         $type->lti_coursecategories = implode(',', $records);
     }
 } else {
@@ -135,7 +141,7 @@ $form = new \core_ltix\form\edit_types(
         'id' => $id,
         'clientid' => $type->lti_clientid,
         'coursecategories' => $type->lti_coursecategories,
-        'iscoursetool' => !empty($id) && $type->course !== get_site()->id
+        'iscoursetool' => !empty($id) && $type->course !== get_site()->id,
     ]
 );
 
