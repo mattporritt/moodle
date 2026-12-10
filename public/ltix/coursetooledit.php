@@ -57,10 +57,8 @@ $PAGE->add_body_class('limitedwidth');
 
 $form = new \core_ltix\form\edit_types($url, (object) ['id' => $typeid, 'clientid' => $type->lti_clientid, 'iscoursetool' => true]);
 if ($form->is_cancelled()) {
-
     redirect(new moodle_url('/ltix/coursetools.php', ['id' => $courseid]));
 } else if ($data = $form->get_data()) {
-
     require_sesskey();
 
     if (!empty($data->typeid)) {
