@@ -274,6 +274,7 @@ $string['showinactivitychooser'] = 'Show in activity chooser';
 $string['sitehost'] = 'Site hostname';
 $string['siteid'] = 'Site ID';
 $string['successfullycreatedtooltype'] = 'Successfully created new tool!';
+$string['successfullyfetchedtoolconfigurationfromcontent'] = 'Successfully fetched tool configuration from the selected content.';
 $string['tool_settings'] = 'Tool settings';
 $string['tooldescription'] = 'Tool description';
 $string['tooldescription_help'] = 'The description of the tool that will be displayed to teachers in the activity list.

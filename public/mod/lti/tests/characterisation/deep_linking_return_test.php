@@ -145,7 +145,7 @@ final class deep_linking_return_test extends \advanced_testcase {
         global $PAGE;
         $this->assertNull($thrown, $thrown ? $thrown->getMessage() : '');
         $javascript = $PAGE->requires->get_end_code();
-        $this->assertMatchesRegularExpression('/mod_lti\/contentitem_return|ltix\/contentitem_return/', $javascript);
+        $this->assertMatchesRegularExpression('/core_ltix\/contentitem_return/', $javascript);
         $call = '/amd\.init\((.*?)\); M\.util\.js_complete\(\'[a-z_]+\/contentitem_return\'\)/s';
         $this->assertSame(1, preg_match($call, $javascript, $matches), 'The form is handed no content');
         return json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR);

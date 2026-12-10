@@ -44,8 +44,8 @@ if (!empty($_POST["repost"])) {
     unset($_POST["repost"]);
 } else if (!isloggedin()) {
     header_remove("Set-Cookie");
-    $output = $PAGE->get_renderer('mod_lti');
-    $page = new \mod_lti\output\repost_crosssite_page($_SERVER['REQUEST_URI'], $_POST);
+    $output = $PAGE->get_renderer('core_ltix');
+    $page = new \core_ltix\output\repost_crosssite_page($_SERVER['REQUEST_URI'], $_POST);
     echo $output->header();
     echo $output->render($page);
     echo $output->footer();
@@ -95,7 +95,7 @@ if (empty($errormsg) && !empty($items)) {
 echo $OUTPUT->header();
 
 // Call JS module to redirect the user to the course page or close the dialogue on error/cancel.
-$PAGE->requires->js_call_amd('mod_lti/contentitem_return', 'init', [$returndata]);
+$PAGE->requires->js_call_amd('core_ltix/contentitem_return', 'init', [$returndata]);
 
 echo $OUTPUT->footer();
 
@@ -106,7 +106,7 @@ if ($errormsg) {
 } else if (!empty($returndata)) {
     // Means success.
     if (!$msg) {
-        $msg = get_string('successfullyfetchedtoolconfigurationfromcontent', 'lti');
+        $msg = get_string('successfullyfetchedtoolconfigurationfromcontent', 'core_ltix');
     }
     \core\notification::success($msg);
 }

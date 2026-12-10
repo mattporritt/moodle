@@ -30,12 +30,17 @@ namespace mod_lti\output;
 /**
  * Render a page containing a simple form which reposts to self via JS.
  *
- * The implementation lives in \core_ltix\output\repost_crosssite_page. This class remains for the mod_lti callers
- * until the content item return page moves to core_ltix (MDL-90832).
+ * The implementation lives in \core_ltix\output\repost_crosssite_page.
  *
  * @copyright  2021 Cengage
  * @package    mod_lti
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @deprecated since Moodle 6.0 MDL-90832 Use \core_ltix\output\repost_crosssite_page instead.
  */
+#[\core\attribute\deprecated(
+    reason: 'Use \core_ltix\output\repost_crosssite_page instead',
+    since: '6.0',
+    mdl: 'MDL-90832',
+)]
 class repost_crosssite_page extends \core_ltix\output\repost_crosssite_page {
 }

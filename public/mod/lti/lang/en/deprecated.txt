@@ -154,3 +154,4 @@ lti_tool_request_added,mod_lti
 lti_tool_request_existing,mod_lti
 lti_tool_request_nourl,mod_lti
 return_to_course,mod_lti
+successfullyfetchedtoolconfigurationfromcontent,mod_lti
