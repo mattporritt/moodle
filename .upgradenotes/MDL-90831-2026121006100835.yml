@@ -1,0 +1,15 @@
+issueNumber: MDL-90831
+notes:
+  mod_lti:
+    - message: >-
+        The LTI site admin pages in mod/lti (toolconfigure.php, toolproxies.php,
+        typessettings.php, toolssettings.php, registration.php,
+        startltiadvregistration.php, registrationreturn.php,
+        externalregistrationreturn.php, register.php and registersettings.php)
+        moved to /ltix/ in core_ltix. The old URLs still work and run the new
+        pages in place. The templates and the events and tool_type AMD modules
+        that moved have deprecated stubs. The mod_lti language strings that
+        moved are deprecated, and the $CFG->mod_lti_forcessl,
+        mod_lti_institution_name and mod_lti_log_users settings are replaced by
+        ltix_forcessl, ltix_institution_name and ltix_log_users.
+      type: deprecated
