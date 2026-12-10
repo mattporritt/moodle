@@ -17,74 +17,14 @@
 /**
  * Page allowing instructors to configure course-level tools.
  *
+ * This script is kept so links to the old URL keep working. It runs the core_ltix script in place, with no redirect.
+ *
  * @package    mod_lti
  * @copyright  2023 Jake Dallimore <jrhdallimore@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @deprecated since Moodle 6.0 MDL-90832 Use /ltix/coursetooledit.php instead.
  */
 
-use core\output\notification;
-
-require_once('../../config.php');
-require_once($CFG->dirroot.'/mod/lti/lib.php');
-
-$courseid = required_param('course', PARAM_INT);
-$typeid = optional_param('typeid', null, PARAM_INT);
-
-// Permissions etc.
-require_login($courseid, false);
-require_capability('moodle/ltix:addcoursetool', context_course::instance($courseid));
-if (!empty($typeid)) {
-    $type = \core_ltix\helper::get_type_type_config($typeid);
-    if ($type->course != $courseid || $type->course == get_site()->id) {
-        throw new moodle_exception('You do not have permissions to edit this tool type.');
-    }
-} else {
-    $type = (object) ['lti_clientid' => null];
-}
-
-// Page setup.
-$url = new moodle_url('/mod/lti/coursetooledit.php', ['courseid' => $courseid]);
-$pageheading = !empty($typeid) ? get_string('courseexternaltooledit', 'mod_lti', $type->lti_typename) :
-    get_string('courseexternaltooladd', 'mod_lti');
-
-$PAGE->set_url($url);
-$PAGE->set_pagelayout('incourse');
-$PAGE->set_title($pageheading);
-$PAGE->set_secondary_active_tab('coursetools');
-$PAGE->add_body_class('limitedwidth');
-
-$form = new \core_ltix\form\edit_types($url, (object) ['id' => $typeid, 'clientid' => $type->lti_clientid, 'iscoursetool' => true]);
-if ($form->is_cancelled()) {
-
-    redirect(new moodle_url('/mod/lti/coursetools.php', ['id' => $courseid]));
-} else if ($data = $form->get_data()) {
-
-    require_sesskey();
-
-    if (!empty($data->typeid)) {
-        $type = (object) ['id' => $data->typeid];
-        \core_ltix\helper::load_type_if_cartridge($data);
-        \core_ltix\helper::update_type($type, $data);
-        $redirecturl = new moodle_url('/mod/lti/coursetools.php', ['id' => $courseid]);
-        $notice = get_string('courseexternaltooleditsuccess', 'mod_lti');
-    } else {
-        $type = (object) ['state' => LTI_TOOL_STATE_CONFIGURED, 'course' => $data->course];
-        \core_ltix\helper::load_type_if_cartridge($data);
-        \core_ltix\helper::add_type($type, $data);
-        $redirecturl = new moodle_url('/mod/lti/coursetools.php', ['id' => $courseid]);
-        $notice = get_string('courseexternaltooladdsuccess', 'mod_lti', $type->name);
-    }
-
-    redirect($redirecturl, $notice, 0, notification::NOTIFY_SUCCESS);
-}
-
-// Display the form.
-echo $OUTPUT->header();
-echo $OUTPUT->heading($pageheading);
-
-if (!empty($typeid)) {
-    $form->set_data($type);
-}
-$form->display();
-
-echo $OUTPUT->footer();
+// The core_ltix script loads config.php.
+// phpcs:ignore moodle.Files.MoodleInternal.MoodleInternalGlobalState
+require(__DIR__ . '/../../ltix/coursetooledit.php');
