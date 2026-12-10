@@ -102,4 +102,44 @@ final class lti_edit_types_form_test extends \advanced_testcase {
 
         $this->assertEquals($categoryarray, $coursecategoriesarray);
     }
+
+    /**
+     * Test the Force SSL field follows ltix_forcessl first, then the deprecated mod_lti_forcessl.
+     */
+    public function test_force_ssl_setting_precedence(): void {
+        global $CFG;
+
+        require_once($CFG->dirroot . '/ltix/tests/fixtures/test_edit_types_form.php');
+
+        $this->resetAfterTest(true);
+        $this->setAdminUser();
+
+        // Neither set: the field is editable and off.
+        $mform = (new test_edit_types_form(null))->get_quick_form();
+        $this->assertFalse($mform->isElementFrozen('lti_forcessl'));
+        $this->assertDebuggingNotCalled();
+
+        // Both set: locked on, with no deprecation notice.
+        $CFG->mod_lti_forcessl = true;
+        $CFG->ltix_forcessl = true;
+        $mform = (new test_edit_types_form(null))->get_quick_form();
+        $this->assertTrue($mform->isElementFrozen('lti_forcessl'));
+        $this->assertDebuggingNotCalled();
+
+        // Only the new setting: locked on, with no deprecation notice.
+        unset($CFG->mod_lti_forcessl);
+        $mform = (new test_edit_types_form(null))->get_quick_form();
+        $this->assertTrue($mform->isElementFrozen('lti_forcessl'));
+        $this->assertDebuggingNotCalled();
+
+        // Only the old setting: locked on, with a deprecation notice.
+        unset($CFG->ltix_forcessl);
+        $CFG->mod_lti_forcessl = true;
+        $mform = (new test_edit_types_form(null))->get_quick_form();
+        $this->assertTrue($mform->isElementFrozen('lti_forcessl'));
+        $this->assertDebuggingCalled(
+            'mod_lti_forcessl is deprecated. Please use ltix_forcessl instead.',
+            DEBUG_DEVELOPER
+        );
+    }
 }
