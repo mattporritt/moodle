@@ -3594,18 +3594,11 @@ class helper {
     public static function should_log_request($rawbody) {
         global $CFG;
 
-        if (!empty($CFG->mod_lti_log_users)) {
-            debugging('mod_lti_log_users is deprecated. Please use ltix_log_users instead.', DEBUG_DEVELOPER);
-        }
-
-        if (empty($CFG->ltix_log_users) && empty($CFG->mod_lti_log_users)) {
-            return false;
-        }
-
         $logusers = [];
         if (!empty($CFG->ltix_log_users)) {
             $logusers = explode(',', $CFG->ltix_log_users);
         } else if (!empty($CFG->mod_lti_log_users)) {
+            debugging('mod_lti_log_users is deprecated. Please use ltix_log_users instead.', DEBUG_DEVELOPER);
             $logusers = explode(',', $CFG->mod_lti_log_users);
         }
         if (empty($logusers)) {
