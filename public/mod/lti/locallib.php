@@ -2020,13 +2020,13 @@ function get_tool_type_config($type) {
     $platformid = $CFG->wwwroot;
     $clientid = $type->clientid;
     $deploymentid = $type->id;
-    $publickeyseturl = new moodle_url('/mod/lti/certs.php');
+    $publickeyseturl = new moodle_url('/ltix/certs.php');
     $publickeyseturl = $publickeyseturl->out();
 
-    $accesstokenurl = new moodle_url('/mod/lti/token.php');
+    $accesstokenurl = new moodle_url('/ltix/token.php');
     $accesstokenurl = $accesstokenurl->out();
 
-    $authrequesturl = new moodle_url('/mod/lti/auth.php');
+    $authrequesturl = new moodle_url('/ltix/auth.php');
     $authrequesturl = $authrequesturl->out();
 
     return array(

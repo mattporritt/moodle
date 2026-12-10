@@ -17,7 +17,7 @@
 /**
  * Handle the return from the Tool Provider after selecting a content item.
  *
- * @package core_ltix
+ * @package    core_ltix
  * @copyright  2015 Vital Source Technologies http://vitalsource.com
  * @author     Stephen Vickers
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
