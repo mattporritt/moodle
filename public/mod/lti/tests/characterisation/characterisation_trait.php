@@ -60,11 +60,6 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  *  - the mod_lti string component of those pages' strings => core_ltix (steps 10 and 11, with the page that shows them)
  *  - mod/lti:* tool capabilities => moodle/ltix:* (step 11, MDL-90832); mod/lti:view is unchanged
  *
- * Not behind a helper, and out of scope of MDL-90824: deep_linking_return_test accepts either name for the
- * contentitem_return JavaScript module, in a pattern that names both mod_lti/contentitem_return and
- * ltix/contentitem_return. Step 9 (MDL-90830) moves contentitem_return.php, so check there whether the module moves with
- * it and tighten the pattern in the step that moves it.
- *
  * @package    mod_lti
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later

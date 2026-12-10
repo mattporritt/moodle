@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Renderer for the LTI site administration and course tools pages.
+ * Renderer for the LTI site administration, course tools and content item return pages.
  *
  * @package    core_ltix
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
@@ -27,7 +27,7 @@ namespace core_ltix\output;
 use plugin_renderer_base;
 
 /**
- * Renderer for the LTI site administration and course tools pages.
+ * Renderer for the LTI site administration, course tools and content item return pages.
  *
  * @package    core_ltix
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
@@ -81,5 +81,16 @@ class renderer extends plugin_renderer_base {
         $headeroutput = parent::render_from_template('core_ltix/course_tools_page_header', $headercontext);
 
         return $headeroutput . $table->output();
+    }
+
+    /**
+     * Render the reposting of the cross site request.
+     *
+     * @param repost_crosssite_page $page the page renderable.
+     * @return string the rendered html for the page.
+     */
+    public function render_repost_crosssite_page(repost_crosssite_page $page): string {
+        $data = $page->export_for_template($this);
+        return parent::render_from_template('core_ltix/repost_crosssite', $data);
     }
 }

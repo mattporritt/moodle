@@ -14,30 +14,15 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Processes the result of LTI tool creation from a Content-Item message type.
+ * Deprecated LTI content item return module, which moved to core_ltix.
  *
  * @module     mod_lti/contentitem_return
  * @copyright  2016 Jun Pataleta <jun@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @since      3.2
+ * @deprecated since Moodle 6.0 MDL-90832 Use core_ltix/contentitem_return instead.
  */
-define(['jquery'], function($) {
-    return {
-        /**
-         * Init function.
-         *
-         * @param {string} returnData The returned data.
-         */
-        init: function(returnData) {
-            // Make sure the window has loaded before we perform processing.
-            $(window).ready(function() {
-                if (window != top) {
-                    // Send return data to be processed by the parent window.
-                    parent.processContentItemReturnData(returnData);
-                } else {
-                    window.processContentItemReturnData(returnData);
-                }
-            });
-        }
-    };
+
+define(['core_ltix/contentitem_return'], function(contentitemReturn) {
+    window.console.warn('The mod_lti/contentitem_return module is deprecated. Use core_ltix/contentitem_return instead.');
+    return contentitemReturn;
 });

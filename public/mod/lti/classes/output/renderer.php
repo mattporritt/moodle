@@ -31,7 +31,13 @@ use plugin_renderer_base;
  * @package    mod_lti
  * @copyright  2015 Ryan Wyllie <ryan@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @deprecated since Moodle 6.0 MDL-90832 Use \core_ltix\output\renderer instead.
  */
+#[\core\attribute\deprecated(
+    reason: 'Use \core_ltix\output\renderer instead',
+    since: '6.0',
+    mdl: 'MDL-90832',
+)]
 class renderer extends plugin_renderer_base {
     /**
      * Render the reposting of the cross site request.

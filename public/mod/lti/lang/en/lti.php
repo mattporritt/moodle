@@ -373,7 +373,6 @@ $string['size'] = 'Size parameters';
 $string['submission'] = 'Submission';
 $string['submissions'] = 'Submissions';
 $string['submissionsfor'] = 'Submissions for {$a}';
-$string['successfullyfetchedtoolconfigurationfromcontent'] = 'Successfully fetched tool configuration from the selected content.';
 $string['subplugintype_ltiresource'] = 'LTI service resource';
 $string['subplugintype_ltiresource_plural'] = 'LTI service resources';
 $string['subplugintype_ltiservice'] = 'LTI service';
