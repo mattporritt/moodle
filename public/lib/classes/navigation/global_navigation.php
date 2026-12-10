@@ -2062,6 +2062,16 @@ class global_navigation extends navigation_node {
             );
         }
 
+        if ($navoptions->ltix) {
+            $coursenode->add(
+                text: get_string('courseexternaltools', 'core_ltix'),
+                action: new url('/ltix/coursetools.php', ['id' => $course->id]),
+                type: self::TYPE_SETTING,
+                key: 'lticoursetools',
+                icon: new pix_icon('i/settings', ''),
+            );
+        }
+
         return true;
     }
     /**

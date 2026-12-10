@@ -748,20 +748,3 @@ function mod_lti_core_calendar_provide_event_action(calendar_event $event,
         true
     );
 }
-
-/**
- * Extend the course navigation with an "LTI External tools" link which redirects to a list of all tools available for course use.
- *
- * @param settings_navigation $navigation The settings navigation object
- * @param stdClass $course The course
- * @param stdclass $context Course context
- * @return void
- */
-function mod_lti_extend_navigation_course($navigation, $course, $context): void {
-    if (has_capability('mod/lti:addpreconfiguredinstance', $context)) {
-        $url = new moodle_url('/ltix/coursetools.php', ['id' => $course->id]);
-        $settingsnode = navigation_node::create(get_string('courseexternaltools', 'core_ltix'), $url, navigation_node::TYPE_SETTING,
-            null, 'coursetools', new pix_icon('i/settings', ''));
-        $navigation->add_node($settingsnode);
-    }
-}
