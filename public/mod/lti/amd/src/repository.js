@@ -14,32 +14,14 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Module to handle AJAX interactions.
+ * Deprecated LTI repository module, which moved to core_ltix.
  *
  * @module     mod_lti/repository
  * @copyright  2023 Ilya Tregubov <ilya.a.tregubov@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @deprecated since Moodle 6.0 MDL-90832 Use core_ltix/repository instead.
  */
 
-import Ajax from 'core/ajax';
+window.console.warn('The mod_lti/repository module is deprecated. Use core_ltix/repository instead.');
 
-/**
- * Toggle coursevisible of a tool
- *
- * @param {Number} tooltypeid Too type id
- * @param {Number} courseid Course ID
- * @param {Number} showinactivitychooser showinactivitychooser state
- * @return {Promise}
- */
-export const toggleShowInActivityChooser = (
-    tooltypeid,
-    courseid,
-    showinactivitychooser,
-) => Ajax.call([{
-    methodname: 'core_ltix_toggle_showinactivitychooser',
-    args: {
-        tooltypeid,
-        courseid,
-        showinactivitychooser,
-    },
-}])[0];
+export * from 'core_ltix/repository';

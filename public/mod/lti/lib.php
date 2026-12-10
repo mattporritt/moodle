@@ -759,8 +759,8 @@ function mod_lti_core_calendar_provide_event_action(calendar_event $event,
  */
 function mod_lti_extend_navigation_course($navigation, $course, $context): void {
     if (has_capability('mod/lti:addpreconfiguredinstance', $context)) {
-        $url = new moodle_url('/mod/lti/coursetools.php', ['id' => $course->id]);
-        $settingsnode = navigation_node::create(get_string('courseexternaltools', 'mod_lti'), $url, navigation_node::TYPE_SETTING,
+        $url = new moodle_url('/ltix/coursetools.php', ['id' => $course->id]);
+        $settingsnode = navigation_node::create(get_string('courseexternaltools', 'core_ltix'), $url, navigation_node::TYPE_SETTING,
             null, 'coursetools', new pix_icon('i/settings', ''));
         $navigation->add_node($settingsnode);
     }

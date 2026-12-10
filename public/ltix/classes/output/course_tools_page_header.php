@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace mod_lti\output;
+namespace core_ltix\output;
 
 use core\output\notification;
 use renderer_base;
@@ -22,7 +22,7 @@ use renderer_base;
 /**
  * Course tools page header renderable, containing the data for the page zero state and 'add tool' button.
  *
- * @package    mod_lti
+ * @package    core_ltix
  * @copyright  2023 Jake Dallimore <jrhdallimore@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -49,11 +49,11 @@ class course_tools_page_header implements \templatable {
         $context = (object) [];
 
         if ($this->canadd) {
-            $context->addlink = (new \moodle_url('/mod/lti/coursetooledit.php', ['course' => $this->courseid]))->out();
+            $context->addlink = (new \moodle_url('/ltix/coursetooledit.php', ['course' => $this->courseid]))->out();
         }
 
         if ($this->toolcount == 0) {
-            $notification = new notification(get_string('nocourseexternaltoolsnotice', 'mod_lti'), notification::NOTIFY_INFO, true);
+            $notification = new notification(get_string('nocourseexternaltoolsnotice', 'core_ltix'), notification::NOTIFY_INFO, true);
             $context->notoolsnotice = $notification->export_for_template($output);
         }
 

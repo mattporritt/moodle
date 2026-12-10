@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Renderer for the LTI site administration pages.
+ * Renderer for the LTI site administration and course tools pages.
  *
  * @package    core_ltix
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
@@ -27,7 +27,7 @@ namespace core_ltix\output;
 use plugin_renderer_base;
 
 /**
- * Renderer for the LTI site administration pages.
+ * Renderer for the LTI site administration and course tools pages.
  *
  * @package    core_ltix
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
@@ -65,5 +65,21 @@ class renderer extends plugin_renderer_base {
     public function render_registration_upgrade_choice_page(registration_upgrade_choice_page $page): string {
         $data = $page->export_for_template($this);
         return parent::render_from_template('core_ltix/registration_upgrade_choice_page', $data);
+    }
+
+    /**
+     * Render the course tools page.
+     *
+     * @param course_tools_page $page the page renderable.
+     * @return string the rendered html for the page.
+     */
+    protected function render_course_tools_page(course_tools_page $page): string {
+        // Render the table header templatable + the report.
+        $headerrenderable = $page->get_header();
+        $table = $page->get_table();
+        $headercontext = $headerrenderable->export_for_template($this);
+        $headeroutput = parent::render_from_template('core_ltix/course_tools_page_header', $headercontext);
+
+        return $headeroutput . $table->output();
     }
 }
