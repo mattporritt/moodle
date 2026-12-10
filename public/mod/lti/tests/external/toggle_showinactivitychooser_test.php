@@ -61,6 +61,7 @@ final class toggle_showinactivitychooser_test extends externallib_advanced_testc
             ]
         );
         $result = toggle_showinactivitychooser::execute($typeid, $course->id, false);
+        $this->assertDebuggingCalled();
         $result = external_api::clean_returnvalue(toggle_showinactivitychooser::execute_returns(), $result);
         $this->assertTrue($result);
 
@@ -71,6 +72,7 @@ final class toggle_showinactivitychooser_test extends externallib_advanced_testc
         $this->assertEquals(LTI_COURSEVISIBLE_PRECONFIGURED, $actual->coursevisible);
 
         $result = toggle_showinactivitychooser::execute($typeid, $course->id, true);
+        $this->assertDebuggingCalled();
         $result = external_api::clean_returnvalue(toggle_showinactivitychooser::execute_returns(), $result);
         $this->assertTrue($result);
         $actual = $DB->get_record_sql($sql, [$typeid]);
@@ -100,6 +102,7 @@ final class toggle_showinactivitychooser_test extends externallib_advanced_testc
         ]);
 
         $result = toggle_showinactivitychooser::execute($typeid, $course->id, false);
+        $this->assertDebuggingCalled();
         $result = external_api::clean_returnvalue(toggle_showinactivitychooser::execute_returns(), $result);
         $this->assertTrue($result);
 
@@ -113,6 +116,7 @@ final class toggle_showinactivitychooser_test extends externallib_advanced_testc
         $this->assertEquals(LTI_COURSEVISIBLE_PRECONFIGURED, $actual->coursevisible2);
 
         $result = toggle_showinactivitychooser::execute($typeid, $course->id, true);
+        $this->assertDebuggingCalled();
         $result = external_api::clean_returnvalue(toggle_showinactivitychooser::execute_returns(), $result);
         $this->assertTrue($result);
 
@@ -155,6 +159,7 @@ final class toggle_showinactivitychooser_test extends externallib_advanced_testc
 
         // Teacher in course 1, category 1 is allowed to toggle the coursevisible for the tool in category 1.
         $result = toggle_showinactivitychooser::execute($tool1id, $course->id, false);
+        $this->assertDebuggingCalled();
         $result = external_api::clean_returnvalue(toggle_showinactivitychooser::execute_returns(), $result);
         $this->assertTrue($result);
 
@@ -171,6 +176,7 @@ final class toggle_showinactivitychooser_test extends externallib_advanced_testc
         try {
             toggle_showinactivitychooser::execute($tool2id, $course->id, true);
         } catch (\Exception $e) {
+            $this->assertDebuggingCalled();
             $this->assertInstanceOf(\moodle_exception::class, $e);
             $this->assertStringContainsString('You are not allowed to change this setting for this tool.', $e->getMessage());
         }
@@ -199,6 +205,7 @@ final class toggle_showinactivitychooser_test extends externallib_advanced_testc
         ]);
         $tool = $DB->get_record('lti_types', ['name' => 'site tool dont show']);
         $result = toggle_showinactivitychooser::execute($tool->id, $course->id, false);
+        $this->assertDebuggingCalled();
         $result = external_api::clean_returnvalue(toggle_showinactivitychooser::execute_returns(), $result);
         $this->assertFalse($result);
     }
