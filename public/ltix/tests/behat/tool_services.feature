@@ -18,7 +18,7 @@ Feature: LTI tool management uses the core_ltix web services
   @javascript
   Scenario: An admin adds a tool type from a cartridge URL
     Given I log in as "admin"
-    And I navigate to "Plugins > Activity modules > External tool > Manage tools" in site administration
+    And I navigate to "LTI > Manage tools" in site administration
     When I set the field "url" to local url "/ltix/tests/fixtures/ims_cartridge_basic_lti_link.xml"
     And I press "Add Legacy LTI"
     Then I should see "Enter your consumer key and shared secret"
@@ -32,7 +32,7 @@ Feature: LTI tool management uses the core_ltix web services
       | description | Example description [count]         |
       | baseurl     | https://www.example.com/tool[count] |
     And I log in as "admin"
-    When I navigate to "Plugins > Activity modules > External tool > Manage tools" in site administration
+    When I navigate to "LTI > Manage tools" in site administration
     Then I should see "Test tool 30"
     And "Test tool 70" "text" should not be visible
     And I click on "2" "link"
