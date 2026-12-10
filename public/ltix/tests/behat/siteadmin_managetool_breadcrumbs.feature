@@ -32,3 +32,11 @@ Feature: Verify the breadcrumbs in manage tools site administration pages
     And "Edit preconfigured tool" "text" should exist in the ".breadcrumb" "css_element"
     And "Manage external tool registrations" "link" should exist in the ".breadcrumb" "css_element"
     And "LTI" "link" should exist in the ".breadcrumb" "css_element"
+
+  Scenario: Verify the breadcrumbs when the manage tools page is opened through the old mod_lti URL
+    Given I visit "/mod/lti/toolconfigure.php"
+    Then "Manage tools" "text" should exist in the ".breadcrumb" "css_element"
+    And "LTI" "link" should exist in the ".breadcrumb" "css_element"
+    And I visit "/mod/lti/toolproxies.php"
+    And "Manage external tool registrations" "text" should exist in the ".breadcrumb" "css_element"
+    And "LTI" "link" should exist in the ".breadcrumb" "css_element"

@@ -460,7 +460,10 @@ class memberships extends \mod_lti\local\ltiservice\service_base {
                     $serviceurl = new \moodle_url('/mod/lti/service.php');
                     $serviceurl = $serviceurl->out();
                     $forcessl = false;
-                    if (!empty($CFG->mod_lti_forcessl)) {
+                    if (!empty($CFG->ltix_forcessl)) {
+                        $forcessl = true;
+                    } else if (!empty($CFG->mod_lti_forcessl)) {
+                        debugging('mod_lti_forcessl is deprecated. Please use ltix_forcessl instead.', DEBUG_DEVELOPER);
                         $forcessl = true;
                     }
                     if ((isset($toolconfig['forcessl']) && ($toolconfig['forcessl'] == '1')) or $forcessl) {

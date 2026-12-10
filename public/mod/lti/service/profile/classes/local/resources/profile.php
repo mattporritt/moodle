@@ -144,7 +144,14 @@ EOD;
             $vendorname = 'Moodle.org';
             $vendorcode = 'mdl';
             $prodversion = strval($CFG->version);
-            if (!empty($CFG->mod_lti_institution_name)) {
+            if (!empty($CFG->ltix_institution_name)) {
+                $consumername = $CFG->ltix_institution_name;
+                $consumerdesc = '';
+            } else if (!empty($CFG->mod_lti_institution_name)) {
+                debugging(
+                    'mod_lti_institution_name is deprecated. Please use ltix_institution_name instead.',
+                    DEBUG_DEVELOPER
+                );
                 $consumername = $CFG->mod_lti_institution_name;
                 $consumerdesc = '';
             } else {

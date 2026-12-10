@@ -1270,6 +1270,73 @@ final class helper_test extends lti_testcase {
     }
 
     /**
+     * Test build_standard_message() prefers ltix_institution_name and only notifies when the old name is the fallback.
+     */
+    public function test_build_standard_message_institution_name_precedence(): void {
+        global $CFG;
+
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+
+        // Both set: the new name wins and there is no deprecation notice.
+        $CFG->mod_lti_institution_name = 'old institution';
+        $CFG->ltix_institution_name = 'new institution';
+        $message = helper::build_standard_message($instance, '2', LTI_VERSION_1);
+        $this->assertEquals('new institution', $message['tool_consumer_instance_name']);
+        $this->assertDebuggingNotCalled();
+
+        // Only the old name set: it is used, with a deprecation notice.
+        unset($CFG->ltix_institution_name);
+        $message = helper::build_standard_message($instance, '2', LTI_VERSION_1);
+        $this->assertEquals('old institution', $message['tool_consumer_instance_name']);
+        $this->assertDebuggingCalled(
+            'mod_lti_institution_name is deprecated. Please use ltix_institution_name instead.',
+            DEBUG_DEVELOPER
+        );
+    }
+
+    /**
+     * Test should_log_request() reads ltix_log_users first, then falls back to mod_lti_log_users.
+     */
+    public function test_should_log_request_setting_precedence(): void {
+        global $CFG;
+
+        $this->resetAfterTest();
+
+        $rawbody = '<imsx_POXEnvelopeRequest xmlns="http://www.imsglobal.org/services/ltiv1p1/xsd/imsoms_v1p0">'
+            . '<imsx_POXBody><replaceResultRequest><resultRecord><sourcedGUID>'
+            . '<sourcedId>{"data":{"userid":"5"}}</sourcedId>'
+            . '</sourcedGUID></resultRecord></replaceResultRequest></imsx_POXBody></imsx_POXEnvelopeRequest>';
+
+        // Nothing set: nothing is logged.
+        $this->assertFalse(helper::should_log_request($rawbody));
+        $this->assertDebuggingNotCalled();
+
+        // Both set: the new setting wins, even when it does not match, and there is no deprecation notice.
+        $CFG->ltix_log_users = '7';
+        $CFG->mod_lti_log_users = '5';
+        $this->assertFalse(helper::should_log_request($rawbody));
+        $this->assertDebuggingNotCalled();
+
+        // The new setting alone logs the matching user.
+        $CFG->ltix_log_users = '5,7';
+        unset($CFG->mod_lti_log_users);
+        $this->assertTrue(helper::should_log_request($rawbody));
+        $this->assertDebuggingNotCalled();
+
+        // The old setting alone still works, with a deprecation notice.
+        unset($CFG->ltix_log_users);
+        $CFG->mod_lti_log_users = '5';
+        $this->assertTrue(helper::should_log_request($rawbody));
+        $this->assertDebuggingCalled(
+            'mod_lti_log_users is deprecated. Please use ltix_log_users instead.',
+            DEBUG_DEVELOPER
+        );
+    }
+
+    /**
      * Test get_permitted_service_scopes().
      */
     public function test_get_permitted_service_scopes(): void {

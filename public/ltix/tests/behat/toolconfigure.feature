@@ -17,6 +17,11 @@ Feature: Configure tool types
     And I should see "Example tool"
 
   @javascript
+  Scenario: Add a tool type by passing a cartridge URL to the manage tools page
+    When I visit the LTI manage tools page with the cartridge URL "/ltix/tests/fixtures/ims_cartridge_basic_lti_link.xml"
+    Then I should see "Example tool"
+
+  @javascript
   Scenario: Try to add a non-existent cartridge
     When I set the field "url" to local url "/ltix/tests/fixtures/nonexistent.xml"
     And I press "Add Legacy LTI"

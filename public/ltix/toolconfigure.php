@@ -25,11 +25,17 @@
 
 require_once(__DIR__ . '/../config.php');
 require_once($CFG->libdir . '/adminlib.php');
+require_once($CFG->dirroot . '/ltix/constants.php');
 
 $cartridgeurl = optional_param('cartridgeurl', '', PARAM_URL);
 
 // No guest autologin.
 require_login(0, false);
+
+// Set the URL first so the navigation is built correctly when run through the mod_lti shim.
+$pageurl = new moodle_url('/ltix/toolconfigure.php');
+$PAGE->set_url($pageurl);
+
 admin_externalpage_setup('ltixtoolconfigure');
 
 if ($cartridgeurl) {
@@ -41,8 +47,6 @@ if ($cartridgeurl) {
     \core_ltix\helper::add_type($type, $data);
 }
 
-$pageurl = new moodle_url('/ltix/toolconfigure.php');
-$PAGE->set_url($pageurl);
 $PAGE->set_title(get_string('toolregistration', 'core_ltix'));
 $PAGE->requires->string_for_js('success', 'moodle');
 $PAGE->requires->string_for_js('error', 'moodle');
