@@ -35,7 +35,6 @@ use stdClass;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class registration_upgrade_choice_page implements renderable, templatable {
-
     /** @var array array of tools. */
     protected array $tools = [];
 
