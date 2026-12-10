@@ -70,7 +70,7 @@ $PAGE->set_url($pageurl);
 
 admin_externalpage_setup('ltixtoolconfigure'); // Hacky solution for printing the admin page.
 
-$redirect = "$CFG->wwwroot/$CFG->admin/settings.php?section=modsettinglti&tab={$tab}";
+$redirect = "$CFG->wwwroot/$CFG->admin/settings.php?section=ltixsettings&tab={$tab}";
 if (!empty($returnurl)) {
     $redirect = $returnurl;
 }
