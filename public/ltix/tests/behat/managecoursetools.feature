@@ -1,4 +1,4 @@
-@mod @mod_lti
+@core @core_ltix
 Feature: Manage course tools
   In order to provide richer experiences for learners
   As a teacher
@@ -59,7 +59,7 @@ Feature: Manage course tools
     Given the following "role capability" exists:
       | role                             | editingteacher |
       | moodle/ltix:addcoursetool        | prohibit       |
-      | mod/lti:addpreconfiguredinstance | allow          |
+      | moodle/ltix:viewcoursetools      | allow          |
     And the following "mod_lti > course tools" exist:
       | name      | description         | baseurl                  | course |
       | Test tool | Example description | https://example.com/tool | C1     |
@@ -71,7 +71,7 @@ Feature: Manage course tools
     Given the following "role capability" exists:
       | role                             | editingteacher |
       | moodle/ltix:addcoursetool        | allow          |
-      | mod/lti:addpreconfiguredinstance | prohibit       |
+      | moodle/ltix:viewcoursetools      | prohibit       |
     And the following "mod_lti > course tools" exist:
       | name      | description         | baseurl                  | course |
       | Test tool | Example description | https://example.com/tool | C1     |

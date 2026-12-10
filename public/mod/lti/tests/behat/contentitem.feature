@@ -26,6 +26,16 @@ Feature: Content-Item support
     Then "Select content" "button" should be visible
     And the "Select content" "button" should be enabled
 
+  @javascript
+  Scenario: Selecting content opens the tool dialogue
+    Given I log in as "teacher1"
+    And I am on "Course 1" course homepage with editing mode on
+    And I add a "Teaching Tool 1" to section "1" using the activity chooser
+    When I click on "Select content" "button"
+    Then I should see "Select content" in the ".contentitem-modal .modal-title" "css_element"
+    And I switch to "contentitem-page-iframe" iframe
+    And I should not see "Exception"
+
   Scenario: Editing the settings for an instance of a tool configured with Deep Linking support
     Given the following "mod_lti > tool instances" exist:
     | name                 | tool            | course |
