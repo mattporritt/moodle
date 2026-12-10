@@ -1,0 +1,8 @@
+issueNumber: MDL-90832
+notes:
+  mod_lti:
+    - message: >-
+        mod_lti\external\toggle_showinactivitychooser and
+        mod_lti\local\types_helper::override_type_showinactivitychooser() are
+        deprecated. Use the core_ltix versions.
+      type: deprecated
