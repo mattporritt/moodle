@@ -3634,6 +3634,39 @@ final class courselib_test extends advanced_testcase {
     }
 
     /**
+     * Test the LTI External tools option of course_get_user_navigation_options.
+     *
+     * The option follows the moodle/ltix:viewcoursetools capability, is never set on the site home page, and does
+     * not depend on the External tool activity being enabled (the same as the item it replaces).
+     */
+    public function test_course_get_user_navigation_options_for_ltix(): void {
+        global $SITE;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $coursecontext = context_course::instance($course->id);
+        $teacher = $generator->create_and_enrol($course, 'editingteacher');
+        $student = $generator->create_and_enrol($course, 'student');
+
+        // The teacher sees the option in a course, the student does not.
+        $this->setUser($teacher);
+        $this->assertTrue(course_get_user_navigation_options($coursecontext, $course)->ltix);
+        $this->setUser($student);
+        $this->assertFalse(course_get_user_navigation_options($coursecontext, $course)->ltix);
+
+        // An admin holds the capability, but the option is never set on the site home page.
+        $this->setAdminUser();
+        $this->assertTrue(course_get_user_navigation_options($coursecontext, $course)->ltix);
+        $this->assertFalse(course_get_user_navigation_options(context_system::instance(), clone $SITE)->ltix);
+        $this->assertFalse(course_get_user_navigation_options(context_course::instance(SITEID), clone $SITE)->ltix);
+
+        // The option does not depend on the External tool activity being enabled.
+        \core\plugininfo\mod::enable_plugin('lti', 0);
+        $this->setUser($teacher);
+        $this->assertTrue(course_get_user_navigation_options($coursecontext, $course)->ltix);
+    }
+
+    /**
      * Test course_get_user_administration_options for frontpage.
      */
     public function test_course_get_user_administration_options_for_frontpage(): void {

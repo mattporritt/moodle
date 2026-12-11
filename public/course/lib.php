@@ -3130,7 +3130,10 @@ function course_get_user_navigation_options($context, $course = null) {
         $options->learningoutcomes = !empty($CFG->enableoutcomes);
     }
 
-    if (has_capability('moodle/ltix:viewcoursetools', $context)) {
+    // The course tools are not available on the site home page (system or site course context), so the option
+    // agrees with the navigation node, which is never added there.
+    $issitehome = $isfrontpage || ($context->contextlevel == CONTEXT_COURSE && $context->instanceid == SITEID);
+    if (!$issitehome && has_capability('moodle/ltix:viewcoursetools', $context)) {
         $options->ltix = true;
     }
 
