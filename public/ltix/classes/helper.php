@@ -3020,18 +3020,24 @@ class helper {
         $action = get_string('action', 'core_ltix');
         $createdon = get_string('createdon', 'core_ltix');
 
+        // The active tools are listed by name, the others by newest first.
+        $defaultsort = $id === 'lti_configured' ? 'name' : 'timecreated';
+        $defaultdir = $id === 'lti_configured' ? 'asc' : 'desc';
+
         if (!empty($tools)) {
             $html .= "
-            <div id=\"{$id}_tools_container\" style=\"margin-top:.5em;margin-bottom:.5em\">
-                <table id=\"{$id}_tools\">
+            <div id=\"{$id}_tools_container\" class=\"my-2\">
+                <table id=\"{$id}_tools\" class=\"table table-striped generaltable\" data-sortable=\"1\"
+                        data-defaultsort=\"{$defaultsort}\" data-defaultdir=\"{$defaultdir}\">
                     <thead>
                         <tr>
-                            <th>$typename</th>
-                            <th>$baseurl</th>
-                            <th>$createdon</th>
+                            <th data-sortkey=\"name\">$typename</th>
+                            <th data-sortkey=\"baseurl\">$baseurl</th>
+                            <th data-sortkey=\"timecreated\">$createdon</th>
                             <th>$action</th>
                         </tr>
                     </thead>
+                    <tbody>
             ";
 
             foreach ($tools as $type) {
@@ -3105,16 +3111,16 @@ class helper {
                     <td>
                         {$ref}
                     </td>
-                    <td>
+                    <td data-sortvalue=\"{$type->timecreated}\">
                         {$date}
                     </td>
-                    <td align=\"center\">
+                    <td class=\"text-center\">
                         {$accepthtml}{$updatehtml}{$deletehtml}
                     </td>
                 </tr>
                 ";
             }
-            $html .= '</table></div>';
+            $html .= '</tbody></table></div>';
         } else {
             $html .= get_string('no_' . $id, 'core_ltix');
         }
