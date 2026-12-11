@@ -76,9 +76,9 @@ class secondary extends view {
                 'newbadge' => 8.2,
                 'filtermanagement' => 10,
                 'unenrolself' => 11,
-                'coursetags' => 13,
-                'download' => 14,
-                'contextlocking' => 15,
+                'coursetags' => 12,
+                'download' => 13,
+                'contextlocking' => 14,
             ],
         ];
         $nodes['navigation'] = [
@@ -90,9 +90,9 @@ class secondary extends view {
                 'grades' => 2,
                 'badgesview' => 8,
                 'competencies' => 9,
-                'communication' => 16,
-                'learningoutcomes' => 17,
-                'lticoursetools' => 12,
+                'communication' => 15,
+                'learningoutcomes' => 16,
+                'lticoursetools' => 17,
             ],
             self::TYPE_CUSTOM => [
                 'contentbank' => 6,
