@@ -32,8 +32,8 @@ $instanceid = required_param('instanceid', PARAM_INT);
 $url = new moodle_url('/ltix/request_tool.php', ['instanceid' => $instanceid]);
 $PAGE->set_url($url);
 
-$lti = $DB->get_record('lti', ['id' => $instanceid]);
-$course = $DB->get_record('course', ['id' => $lti->course]);
+$lti = $DB->get_record('lti', ['id' => $instanceid], '*', MUST_EXIST);
+$course = $DB->get_record('course', ['id' => $lti->course], '*', MUST_EXIST);
 $cm = get_coursemodule_from_instance('lti', $lti->id, $lti->course, false, MUST_EXIST);
 $context = context_module::instance($cm->id);
 
