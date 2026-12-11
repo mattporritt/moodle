@@ -114,4 +114,24 @@ final class request_tool_test extends \advanced_testcase {
         $this->assertStringContainsString(get_string('lti_tool_request_existing', 'core_ltix'), $output);
         $this->assertEquals(1, $DB->count_records('lti_types'));
     }
+
+    /**
+     * A request for an activity that does not exist gives a clean exception, not a PHP error.
+     */
+    public function test_request_for_unknown_activity_throws_exception(): void {
+        global $CFG, $DB, $OUTPUT, $PAGE, $USER;
+        $this->resetAfterTest();
+
+        $this->setAdminUser();
+        $_GET['instanceid'] = 987654;
+        $_GET['sesskey'] = sesskey();
+
+        $this->expectException(\dml_missing_record_exception::class);
+        try {
+            ob_start();
+            require($CFG->dirroot . '/ltix/request_tool.php');
+        } finally {
+            ob_end_clean();
+        }
+    }
 }
