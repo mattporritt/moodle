@@ -1,0 +1,77 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template core_ltix/admin_tool_types
+
+    Tabbed lists (active, pending and rejected) of the preconfigured tool types
+    shown on the "Manage preconfigured tools" site administration page.
+
+    Classes required for JS:
+    * none
+
+    Data attributes required for JS:
+    * data-region="ltix-tool-types"
+
+    Context variables required for this template:
+    * addtypeurl - URL to add a new preconfigured tool
+    * addtype - Label of the add link
+    * tabs - The tabs, each with:
+        * id - The tab and pane id
+        * label - The tab label
+        * active - Whether the tab is initially selected
+        * content - The HTML of the tool table
+        * addlink - Whether to show the add link in this tab
+
+    Example context (json):
+    {
+        "addtypeurl": "https://example.com/ltix/typessettings.php?action=add",
+        "addtype": "Add preconfigured tool",
+        "tabs": [
+            {"id": "lti_configured", "label": "Active", "active": true, "addlink": true,
+                "content": "<p>Tool table</p>"},
+            {"id": "lti_pending", "label": "Pending", "active": false, "addlink": false,
+                "content": "<p>Tool table</p>"}
+        ]
+    }
+}}
+<div data-region="ltix-tool-types">
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        {{#tabs}}
+            <li class="nav-item" role="presentation">
+                <a class="nav-link {{#active}}active{{/active}}" id="{{id}}-tab" data-bs-toggle="tab"
+                    href="#{{id}}" role="tab" aria-controls="{{id}}"
+                    aria-selected="{{#active}}true{{/active}}{{^active}}false{{/active}}">{{label}}</a>
+            </li>
+        {{/tabs}}
+    </ul>
+    <div class="tab-content">
+        {{#tabs}}
+            <div class="tab-pane fade {{#active}}show active{{/active}}" id="{{id}}" role="tabpanel"
+                aria-labelledby="{{id}}-tab">
+                {{#addlink}}
+                    <div class="mb-2"><a href="{{addtypeurl}}">{{addtype}}</a></div>
+                {{/addlink}}
+                {{{content}}}
+            </div>
+        {{/tabs}}
+    </div>
+</div>
+{{#js}}
+    require(['core_ltix/tool_table_sort'], function(ToolTableSort) {
+        ToolTableSort.init();
+    });
+{{/js}}
