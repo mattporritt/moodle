@@ -69,4 +69,30 @@ class behat_mod_lti extends behat_base {
             throw new ExpectationException("{$path} body contains PHP debug output:\n{$body}", $this->getSession());
         }
     }
+
+    /**
+     * Convert page names to URLs for steps like 'When I am on the "[identifier]" "[page type]" page'.
+     *
+     * These are the old mod_lti URLs of the pages that moved to core_ltix. They must keep answering in place.
+     *
+     * Recognised page names are:
+     * | pagetype                   | name meaning | description                                  |
+     * | mod_lti > Old course tools | Course name  | The old URL of the course tools page         |
+     * | mod_lti > Old add tool     | Course name  | The old URL of the add course tool page      |
+     *
+     * @param string $type identifies which type of page this is, e.g. 'Old course tools'.
+     * @param string $identifier identifies the particular page, e.g. 'Course 1'.
+     * @return moodle_url the corresponding URL.
+     * @throws Exception with a meaningful error message if the specified page cannot be found.
+     */
+    protected function resolve_page_instance_url(string $type, string $identifier): moodle_url {
+        switch (strtolower($type)) {
+            case 'old course tools':
+                return new moodle_url('/mod/lti/coursetools.php', ['id' => $this->get_course_id($identifier)]);
+            case 'old add tool':
+                return new moodle_url('/mod/lti/coursetooledit.php', ['course' => $this->get_course_id($identifier)]);
+            default:
+                throw new Exception("Unrecognised page type '{$type}'");
+        }
+    }
 }
