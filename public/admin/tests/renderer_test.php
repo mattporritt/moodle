@@ -333,6 +333,7 @@ final class renderer_test extends \advanced_testcase {
      */
     public function test_from_moodle_ctas_rendered(): void {
         $this->resetAfterTest();
+        set_config('enableuserfeedback', 0);
 
         $output = $this->render_notifications_page();
 

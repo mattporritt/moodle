@@ -33,6 +33,7 @@ final class notification_ctas_test extends \advanced_testcase {
     public function test_export_for_template_default(): void {
         global $PAGE;
         $this->resetAfterTest();
+        set_config('enableuserfeedback', 0);
 
         $ctas = new notification_ctas();
         $data = $ctas->export_for_template($PAGE->get_renderer('core'));
@@ -102,6 +103,7 @@ final class notification_ctas_test extends \advanced_testcase {
     public function test_external_ctas_open_in_new_window(): void {
         global $PAGE;
         $this->resetAfterTest();
+        set_config('enableuserfeedback', 0);
 
         $ctas = new notification_ctas();
         $data = $ctas->export_for_template($PAGE->get_renderer('core'));
@@ -123,6 +125,7 @@ final class notification_ctas_test extends \advanced_testcase {
     public function test_feedback_cta_has_no_tracking_params(): void {
         global $PAGE;
         $this->resetAfterTest();
+        set_config('enableuserfeedback', 0);
 
         $ctas = new notification_ctas();
         $data = $ctas->export_for_template($PAGE->get_renderer('core'));
@@ -171,6 +174,7 @@ final class notification_ctas_test extends \advanced_testcase {
     public function test_logo_sizing_matches_reference_design(): void {
         global $PAGE;
         $this->resetAfterTest();
+        set_config('enableuserfeedback', 0);
 
         $ctas = new notification_ctas();
         $data = $ctas->export_for_template($PAGE->get_renderer('core'));
@@ -191,6 +195,7 @@ final class notification_ctas_test extends \advanced_testcase {
     public function test_disablenotificationctas_hides_selected_cards(): void {
         global $CFG, $PAGE;
         $this->resetAfterTest();
+        set_config('enableuserfeedback', 0);
 
         $CFG->disablenotificationctas = ['moodlecloud', 'partners'];
 

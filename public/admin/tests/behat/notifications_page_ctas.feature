@@ -5,7 +5,9 @@ Feature: From Moodle CTA cards on the notifications page
   I need the "From Moodle" CTA cards to render, and be individually hideable via config
 
   Background:
-    Given I log in as "admin"
+    Given the following config values are set as admin:
+      | enableuserfeedback | 0 |
+    And I log in as "admin"
 
   Scenario: All four "From Moodle" CTA cards are shown by default
     When I navigate to "Notifications" in site administration
