@@ -36,6 +36,9 @@
  * =====
  * this.options.currentpath
  * this.options.itemid
+ *
+ * @deprecated since Moodle 6.0. Use the core_form/filemanager ESM module instead.
+ *     TODO: Remove this file once the deprecation period has passed. See MDL-89105.
  */
 
 /* eslint camelcase: off */
@@ -56,8 +59,17 @@ M.form_filemanager.set_templates = function(Y, templates) {
 
 /**
  * This fucntion is called for each file picker on page.
+ *
+ * @deprecated since Moodle 6.0. Use the core_form/filemanager ESM module instead.
  */
 M.form_filemanager.init = function(Y, options) {
+    Y.log(
+        'M.form_filemanager (lib/form/filemanager.js) is deprecated.' +
+        ' Please use the core_form/filemanager ESM module instead.' +
+        ' This file will be removed in a future release.',
+        'warn',
+        'core_form'
+    );
     var FileManagerHelper = function(options) {
         FileManagerHelper.superclass.constructor.apply(this, arguments);
     };
