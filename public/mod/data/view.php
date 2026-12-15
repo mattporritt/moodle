@@ -316,7 +316,7 @@ if ($delete && data_user_can_manage_entry($delete, $data, $context)) {
 
                 $records[] = $deleterecord;
                 $parser = $manager->get_template('singletemplate');
-                echo $parser->parse_entries($records);
+                echo html_writer::div($parser->parse_entries($records), 'data-entries-content');
 
                 echo $OUTPUT->footer();
                 exit;
@@ -362,7 +362,7 @@ if ($multidelete && $canmanageentries) {
         $deletebutton = new single_button($action, get_string('delete'), 'post', single_button::BUTTON_DANGER);
         echo $OUTPUT->confirm(get_string('confirmdeleterecords', 'data'), $deletebutton, $cancelurl);
         $parser = $manager->get_template('listtemplate');
-        echo $parser->parse_entries($validrecords);
+        echo html_writer::div($parser->parse_entries($validrecords), 'data-entries-content');
         echo $OUTPUT->footer();
         exit;
     }
@@ -477,7 +477,7 @@ if ($showactivity) {
                 }
                 $baseurl = new moodle_url($baseurl, $baseurlparams);
 
-                echo $OUTPUT->box_start('', 'data-singleview-content');
+                echo $OUTPUT->box_start('data-entries-content', 'data-singleview-content');
                 require_once($CFG->dirroot.'/rating/lib.php');
                 if ($data->assessed != RATING_AGGREGATE_NONE) {
                     $ratingoptions = new stdClass;
@@ -513,7 +513,7 @@ if ($showactivity) {
                 }
                 $baseurl = new moodle_url($baseurl, $baseurlparams);
 
-                echo $OUTPUT->box_start('', 'data-listview-content');
+                echo $OUTPUT->box_start('data-entries-content', 'data-listview-content');
                 echo $data->listtemplateheader;
                 $options = [
                     'search' => $search,

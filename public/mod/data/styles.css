@@ -159,6 +159,40 @@
     max-width: 100%;
 }
 
+/*
+ * Undo the theme's global table border reset (see boost/scss/moodle/undo.scss) for tables
+ * authored in entry templates, so entries display as authored in the template with no border
+ * unless the template author opts in to Bootstrap table styling (e.g. class="table"), adds the
+ * theme's own class="table-reboot" escape hatch, or sets a non-zero border attribute (e.g.
+ * <table border="1">), in which case the theme's cell borders are kept.
+ *
+ * .data-entries-content wraps every place the entry templates are rendered (list view, single
+ * view, delete confirmations, preset preview and the user complete report).
+ *
+ * The :not() chain mirrors the theme rule so that this rule's specificity is higher than the theme's.
+ *
+ * Tables inside field content (.data-field-html, e.g. a table inserted with the editor) are
+ * not template markup and keep the theme styling. Child combinators are used so the reset does
+ * not leak from a template table into a field content table nested inside it.
+ */
+.data-entries-content table:not(.table):not(.table-reboot):not(
+.ygtvtable,
+.yui3-datatable-table,
+.data-field-html table
+):is(:not([border]), [border="0"]) > :is(thead, tbody, tfoot),
+.data-entries-content table:not(.table):not(.table-reboot):not(
+.ygtvtable,
+.yui3-datatable-table,
+.data-field-html table
+):is(:not([border]), [border="0"]) > :is(thead, tbody, tfoot) > tr,
+.data-entries-content table:not(.table):not(.table-reboot):not(
+.ygtvtable,
+.yui3-datatable-table,
+.data-field-html table
+):is(:not([border]), [border="0"]) > :is(thead, tbody, tfoot) > tr > :is(td, th) {
+    border-style: none;
+}
+
 /* Date information displayed in templates/presets */
 .data-timeinfo {
     color: var(–gray);

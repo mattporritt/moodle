@@ -1421,7 +1421,7 @@ function data_user_complete($course, $user, $mod, $data) {
     if ($records) {
         $manager = manager::create_from_instance($data);
         $parser = $manager->get_template('singletemplate');
-        echo $parser->parse_entries($records);
+        echo html_writer::div($parser->parse_entries($records), 'data-entries-content');
     }
 }
 
