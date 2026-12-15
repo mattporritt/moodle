@@ -6,7 +6,7 @@ Feature: Configure the LTI Assignment and Grade Services for a tool
 
   Background:
     Given I log in as "admin"
-    And I navigate to "Plugins > Activity modules > External tool > Manage tools" in site administration
+    And I navigate to "LTI > Manage tools" in site administration
 
   @javascript
   Scenario: Set the grade services option of a tool and change it

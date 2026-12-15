@@ -8,5 +8,5 @@ Feature: Register a tool using LTI dynamic registration
   Scenario: A new tool registers and is listed for the admin
     Given I log in as "admin"
     When a tool registers itself as "Dynamic registration tool" using the LTI dynamic registration endpoint
-    And I navigate to "Plugins > Activity modules > External tool > Manage tools" in site administration
+    And I navigate to "LTI > Manage tools" in site administration
     Then I should see "Dynamic registration tool"
