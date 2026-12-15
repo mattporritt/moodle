@@ -5381,7 +5381,7 @@
         <FIELD NAME="url" TYPE="text" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="title" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Title of the link"/>
         <FIELD NAME="text" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Plain text description of the resource being linked to"/>
-        <FIELD NAME="textformat" TYPE="int" LENGTH="4" NOTNULL="false" DEFAULT="0" SEQUENCE="false" COMMENT="Format of the text field (MOODLE, HTML, MARKDOWN...)"/>
+        <FIELD NAME="textformat" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Format of the text field (MOODLE, HTML, MARKDOWN...)"/>
         <FIELD NAME="gradable" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Whether the link supports score posting from the tool"/>
         <FIELD NAME="launchcontainer" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Contains an LTI_LAUNCH_CONTAINER_% constant and represents how the link should be displayed (iframe, new window, etc)."/>
         <FIELD NAME="customparams" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Additional custom parameters that should be included in launches. Provided by either a user, or by the tool via deep linking."/>

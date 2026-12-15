@@ -64,6 +64,17 @@ final class resource_link_test extends \advanced_testcase {
         global $CFG;
         require_once($CFG->dirroot . '/ltix/constants.php');
 
+        // A valid dataset, which each exceptional case overrides in a single field.
+        $valid = [
+            'typeid' => 4,
+            'component' => 'mod_lti',
+            'itemtype' => 'mod_lti:activityplacement',
+            'itemid' => 432,
+            'contextid' => 33,
+            'url' => 'http://tool.example.com/my/resource',
+            'title' => 'My resource',
+        ];
+
         return [
             'minimal set, required fields only' => [
                 'setdata' => [
@@ -127,27 +138,164 @@ final class resource_link_test extends \advanced_testcase {
                 ],
             ],
             'Exceptional case, invalid launchcontainer value' => [
-                'setdata' => [
-                    'typeid' => 4,
-                    'contextid' => 33,
-                    'url' => (new \moodle_url('http://tool.example.com/my/resource'))->out(false),
-                    'title' => 'My resource',
-                    'launchcontainer' => 999999, // Invalid launch container.
-                ],
+                'setdata' => array_merge($valid, [
+                    'launchcontainer' => 999999,
+                ]),
                 'expecteddata' => [],
                 'expectedexception' => \core\invalid_persistent_exception::class,
             ],
             'Exceptional case, invalid textformat value' => [
-                'setdata' => [
-                    'typeid' => 4,
-                    'contextid' => 33,
-                    'url' => (new \moodle_url('http://tool.example.com/my/resource'))->out(false),
-                    'title' => 'My resource',
-                    'textformat' => 999999, // Invalid text format.
-                ],
+                'setdata' => array_merge($valid, [
+                    'textformat' => 999999,
+                ]),
                 'expecteddata' => [],
                 'expectedexception' => \core\invalid_persistent_exception::class,
             ],
+            'Exceptional case, invalid url' => [
+                'setdata' => array_merge($valid, [
+                    'url' => 'javascript:alert(1)',
+                ]),
+                'expecteddata' => [],
+                'expectedexception' => \core\invalid_persistent_exception::class,
+            ],
+            'Exceptional case, over-length title' => [
+                'setdata' => array_merge($valid, [
+                    'title' => str_repeat('a', 256),
+                ]),
+                'expecteddata' => [],
+                'expectedexception' => \core\invalid_persistent_exception::class,
+            ],
+            'Exceptional case, over-length servicesalt' => [
+                'setdata' => array_merge($valid, [
+                    'servicesalt' => str_repeat('a', 41),
+                ]),
+                'expecteddata' => [],
+                'expectedexception' => \core\invalid_persistent_exception::class,
+            ],
+            'Exceptional case, over-length itemtype' => [
+                'setdata' => array_merge($valid, [
+                    'itemtype' => str_repeat('a', 101),
+                ]),
+                'expecteddata' => [],
+                'expectedexception' => \core\invalid_persistent_exception::class,
+            ],
+            'Exceptional case, itemtype containing markup' => [
+                'setdata' => array_merge($valid, [
+                    'itemtype' => '<b>x</b>',
+                ]),
+                'expecteddata' => [],
+                'expectedexception' => \core\invalid_persistent_exception::class,
+            ],
+            'Exceptional case, itemtype containing whitespace' => [
+                'setdata' => array_merge($valid, [
+                    'itemtype' => 'mod lti',
+                ]),
+                'expecteddata' => [],
+                'expectedexception' => \core\invalid_persistent_exception::class,
+            ],
+            'Boundary case, maximum length title and servicesalt' => [
+                'setdata' => array_merge($valid, [
+                    'title' => str_repeat('a', 255),
+                    'servicesalt' => str_repeat('b', 40),
+                ]),
+                'expecteddata' => [
+                    'title' => str_repeat('a', 255),
+                    'servicesalt' => str_repeat('b', 40),
+                ],
+            ],
+            'customparams are stored raw' => [
+                'setdata' => array_merge($valid, [
+                    'customparams' => "a=1<2\nb=\$User.id\nc=x&y",
+                ]),
+                'expecteddata' => [
+                    'customparams' => "a=1<2\nb=\$User.id\nc=x&y",
+                ],
+            ],
+            'markdown text is stored unaltered' => [
+                'setdata' => array_merge($valid, [
+                    'text' => '# Heading <https://example.com> 1 < 2',
+                    'textformat' => FORMAT_MARKDOWN,
+                ]),
+                'expecteddata' => [
+                    'text' => '# Heading <https://example.com> 1 < 2',
+                    'textformat' => FORMAT_MARKDOWN,
+                ],
+            ],
         ];
+    }
+
+    /**
+     * Test the full create, read, update and delete cycle against the database.
+     *
+     * @return void
+     */
+    public function test_resource_link_crud_round_trip(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $rl = new resource_link(0, (object) [
+            'typeid' => 4,
+            'component' => 'mod_lti',
+            'itemtype' => 'mod_lti:activityplacement',
+            'itemid' => 432,
+            'contextid' => 33,
+            'url' => 'http://tool.example.com/my/resource',
+            'title' => 'My resource',
+            'gradable' => true,
+        ]);
+        $rl->create();
+        $id = $rl->get('id');
+        $this->assertGreaterThan(0, $id);
+
+        // Reload from the database and check defaults and types.
+        $reloaded = new resource_link($id);
+        $this->assertSame(true, $reloaded->get('gradable'));
+        $this->assertEquals(FORMAT_MOODLE, $reloaded->get('textformat'));
+        $this->assertEquals(LTI_LAUNCH_CONTAINER_DEFAULT, $reloaded->get('launchcontainer'));
+        $this->assertNull($reloaded->get('text'));
+        $this->assertNull($reloaded->get('customparams'));
+        $this->assertNull($reloaded->get('icon'));
+        $this->assertNull($reloaded->get('servicesalt'));
+
+        // Update.
+        $reloaded->set('title', 'Renamed');
+        $reloaded->set('gradable', false);
+        $reloaded->update();
+        $updated = new resource_link($id);
+        $this->assertSame('Renamed', $updated->get('title'));
+        $this->assertSame(false, $updated->get('gradable'));
+
+        // Delete.
+        $updated->delete();
+        $this->assertFalse($DB->record_exists(resource_link::TABLE, ['id' => $id]));
+    }
+
+    /**
+     * Test that a duplicate component, itemtype, itemid and contextid is rejected by the unique index.
+     *
+     * @return void
+     */
+    public function test_resource_link_duplicate_is_rejected(): void {
+        $this->resetAfterTest();
+
+        $data = (object) [
+            'typeid' => 4,
+            'component' => 'mod_lti',
+            'itemtype' => 'mod_lti:activityplacement',
+            'itemid' => 432,
+            'contextid' => 33,
+            'url' => 'http://tool.example.com/my/resource',
+            'title' => 'My resource',
+        ];
+        (new resource_link(0, $data))->create();
+
+        // The same placement under a different context is allowed.
+        $other = clone $data;
+        $other->contextid = 34;
+        (new resource_link(0, $other))->create();
+
+        // The same placement under the same context surfaces the database's unique index violation.
+        $this->expectException(\dml_write_exception::class);
+        (new resource_link(0, $data))->create();
     }
 }
