@@ -17,6 +17,8 @@
 namespace core_ltix\local\lticore\models;
 
 use core\persistent;
+use core_text;
+use lang_string;
 
 /**
  * Resource link persistent.
@@ -46,6 +48,7 @@ final class resource_link extends persistent {
                 'type' => PARAM_COMPONENT,
             ],
             'itemtype' => [
+                // Validated by validate_itemtype().
                 'type' => PARAM_RAW,
             ],
             'itemid' => [
@@ -61,14 +64,15 @@ final class resource_link extends persistent {
                 'type' => PARAM_TEXT,
             ],
             'text' => [
-                'type' => PARAM_CLEANHTML,
+                // Stored as provided, and cleaned on output by format_text() according to textformat.
+                'type' => PARAM_RAW,
                 'default' => null,
                 'null' => NULL_ALLOWED,
             ],
             'textformat' => [
                 'type' => PARAM_INT,
                 'default' => FORMAT_MOODLE,
-                'null' => NULL_ALLOWED,
+                'null' => NULL_NOT_ALLOWED,
                 'choices' => [
                     FORMAT_MOODLE,
                     FORMAT_HTML,
@@ -93,7 +97,8 @@ final class resource_link extends persistent {
                 ],
             ],
             'customparams' => [
-                'type' => PARAM_TEXT,
+                // Raw key=value lines, as in mod_lti. Values such as 'a=1<2' must survive intact.
+                'type' => PARAM_RAW,
                 'default' => null,
                 'null' => NULL_ALLOWED,
             ],
@@ -108,5 +113,49 @@ final class resource_link extends persistent {
                 'null' => NULL_ALLOWED,
             ],
         ];
+    }
+
+    /**
+     * Validate the itemtype.
+     *
+     * Item types are identifiers, such as 'mod_lti:activityplacement', stored in a char(100) column.
+     *
+     * @param string $value The itemtype.
+     * @return true|lang_string True if valid, else a lang_string describing the problem.
+     */
+    protected function validate_itemtype(string $value) {
+        if (core_text::strlen($value) > 100) {
+            return new lang_string('maximumchars', 'moodle', 100);
+        }
+        if (!preg_match('/^[A-Za-z0-9_.:\-]+$/', $value)) {
+            return new lang_string('invaliddata', 'error');
+        }
+        return true;
+    }
+
+    /**
+     * Validate the title length, which is stored in a char(255) column.
+     *
+     * @param string $value The title.
+     * @return true|lang_string True if valid, else a lang_string describing the problem.
+     */
+    protected function validate_title(string $value) {
+        if (core_text::strlen($value) > 255) {
+            return new lang_string('maximumchars', 'moodle', 255);
+        }
+        return true;
+    }
+
+    /**
+     * Validate the services salt length, which is stored in a char(40) column.
+     *
+     * @param string|null $value The services salt.
+     * @return true|lang_string True if valid, else a lang_string describing the problem.
+     */
+    protected function validate_servicesalt(?string $value) {
+        if ($value !== null && core_text::strlen($value) > 40) {
+            return new lang_string('maximumchars', 'moodle', 40);
+        }
+        return true;
     }
 }
