@@ -14,12 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace ltiservice_memberships\local\service;
+namespace ltixservice_memberships\local\service;
 
 /**
  * Tests for the names and roles memberships service.
  *
- * @package    ltiservice_memberships
+ * @package    ltixservice_memberships
  * @category   test
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -51,7 +51,7 @@ final class memberships_test extends \advanced_testcase {
             'name' => 'Test tool',
             'baseurl' => 'https://example.com/tool',
             'ltiversion' => 'LTI-1p3',
-            'ltiservice_memberships' => memberships::SERVICE_ENABLED,
+            'ltixservice_memberships' => memberships::SERVICE_ENABLED,
         ]);
         $module = $generator->create_module('lti', ['course' => $course->id, 'typeid' => $typeid]);
         $lti = $DB->get_record('lti', ['id' => $module->id], '*', MUST_EXIST);
@@ -62,9 +62,9 @@ final class memberships_test extends \advanced_testcase {
         $service = new memberships();
         $service->set_type(\core_ltix\helper::get_type($typeid));
         $service->set_typeconfig(\core_ltix\helper::get_type_config($typeid));
-        $resource = new \ltiservice_memberships\local\resources\contextmemberships($service);
+        $resource = new \ltixservice_memberships\local\resources\contextmemberships($service);
 
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         $response->set_accept('application/vnd.ims.lti-nrps.v2.membershipcontainer+json');
         $json = json_decode($service->get_members_json(
             $resource,

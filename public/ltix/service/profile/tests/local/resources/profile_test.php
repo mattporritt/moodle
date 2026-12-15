@@ -14,14 +14,14 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-namespace ltiservice_profile\local\resources;
+namespace ltixservice_profile\local\resources;
 
-use ltiservice_profile\local\service\profile as profileservice;
+use ltixservice_profile\local\service\profile as profileservice;
 
 /**
  * Tests for the tool consumer profile resource.
  *
- * @package    ltiservice_profile
+ * @package    ltixservice_profile
  * @category   test
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -60,9 +60,9 @@ final class profile_test extends \advanced_testcase {
 
         $_SERVER['REQUEST_METHOD'] = 'GET';
         $_SERVER['PATH_INFO'] = "/profile/{$guid}";
-        $_GET['lti_version'] = \mod_lti\local\ltiservice\service_base::LTI_VERSION2P0;
+        $_GET['lti_version'] = \core_ltix\local\ltiservice\service_base::LTI_VERSION2P0;
 
-        $response = new \mod_lti\local\ltiservice\response();
+        $response = new \core_ltix\local\ltiservice\response();
         (new profile(new profileservice()))->execute($response);
 
         unset($_GET['lti_version']);
