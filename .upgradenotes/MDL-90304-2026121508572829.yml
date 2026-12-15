@@ -1,0 +1,9 @@
+issueNumber: MDL-90304
+notes:
+  core_ltix:
+    - message: >-
+        A new `lti_resource_link` table, owned by `core_ltix`, stores one record
+        for each place a tool is linked from. Components create and read these
+        records with the `\core_ltix\local\lticore\models\resource_link`
+        persistent.
+      type: improved
