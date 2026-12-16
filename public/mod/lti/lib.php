@@ -46,6 +46,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use mod_lti\local\activity_resource_link;
+
 defined('MOODLE_INTERNAL') || die;
 
 require_once(__DIR__ . '/deprecatedlib.php');
@@ -125,6 +127,8 @@ function lti_add_instance($lti, $mform) {
     $completiontimeexpected = !empty($lti->completionexpected) ? $lti->completionexpected : null;
     \core_completion\api::update_completion_date_event($lti->coursemodule, 'lti', $lti->id, $completiontimeexpected);
 
+    activity_resource_link::save($lti, $lti->coursemodule);
+
     return $lti->id;
 }
 
@@ -177,7 +181,10 @@ function lti_update_instance($lti, $mform) {
     $completiontimeexpected = !empty($lti->completionexpected) ? $lti->completionexpected : null;
     \core_completion\api::update_completion_date_event($lti->coursemodule, 'lti', $lti->id, $completiontimeexpected);
 
-    return $DB->update_record('lti', $lti);
+    $result = $DB->update_record('lti', $lti);
+    activity_resource_link::save($lti, $lti->coursemodule);
+
+    return $result;
 }
 
 /**
@@ -209,6 +216,7 @@ function lti_delete_instance($id) {
 
     $cm = get_coursemodule_from_instance('lti', $id);
     \core_completion\api::update_completion_date_event($cm->id, 'lti', $id, null);
+    activity_resource_link::delete($cm->id);
 
     // We must delete the module record after we delete the grade item.
     if ($DB->delete_records("lti", array("id" => $basiclti->id)) ) {
