@@ -3275,12 +3275,17 @@ function lti_get_tool_settings($toolproxyid, $courseid = null, $instanceid = nul
  * @param int    $toolproxyid   Id of tool proxy record (or tool ID if negative)
  * @param int    $courseid      Id of course (null if system settings)
  * @param int    $instanceid    Id of course module (null if system or context settings)
+ * @throws \coding_exception If the tool proxy id is 0, which identifies neither a tool proxy nor a tool type.
  */
 function lti_set_tool_settings($settings, $toolproxyid, $courseid = null, $instanceid = null) {
     global $DB;
 
+    if (empty($toolproxyid)) {
+        throw new \coding_exception('A tool proxy id (positive) or a tool type id (negative) is required.');
+    }
+
     $json = json_encode($settings);
-    if ($toolproxyid >= 0) {
+    if ($toolproxyid > 0) {
         $record = $DB->get_record('lti_tool_settings', array('toolproxyid' => $toolproxyid,
             'course' => $courseid, 'coursemoduleid' => $instanceid));
     } else {
