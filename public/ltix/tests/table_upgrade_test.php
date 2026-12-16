@@ -412,19 +412,16 @@ final class table_upgrade_test extends \advanced_testcase {
         );
     }
 
-    public function test_uninstalling_mod_lti_removes_the_data_but_keeps_the_tables(): void {
-        global $CFG, $DB;
-        require_once($CFG->dirroot . '/mod/lti/db/uninstall.php');
+    public function test_uninstalling_mod_lti_leaves_the_core_tables_and_rows_alone(): void {
+        global $CFG;
 
-        $this->insert_rows($this->typeid, null);
-        $this->assertGreaterThan(0, $DB->count_records('lti_types'));
+        // Uninstalling a plugin drops the tables in its own install.xml and runs its db/uninstall.php.
+        // The core_ltix tables are not in the first and nothing deletes their rows in the second.
+        $this->assertFileDoesNotExist($CFG->dirroot . '/mod/lti/db/uninstall.php');
 
-        $this->assertTrue(xmldb_lti_uninstall());
-
-        $dbman = $DB->get_manager();
-        foreach (upgrade_helper::TABLES as $name) {
-            $this->assertTrue($dbman->table_exists($name), $name);
-            $this->assertEquals(0, $DB->count_records($name), $name);
-        }
+        $xmldbfile = new \xmldb_file($CFG->dirroot . '/mod/lti/db/install.xml');
+        $xmldbfile->loadXMLStructure();
+        $modltitables = array_map(fn($table) => $table->getName(), $xmldbfile->getStructure()->getTables());
+        $this->assertSame([], array_intersect(upgrade_helper::TABLES, $modltitables));
     }
 }
