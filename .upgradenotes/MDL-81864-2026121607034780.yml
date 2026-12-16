@@ -1,0 +1,10 @@
+issueNumber: MDL-81864
+notes:
+  core_ltix:
+    - message: >-
+        New core_ltix\local\backup\tool_backup and tool_restore classes back up
+        and restore LTI tools, their config and resource links for a component
+        that uses LTI. mod_lti's backup and restore steps now call them. The
+        lti.xml format is unchanged apart from a new ltiresourcelink element.
+        The ltixsource plugin type is now included in mod_lti backups.
+      type: improved
