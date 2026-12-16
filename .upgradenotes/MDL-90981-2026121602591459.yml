@@ -1,0 +1,10 @@
+issueNumber: MDL-90981
+notes:
+  core_ltix:
+    - message: >-
+        The core_ltix privacy provider now declares, exports and deletes the
+        personal data in lti_submission, lti_tool_proxies and lti_types. mod_lti
+        keeps only a link to the core_ltix subsystem, and its privacy strings
+        are deprecated. mod_lti no longer deletes these rows when it is
+        uninstalled.
+      type: changed
