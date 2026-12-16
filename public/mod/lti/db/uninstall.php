@@ -30,8 +30,10 @@
  * the tables and declares their privacy data, so the rows are deleted with the plugin, as they were before the tables
  * moved to core. The tables themselves stay in place.
  *
+ * The resource links that mod_lti keeps for its activities are removed as well. Links owned by other components are kept.
+ *
  * This is temporary. It must be revisited once other components use these tables, as their rows will then no longer
- * belong to mod_lti alone.
+ * belong to mod_lti alone. MDL-90981 replaces it with a hook that only removes the activity data.
  *
  * @return bool
  */
@@ -41,6 +43,8 @@ function xmldb_lti_uninstall(): bool {
     foreach (\core_ltix\local\upgrade_helper::TABLES as $table) {
         $DB->delete_records($table);
     }
+
+    $DB->delete_records('lti_resource_link', ['component' => 'mod_lti']);
 
     return true;
 }
