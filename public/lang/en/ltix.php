@@ -243,6 +243,7 @@ $string['privacy:metadata:timemodified'] = 'The time when the record was modifie
 $string['privacy:metadata:userid'] = 'The ID of the user accessing the LTI Consumer';
 $string['privacy:metadata:useridnumber'] = 'The ID number of the user accessing the LTI Consumer';
 $string['privacy:metadata:username'] = 'The username of the user accessing the LTI Consumer';
+$string['privacy:path:lti_types'] = 'LTI tools';
 $string['publickey'] = 'Public key';
 $string['publickey_help'] = 'The public key (in PEM format) provided by the tool to allow signatures of incoming messages and service requests to be verified.';
 $string['publickeyset'] = 'Public keyset URL';
