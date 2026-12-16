@@ -1,0 +1,8 @@
+issueNumber: MDL-90980
+notes:
+  mod_lti:
+    - message: >-
+        Creating, updating or deleting a mod_lti activity now also creates,
+        updates or deletes its core_ltix resource link (lti_resource_link). An
+        upgrade step creates links for existing activities.
+      type: changed

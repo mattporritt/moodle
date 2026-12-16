@@ -553,7 +553,7 @@ trait characterisation_trait {
      * @return string[]
      */
     protected function lti_activity_bound_tables(): array {
-        return [];
+        return ['lti_resource_link'];
     }
 
     /**
@@ -563,7 +563,8 @@ trait characterisation_trait {
      * @return int
      */
     protected function lti_resource_links_for_tool(int $typeid): int {
-        return 0;
+        global $DB;
+        return $DB->count_records('lti_resource_link', ['typeid' => $typeid]);
     }
 
     /**
@@ -573,7 +574,12 @@ trait characterisation_trait {
      * @return int
      */
     protected function lti_resource_links_without_activity(int $typeid): int {
-        return 0;
+        global $DB;
+        return $DB->count_records_select(
+            'lti_resource_link',
+            'typeid = :typeid AND NOT EXISTS (SELECT 1 FROM {course_modules} cm WHERE cm.id = {lti_resource_link}.itemid)',
+            ['typeid' => $typeid]
+        );
     }
 
     /**

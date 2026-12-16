@@ -49,6 +49,114 @@ final class lib_test extends \advanced_testcase {
     }
 
     /**
+     * Test that adding, updating and deleting an activity creates, updates and deletes its resource link.
+     *
+     * @covers \mod_lti\local\activity_resource_link
+     */
+    public function test_resource_link_follows_activity(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'name' => 'LTI A']);
+        $cm = get_coursemodule_from_instance('lti', $lti->id);
+
+        $link = \mod_lti\local\activity_resource_link::get($cm->id);
+        $this->assertNotNull($link);
+        $this->assertSame(1, $DB->count_records('lti_resource_link'));
+        $this->assertEquals(\core\context\module::instance($cm->id)->id, $link->get('contextid'));
+        $this->assertSame('LTI A', $link->get('title'));
+        $this->assertSame($lti->servicesalt, $link->get('servicesalt'));
+        $this->assertNotEmpty($link->get('timecreated'));
+
+        // Update the activity.
+        $lti->coursemodule = $cm->id;
+        $lti->instance = $lti->id;
+        $lti->cmidnumber = '';
+        $lti->name = 'LTI B';
+        $lti->launchcontainer = LTI_LAUNCH_CONTAINER_WINDOW;
+        $lti->instructorcustomparameters = 'a=1';
+        lti_update_instance($lti, null);
+        $link = \mod_lti\local\activity_resource_link::get($cm->id);
+        $this->assertSame(1, $DB->count_records('lti_resource_link'));
+        $this->assertSame('LTI B', $link->get('title'));
+        $this->assertEquals(LTI_LAUNCH_CONTAINER_WINDOW, $link->get('launchcontainer'));
+        $this->assertSame('a=1', $link->get('customparams'));
+        $this->assertSame($lti->servicesalt, $link->get('servicesalt'));
+
+        \core_courseformat\formatactions::cm($course->id)->delete($cm->id);
+        $this->assertSame(0, $DB->count_records('lti_resource_link'));
+    }
+
+    /**
+     * Test that deleting a course deletes the resource links of its activities.
+     *
+     * @covers \mod_lti\local\activity_resource_link
+     */
+    public function test_resource_link_deleted_with_course(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $other = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->create_module('lti', ['course' => $other->id]);
+        $this->assertSame(3, $DB->count_records('lti_resource_link'));
+
+        delete_course($course, false);
+        $this->assertSame(1, $DB->count_records('lti_resource_link'));
+    }
+
+    /**
+     * Test that a missing resource link does not break update or delete, and that update recreates it.
+     *
+     * @covers \mod_lti\local\activity_resource_link
+     */
+    public function test_resource_link_missing(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $cm = get_coursemodule_from_instance('lti', $lti->id);
+
+        $DB->delete_records('lti_resource_link');
+        $lti->coursemodule = $cm->id;
+        $lti->instance = $lti->id;
+        $lti->cmidnumber = '';
+        $this->assertTrue(lti_update_instance($lti, null));
+        $this->assertSame(1, $DB->count_records('lti_resource_link'));
+
+        $DB->delete_records('lti_resource_link');
+        $this->assertTrue(lti_delete_instance($lti->id));
+    }
+
+    /**
+     * Test that a null typeid is stored as 0 and a long name is shortened to fit the link title.
+     *
+     * @covers \mod_lti\local\activity_resource_link
+     */
+    public function test_resource_link_typeid_and_title(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'name' => str_repeat('n', 300)]);
+        $cm = get_coursemodule_from_instance('lti', $lti->id);
+        $DB->set_field('lti', 'typeid', null, ['id' => $lti->id]);
+
+        $record = $DB->get_record('lti', ['id' => $lti->id]);
+        $link = \mod_lti\local\activity_resource_link::save($record, $cm->id);
+        $this->assertEquals(0, $link->get('typeid'));
+        $this->assertSame(255, \core_text::strlen($link->get('title')));
+    }
+
+    /**
      * Test lti_view
      * @return void
      */
