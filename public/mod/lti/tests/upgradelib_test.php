@@ -1,0 +1,82 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace mod_lti;
+
+/**
+ * Tests for the mod_lti upgrade helpers.
+ *
+ * @package    mod_lti
+ * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     ::mod_lti_create_resource_links
+ */
+final class upgradelib_test extends \advanced_testcase {
+    /**
+     * Test that every activity gets one link, and that running the step again changes nothing.
+     */
+    public function test_create_resource_links(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/lti/db/upgradelib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $ltis = [];
+        foreach ([0, 0, 0] as $i) {
+            $ltis[] = $this->getDataGenerator()->create_module('lti', [
+                'course' => $course->id,
+                'name' => $i . str_repeat('n', 300),
+                'instructorcustomparameters' => 'a=1',
+            ]);
+        }
+        // Activities as they were before step 2: a manual one (typeid 0) and a restored one (typeid null).
+        $DB->set_field('lti', 'typeid', null, ['id' => $ltis[1]->id]);
+        $DB->delete_records('lti_resource_link');
+
+        $before = time();
+        mod_lti_create_resource_links();
+
+        $this->assertSame(3, $DB->count_records('lti_resource_link'));
+        foreach ($ltis as $lti) {
+            $cm = get_coursemodule_from_instance('lti', $lti->id);
+            $link = $DB->get_record('lti_resource_link', ['id' => $lti->id], '*', MUST_EXIST);
+            $this->assertEquals($cm->id, $link->itemid);
+            $this->assertEquals(\core\context\module::instance($cm->id)->id, $link->contextid);
+            $this->assertSame('mod_lti', $link->component);
+            $this->assertSame('mod_lti:activityplacement', $link->itemtype);
+            $this->assertEquals(0, $link->typeid);
+            $this->assertEquals(1, $link->gradable);
+            $this->assertSame('a=1', $link->customparams);
+            $this->assertSame($lti->servicesalt, $link->servicesalt);
+            $this->assertSame(255, \core_text::strlen($link->title));
+            $this->assertGreaterThanOrEqual($before, $link->timecreated);
+            $this->assertGreaterThanOrEqual($before, $link->timemodified);
+            $this->assertEquals(0, $link->usermodified);
+        }
+
+        // Running it again changes nothing.
+        $rows = $DB->get_records('lti_resource_link');
+        mod_lti_create_resource_links();
+        $this->assertEquals($rows, $DB->get_records('lti_resource_link'));
+
+        // The sequence was reset, so a new activity does not collide with the backfilled ids.
+        $new = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $newcm = get_coursemodule_from_instance('lti', $new->id);
+        $this->assertNotNull(\mod_lti\local\activity_resource_link::get($newcm->id));
+        $this->assertSame(4, $DB->count_records('lti_resource_link'));
+    }
+}

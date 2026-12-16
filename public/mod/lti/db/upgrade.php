@@ -118,5 +118,14 @@ function xmldb_lti_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026110700, 'lti');
     }
 
+    if ($oldversion < 2026121600) {
+        // Every existing lti activity needs a resource link.
+        require_once($CFG->dirroot . '/mod/lti/db/upgradelib.php');
+        mod_lti_create_resource_links();
+
+        // Lti savepoint reached.
+        upgrade_mod_savepoint(true, 2026121600, 'lti');
+    }
+
     return true;
 }
