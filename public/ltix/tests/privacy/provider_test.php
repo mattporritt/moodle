@@ -38,6 +38,7 @@ require_once("{$CFG->dirroot}/ltix/tests/generator/lib.php");
  * @package    core_ltix
  * @copyright  2018 Mark Nelson <markn@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \core_ltix\privacy\provider
  */
 final class provider_test extends \core_privacy\tests\provider_testcase {
     /**
@@ -182,7 +183,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
         $this->assertTrue($writer->has_any_data());
 
-        $data = $writer->get_data();
+        $subcontext = [get_string('privacy:path:lti_types', 'core_ltix')];
+        $data = $writer->get_data($subcontext);
         $this->assertCount(2, $data->lti_types);
 
         $coursecontext = \context_course::instance($course2->id);
@@ -191,8 +193,10 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
         $this->assertTrue($writer->has_any_data());
 
-        $data = $writer->get_data();
+        $data = $writer->get_data($subcontext);
         $this->assertCount(1, $data->lti_types);
+        // The course context data itself is left for the core course export.
+        $this->assertEmpty((array) $writer->get_data());
     }
 
     /**
@@ -229,41 +233,50 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->resetAfterTest();
 
         $course = $this->getDataGenerator()->create_course();
+        $othercourse = $this->getDataGenerator()->create_course();
         $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
 
         // Create users that will make LTI tools.
         $user1 = $this->getDataGenerator()->create_user();
         $this->setUser($user1);
         $ltigenerator->create_tool_types(['baseurl' => 'https://www.moodle.org', 'course' => $course->id]);
+        $ltigenerator->create_tool_types(['baseurl' => 'https://www.moodle.org', 'course' => $othercourse->id]);
+        $ltigenerator->create_tool_types(['baseurl' => 'https://www.moodle.org', 'course' => SITEID]);
         $ltigenerator->create_tool_proxies([]);
 
         $user2 = $this->getDataGenerator()->create_user();
         $this->setUser($user2);
         $ltigenerator->create_tool_types(['baseurl' => 'https://www.moodle.org', 'course' => $course->id]);
 
-        // Before deletion, we should have 2 responses in lti_types.
-        $count = $DB->count_records('lti_types', ['course' => $course->id]);
-        $this->assertEquals(2, $count);
+        // Before deletion, we should have 2 records in lti_types for the course.
+        $this->assertEquals(2, $DB->count_records('lti_types', ['course' => $course->id]));
+        $this->assertEquals(1, $DB->count_records('lti_types', ['course' => $othercourse->id]));
+        $this->assertEquals(1, $DB->count_records('lti_types', ['course' => SITEID]));
 
         // Delete data based on context.
         $ccontext = \context_course::instance($course->id);
         provider::delete_data_for_all_users_in_context($ccontext);
 
-        // After deletion, we should have 0 records in lti_types.
-        $count = $DB->count_records('lti_types', ['course' => $course->id]);
-        $this->assertEquals(0, $count);
+        // After deletion, only the tools of that course are gone.
+        $this->assertEquals(0, $DB->count_records('lti_types', ['course' => $course->id]));
+        $this->assertEquals(1, $DB->count_records('lti_types', ['course' => $othercourse->id]));
+        $this->assertEquals(1, $DB->count_records('lti_types', ['course' => SITEID]));
+
+        // Deleting the site course context keeps the site wide tools but anonymises them.
+        provider::delete_data_for_all_users_in_context(\context_course::instance(SITEID));
+        $this->assertEquals(1, $DB->count_records('lti_types', ['course' => SITEID, 'createdby' => 0]));
+        $this->assertEquals(1, $DB->count_records('lti_types', ['course' => $othercourse->id, 'createdby' => $user1->id]));
 
         // Before deletion, we should have 1 record in lti_tool_proxies.
-        $count = $DB->count_records('lti_tool_proxies');
-        $this->assertEquals(1, $count);
+        $this->assertEquals(1, $DB->count_records('lti_tool_proxies', ['createdby' => $user1->id]));
 
         // Delete data based on context.
-        $scontext = \context_system::instance();
-        provider::delete_data_for_all_users_in_context($scontext);
+        provider::delete_data_for_all_users_in_context(\context_system::instance());
 
-        // After deletion, we should have 0 records in lti_types.
-        $count = $DB->count_records('lti_tool_proxies');
-        $this->assertEquals(0, $count);
+        // The tool proxies are kept, but no longer linked to a user. Tools in courses are untouched.
+        $this->assertEquals(1, $DB->count_records('lti_tool_proxies'));
+        $this->assertEquals(0, $DB->count_records('lti_tool_proxies', ['createdby' => $user1->id]));
+        $this->assertEquals(1, $DB->count_records('lti_types', ['course' => $othercourse->id]));
     }
 
     /**
@@ -283,17 +296,22 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $ltigenerator->create_tool_types(['baseurl' => 'https://www.moodle.org', 'course' => $course->id]);
         $ltigenerator->create_tool_proxies([]);
 
+        // A tool by the same user in another course, which is not part of the approved contexts.
+        $othercourse = $this->getDataGenerator()->create_course();
+        $ltigenerator->create_tool_types(['baseurl' => 'https://www.moodle.org', 'course' => $othercourse->id]);
+
         $user2 = $this->getDataGenerator()->create_user();
         $this->setUser($user2);
         $ltigenerator->create_tool_types(['baseurl' => 'https://www.moodle.org', 'course' => $course->id]);
+        $ltigenerator->create_tool_proxies([]);
 
         // Before deletion we should have 2 responses.
         $count = $DB->count_records('lti_types', ['course' => $course->id]);
         $this->assertEquals(2, $count);
 
-        // Before deletion, we should have 1 record in lti_tool_proxies.
+        // Before deletion, we should have 2 records in lti_tool_proxies.
         $count = $DB->count_records('lti_tool_proxies');
-        $this->assertEquals(1, $count);
+        $this->assertEquals(2, $count);
 
         $context = \context_course::instance($course->id);
         $contextlist = new approved_contextlist(
@@ -310,12 +328,16 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $count = $DB->count_records('lti_types', ['course' => $course->id, 'createdby' => $user1->id]);
         $this->assertEquals(0, $count);
 
-        // After deletion the lti type for the first user should have been updated.
-        // The LTI type will not be deleted, in case it is used by someone else, but the createdby field will be reset.
+        // The data of the same user in a context that was not approved, and of other users, is untouched.
+        $this->assertEquals(1, $DB->count_records('lti_types', ['course' => $othercourse->id, 'createdby' => $user1->id]));
+        $this->assertEquals(1, $DB->count_records('lti_types', ['course' => $course->id, 'createdby' => $user2->id]));
+
+        // After deletion the lti tool proxy for the first user should have been updated.
         $count = $DB->count_records('lti_tool_proxies');
-        $this->assertEquals(1, $count);
+        $this->assertEquals(2, $count);
         $count = $DB->count_records('lti_tool_proxies', ['createdby' => $user1->id]);
         $this->assertEquals(0, $count);
+        $this->assertEquals(1, $DB->count_records('lti_tool_proxies', ['createdby' => $user2->id]));
     }
 
     /**
@@ -344,6 +366,11 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->setUser($user3);
         $ltigenerator->create_tool_types(['baseurl' => 'https://www.moodle.org', 'course' => $course->id]);
 
+        // A tool by an approved user in another course must not be touched.
+        $othercourse = $this->getDataGenerator()->create_course();
+        $this->setUser($user1);
+        $ltigenerator->create_tool_types(['baseurl' => 'https://www.moodle.org', 'course' => $othercourse->id]);
+
         // Before deletion we should have 3 responses.
         $count = $DB->count_records('lti_types', ['course' => $course->id]);
         $this->assertEquals(3, $count);
@@ -363,5 +390,64 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         // Check the submission for the third user is still there.
         $count = $DB->count_records('lti_types', ['course' => $course->id, 'createdby' => $user3->id]);
         $this->assertEquals(1, $count);
+
+        // The tool of the approved user in the other course is untouched.
+        $count = $DB->count_records('lti_types', ['course' => $othercourse->id, 'createdby' => $user1->id]);
+        $this->assertEquals(1, $count);
+    }
+
+    /**
+     * Submissions are only reachable through mod_lti, so rows left after mod_lti is uninstalled are not handled.
+     *
+     * This documents the known limitation, to be resolved with MDL-84653.
+     */
+    public function test_submissions_without_mod_lti_activity_are_not_handled(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+
+        $user = $this->getDataGenerator()->create_user();
+        // A submission whose activity no longer exists, as after mod_lti has been uninstalled.
+        $DB->insert_record('lti_submission', (object) [
+            'ltiid' => 12345,
+            'userid' => $user->id,
+            'datesubmitted' => time(),
+            'dateupdated' => time(),
+            'gradepercent' => 50,
+            'originalgrade' => 50,
+            'launchid' => 1,
+            'state' => 1,
+        ]);
+
+        // The core_ltix provider reports no context for it, so no request can export or delete the row.
+        $contextlist = provider::get_contexts_for_userid($user->id);
+        $this->assertEquals([SYSCONTEXTID], $contextlist->get_contextids());
+
+        provider::delete_data_for_user(new approved_contextlist($user, 'core_ltix', [SYSCONTEXTID]));
+        $this->assertEquals(1, $DB->count_records('lti_submission', ['userid' => $user->id]));
+    }
+
+    /**
+     * The tool proxy is only anonymised for the approved users in the system context.
+     */
+    public function test_delete_data_for_users_system_context(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+
+        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
+        $user1 = $this->getDataGenerator()->create_user();
+        $this->setUser($user1);
+        $ltigenerator->create_tool_proxies([]);
+        $user2 = $this->getDataGenerator()->create_user();
+        $this->setUser($user2);
+        $ltigenerator->create_tool_proxies([]);
+
+        $approvedlist = new approved_userlist(\context_system::instance(), 'core_ltix', [$user1->id]);
+        provider::delete_data_for_users($approvedlist);
+
+        $this->assertEquals(2, $DB->count_records('lti_tool_proxies'));
+        $this->assertEquals(0, $DB->count_records('lti_tool_proxies', ['createdby' => $user1->id]));
+        $this->assertEquals(1, $DB->count_records('lti_tool_proxies', ['createdby' => $user2->id]));
     }
 }

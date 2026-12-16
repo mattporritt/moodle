@@ -26,7 +26,10 @@ use core_privacy\local\request\userlist;
 use core_privacy\local\request\approved_userlist;
 
 /**
- * Privacy Subsystem for core_ltix implementing null_provider.
+ * Privacy provider for the core_ltix subsystem.
+ *
+ * Declares, exports and deletes the personal data held in the lti_submission, lti_tool_proxies
+ * and lti_types tables.
  *
  * @package    core_ltix
  * @author     Alex Morris <alex.morris@catalyst.net.nz>
@@ -34,7 +37,7 @@ use core_privacy\local\request\approved_userlist;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class provider implements
-    // core_ltix stores user data.
+    // The core_ltix subsystem stores user data.
     \core_privacy\local\metadata\provider,
 
     // This plugin is capable of determining which users have data within it.
@@ -158,7 +161,7 @@ class provider implements
         string $insql,
         array $params
     ): void {
-        // TODO: Add handling for LTI instance table.
+        // TODO MDL-84653: Add handling for LTI instance table.
 
         $sql = "SELECT {$alias}.userid
                 FROM {lti_submission} {$alias}
@@ -203,7 +206,7 @@ class provider implements
      * @return array join/where/params SQL parts to include in queries
      */
     public static function get_join_sql(int $userid): array {
-        // TODO: Add handling for LTI instance table.
+        // TODO MDL-84653: Add handling for LTI instance table.
 
         $join = "INNER JOIN {lti_submission} ltisub
                 ON ltisub.ltiid = lti.id ";
@@ -267,7 +270,8 @@ class provider implements
         }, function ($courseid, $data) {
             $context = \context_course::instance($courseid);
             $finaldata = (object) ['lti_types' => $data];
-            writer::with_context($context)->export_data([], $finaldata);
+            // Use a subcontext so the core course export does not overwrite this data.
+            writer::with_context($context)->export_data([get_string('privacy:path:lti_types', 'core_ltix')], $finaldata);
         });
     }
 
@@ -311,7 +315,7 @@ class provider implements
 
     /**
      * Export personal data for the given approved_contextlist related to LTI submissions.
-     * TODO: This is tightly coupled to mod_lti. It needs to be rewritten and will need to include the instance table too.
+     * TODO MDL-84653: This is tightly coupled to mod_lti. It needs to be rewritten and include the instance table too.
      *
      * @param approved_contextlist $contextlist a list of contexts approved for export.
      * @return void
@@ -359,6 +363,7 @@ class provider implements
 
     /**
      * Deletes LTI data for all users in a given context.
+     * Only the records that belong to the given context are affected.
      *
      * @param \context $context The context to delete all data for.
      * @return void
@@ -367,9 +372,15 @@ class provider implements
         global $DB;
 
         if ($context->contextlevel == CONTEXT_SYSTEM) {
-            $DB->delete_records('lti_tool_proxies');
+            // Tool proxies are shared across the site, so only remove the link to the users who created them.
+            $DB->set_field('lti_tool_proxies', 'createdby', 0);
         } else if ($context->contextlevel == CONTEXT_COURSE) {
-            $DB->delete_records('lti_types');
+            if ($context->instanceid == SITEID) {
+                // The site course holds the site-wide tools, which other courses use, so only anonymise them.
+                $DB->set_field('lti_types', 'createdby', 0, ['course' => SITEID]);
+            } else {
+                $DB->delete_records('lti_types', ['course' => $context->instanceid]);
+            }
         }
     }
 
@@ -390,13 +401,17 @@ class provider implements
         foreach ($contextlist->get_contexts() as $context) {
             if ($context->contextlevel == CONTEXT_SYSTEM) {
                 $table = 'lti_tool_proxies';
+                $select = 'createdby = :userid';
+                $params = ['userid' => $contextlist->get_user()->id];
             } else if ($context->contextlevel == CONTEXT_COURSE) {
                 $table = 'lti_types';
+                $select = 'createdby = :userid AND course = :courseid';
+                $params = ['userid' => $contextlist->get_user()->id, 'courseid' => $context->instanceid];
             } else {
                 continue;
             }
 
-            $DB->set_field_select($table, 'createdby', 0, 'createdby = ?', [$contextlist->get_user()->id]);
+            $DB->set_field_select($table, 'createdby', 0, $select, $params);
         }
     }
 
@@ -413,16 +428,21 @@ class provider implements
 
         $context = $userlist->get_context();
 
+        [$usersql, $userparams] = $DB->get_in_or_equal($userlist->get_userids(), SQL_PARAMS_NAMED);
+
         if ($context->contextlevel == CONTEXT_SYSTEM) {
             $table = 'lti_tool_proxies';
+            $select = "createdby {$usersql}";
+            $params = $userparams;
         } else if ($context->contextlevel == CONTEXT_COURSE) {
             $table = 'lti_types';
+            $select = "createdby {$usersql} AND course = :courseid";
+            $params = array_merge($userparams, ['courseid' => $context->instanceid]);
         } else {
             return;
         }
 
-        [$usersql, $userparams] = $DB->get_in_or_equal($userlist->get_userids(), SQL_PARAMS_NAMED);
-        $DB->set_field_select($table, 'createdby', 0, "createdby {$usersql}", $userparams);
+        $DB->set_field_select($table, 'createdby', 0, $select, $params);
     }
 
     /**
@@ -432,8 +452,8 @@ class provider implements
      * @param int|array|null $userids User ID or array of IDs to delete the data for.
      * @return void
      */
-    public static function delete_instance_data(int $ltiid, int|array $userids = null): void {
-        // TODO: Add handling for LTI instance table.
+    public static function delete_instance_data(int $ltiid, int|array|null $userids = null): void {
+        // TODO MDL-84653: Add handling for LTI instance table.
 
         global $DB;
 
@@ -487,8 +507,8 @@ class provider implements
 
     /**
      * Return a dict of LTI IDs mapped to their course module ID.
-     * TODO: This is used by export_user_data_lti_submissions() and shouldn't be here.
-     * TODO: Deal with this when export_user_data_lti_submissions() is fixed.
+     * TODO MDL-84653: This is used by export_user_data_lti_submissions() and shouldn't be here.
+     * Deal with this when export_user_data_lti_submissions() is fixed.
      *
      * @param array $cmids The course module IDs.
      * @return array In the form of [$ltiid => $cmid].
