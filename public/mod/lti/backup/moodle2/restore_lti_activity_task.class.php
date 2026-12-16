@@ -71,6 +71,19 @@ class restore_lti_activity_task extends restore_activity_task {
     }
 
     /**
+     * Create the resource link of the restored activity.
+     *
+     * This runs after the structure step, so the activity's tool is final. Backup and restore of the link itself
+     * is not yet supported, so a restored (or duplicated, or copied) activity gets a link as a new activity does.
+     */
+    public function after_restore() {
+        global $DB;
+
+        $lti = $DB->get_record('lti', ['id' => $this->get_activityid()], '*', MUST_EXIST);
+        \mod_lti\local\activity_resource_link::save($lti, $this->get_moduleid());
+    }
+
+    /**
      * Define the contents in the activity that must be
      * processed by the link decoder
      */

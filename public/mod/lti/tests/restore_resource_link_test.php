@@ -1,0 +1,103 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace mod_lti;
+
+use core\context\module;
+use mod_lti\local\activity_resource_link;
+
+/**
+ * Tests that restored and duplicated activities get a resource link.
+ *
+ * @package    mod_lti
+ * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \restore_lti_activity_task::after_restore
+ */
+final class restore_resource_link_test extends \advanced_testcase {
+    /**
+     * Test that duplicating an activity gives the copy its own link.
+     */
+    public function test_duplicate_activity(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'name' => 'Original']);
+        $cm = get_coursemodule_from_instance('lti', $lti->id);
+
+        $newcm = duplicate_module($course, get_fast_modinfo($course)->get_cm($cm->id));
+
+        $this->assertSame(2, $DB->count_records('lti_resource_link'));
+        $link = activity_resource_link::get($newcm->id);
+        $this->assertNotNull($link);
+        $this->assertEquals(module::instance($newcm->id)->id, $link->get('contextid'));
+        $this->assertEquals($newcm->instance, $DB->get_field('lti', 'id', ['id' => $newcm->instance]));
+        $this->assertNotEquals(activity_resource_link::get($cm->id)->get('id'), $link->get('id'));
+    }
+
+    /**
+     * Test that restoring a course into a new course gives each activity a link.
+     */
+    public function test_restore_course(): void {
+        global $CFG, $DB, $USER;
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'name' => 'One']);
+        $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'name' => 'Two']);
+
+        $bc = new \backup_controller(
+            \backup::TYPE_1COURSE,
+            $course->id,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            $USER->id
+        );
+        $bc->execute_plan();
+        $backupid = $bc->get_backupid();
+        $file = $bc->get_results()['backup_destination'];
+        $file->extract_to_pathname(get_file_packer('application/vnd.moodle.backup'), "{$CFG->tempdir}/backup/{$backupid}");
+        $bc->destroy();
+
+        $newcourseid = \restore_dbops::create_new_course('Restored', 'restored', $course->category);
+        $rc = new \restore_controller(
+            $backupid,
+            $newcourseid,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            $USER->id,
+            \backup::TARGET_NEW_COURSE
+        );
+        $this->assertTrue($rc->execute_precheck());
+        $rc->execute_plan();
+        $rc->destroy();
+
+        $this->assertSame(4, $DB->count_records('lti_resource_link'));
+        foreach ($DB->get_records('lti', ['course' => $newcourseid]) as $restored) {
+            $cm = get_coursemodule_from_instance('lti', $restored->id);
+            $link = activity_resource_link::get($cm->id);
+            $this->assertNotNull($link);
+            $this->assertSame($restored->name, $link->get('title'));
+            $this->assertEquals(module::instance($cm->id)->id, $link->get('contextid'));
+        }
+    }
+}
