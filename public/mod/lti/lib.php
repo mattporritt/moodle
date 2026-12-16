@@ -109,25 +109,34 @@ function lti_add_instance($lti, $mform) {
         $lti->grade = 0;
     }
 
-    $lti->id = $DB->insert_record('lti', $lti);
+    // The activity and its resource link are written together, so a failure does not leave one without the other.
+    $transaction = $DB->start_delegated_transaction();
 
-    if (isset($lti->instructorchoiceacceptgrades) && $lti->instructorchoiceacceptgrades == LTI_SETTING_ALWAYS) {
-        if (!isset($lti->cmidnumber)) {
-            $lti->cmidnumber = '';
+    try {
+        $lti->id = $DB->insert_record('lti', $lti);
+
+        if (isset($lti->instructorchoiceacceptgrades) && $lti->instructorchoiceacceptgrades == LTI_SETTING_ALWAYS) {
+            if (!isset($lti->cmidnumber)) {
+                $lti->cmidnumber = '';
+            }
+
+            lti_grade_item_update($lti);
         }
 
-        lti_grade_item_update($lti);
+        $services = \core_ltix\helper::get_services();
+        foreach ($services as $service) {
+            $service->instance_added($lti);
+        }
+
+        $completiontimeexpected = !empty($lti->completionexpected) ? $lti->completionexpected : null;
+        \core_completion\api::update_completion_date_event($lti->coursemodule, 'lti', $lti->id, $completiontimeexpected);
+
+        activity_resource_link::save($lti, $lti->coursemodule);
+
+        $transaction->allow_commit();
+    } catch (\Throwable $e) {
+        $transaction->rollback($e);
     }
-
-    $services = \core_ltix\helper::get_services();
-    foreach ($services as $service) {
-        $service->instance_added( $lti );
-    }
-
-    $completiontimeexpected = !empty($lti->completionexpected) ? $lti->completionexpected : null;
-    \core_completion\api::update_completion_date_event($lti->coursemodule, 'lti', $lti->id, $completiontimeexpected);
-
-    activity_resource_link::save($lti, $lti->coursemodule);
 
     return $lti->id;
 }
@@ -149,40 +158,49 @@ function lti_update_instance($lti, $mform) {
     $lti->timemodified = time();
     $lti->id = $lti->instance;
 
-    if (!isset($lti->showtitlelaunch)) {
-        $lti->showtitlelaunch = 0;
+    // The activity and its resource link are written together, so a failure does not leave them out of step.
+    $transaction = $DB->start_delegated_transaction();
+
+    try {
+        if (!isset($lti->showtitlelaunch)) {
+            $lti->showtitlelaunch = 0;
+        }
+
+        if (!isset($lti->showdescriptionlaunch)) {
+            $lti->showdescriptionlaunch = 0;
+        }
+
+        \core_ltix\helper::force_type_config_settings($lti, \core_ltix\helper::get_type_config_by_instance($lti));
+
+        if (isset($lti->instructorchoiceacceptgrades) && $lti->instructorchoiceacceptgrades == LTI_SETTING_ALWAYS) {
+            lti_grade_item_update($lti);
+        } else {
+            // Instance is no longer accepting grades from Provider, set grade to "No grade" value 0.
+            $lti->grade = 0;
+            $lti->instructorchoiceacceptgrades = 0;
+
+            lti_grade_item_delete($lti);
+        }
+
+        if ($lti->typeid == 0 && isset($lti->urlmatchedtypeid)) {
+            $lti->typeid = $lti->urlmatchedtypeid;
+        }
+
+        $services = \core_ltix\helper::get_services();
+        foreach ($services as $service) {
+            $service->instance_updated($lti);
+        }
+
+        $completiontimeexpected = !empty($lti->completionexpected) ? $lti->completionexpected : null;
+        \core_completion\api::update_completion_date_event($lti->coursemodule, 'lti', $lti->id, $completiontimeexpected);
+
+        $result = $DB->update_record('lti', $lti);
+        activity_resource_link::save($lti, $lti->coursemodule);
+
+        $transaction->allow_commit();
+    } catch (\Throwable $e) {
+        $transaction->rollback($e);
     }
-
-    if (!isset($lti->showdescriptionlaunch)) {
-        $lti->showdescriptionlaunch = 0;
-    }
-
-    \core_ltix\helper::force_type_config_settings($lti, \core_ltix\helper::get_type_config_by_instance($lti));
-
-    if (isset($lti->instructorchoiceacceptgrades) && $lti->instructorchoiceacceptgrades == LTI_SETTING_ALWAYS) {
-        lti_grade_item_update($lti);
-    } else {
-        // Instance is no longer accepting grades from Provider, set grade to "No grade" value 0.
-        $lti->grade = 0;
-        $lti->instructorchoiceacceptgrades = 0;
-
-        lti_grade_item_delete($lti);
-    }
-
-    if ($lti->typeid == 0 && isset($lti->urlmatchedtypeid)) {
-        $lti->typeid = $lti->urlmatchedtypeid;
-    }
-
-    $services = \core_ltix\helper::get_services();
-    foreach ($services as $service) {
-        $service->instance_updated( $lti );
-    }
-
-    $completiontimeexpected = !empty($lti->completionexpected) ? $lti->completionexpected : null;
-    \core_completion\api::update_completion_date_event($lti->coursemodule, 'lti', $lti->id, $completiontimeexpected);
-
-    $result = $DB->update_record('lti', $lti);
-    activity_resource_link::save($lti, $lti->coursemodule);
 
     return $result;
 }

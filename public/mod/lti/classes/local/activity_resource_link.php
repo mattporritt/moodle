@@ -42,6 +42,8 @@ class activity_resource_link {
      * @return resource_link The saved resource link.
      */
     public static function save(\stdClass $lti, int $cmid): resource_link {
+        global $DB;
+
         $link = self::get($cmid) ?? new resource_link();
 
         $link->from_record((object) [
@@ -55,16 +57,36 @@ class activity_resource_link {
             'title' => core_text::substr($lti->name, 0, 255),
             'text' => $lti->intro ?? null,
             'textformat' => $lti->introformat ?? FORMAT_MOODLE,
-            'gradable' => true,
+            // A link is gradable when its activity accepts grades back from the tool.
+            'gradable' => isset($lti->instructorchoiceacceptgrades) && $lti->instructorchoiceacceptgrades == LTI_SETTING_ALWAYS,
             'launchcontainer' => $lti->launchcontainer ?? LTI_LAUNCH_CONTAINER_DEFAULT,
             'customparams' => !empty($lti->instructorcustomparameters) ? $lti->instructorcustomparameters : null,
             'icon' => !empty($lti->icon) ? $lti->icon : null,
-            // The salt is generated when the activity is created and does not change.
-            'servicesalt' => $link->get('id') ? $link->get('servicesalt') : ($lti->servicesalt ?? null),
+            // The salt is generated when the activity is created and does not change. Form data does not carry it, so a
+            // link created by an update takes the salt from the activity record.
+            'servicesalt' => ($link->get('id') ? $link->get('servicesalt') : null)
+                ?? $lti->servicesalt
+                ?? ($DB->get_field('lti', 'servicesalt', ['id' => $lti->id]) ?: null),
         ]);
         $link->save();
 
         return $link;
+    }
+
+    /**
+     * Update the title of the resource link of an activity, if it has one.
+     *
+     * Used when the activity is renamed without going through the activity update, such as inline editing or Duplicate.
+     *
+     * @param int $cmid The course module id.
+     * @param string $name The new activity name.
+     */
+    public static function update_title(int $cmid, string $name): void {
+        $link = self::get($cmid);
+        if ($link) {
+            $link->set('title', core_text::substr($name, 0, 255));
+            $link->save();
+        }
     }
 
     /**

@@ -136,6 +136,36 @@ final class lib_test extends \advanced_testcase {
     }
 
     /**
+     * Test that the link is gradable only when the activity accepts grades, and that renaming keeps the title in step.
+     *
+     * @covers \mod_lti\local\activity_resource_link
+     * @covers \mod_lti\local\hook_callbacks
+     */
+    public function test_resource_link_gradable_and_rename(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $nograde = $this->getDataGenerator()->create_module('lti', [
+            'course' => $course->id,
+            'instructorchoiceacceptgrades' => 0,
+        ]);
+        $graded = $this->getDataGenerator()->create_module('lti', [
+            'course' => $course->id,
+            'instructorchoiceacceptgrades' => LTI_SETTING_ALWAYS,
+            'grade' => 100,
+        ]);
+        $nogradecm = get_coursemodule_from_instance('lti', $nograde->id);
+        $gradedcm = get_coursemodule_from_instance('lti', $graded->id);
+        $this->assertEquals(0, \mod_lti\local\activity_resource_link::get($nogradecm->id)->get('gradable'));
+        $this->assertEquals(1, \mod_lti\local\activity_resource_link::get($gradedcm->id)->get('gradable'));
+
+        // Inline renaming does not go through the activity update.
+        \core_courseformat\formatactions::cm($course->id)->rename($nogradecm->id, 'Renamed inline');
+        $this->assertSame('Renamed inline', \mod_lti\local\activity_resource_link::get($nogradecm->id)->get('title'));
+    }
+
+    /**
      * Test that a null typeid is stored as 0 and a long name is shortened to fit the link title.
      *
      * @covers \mod_lti\local\activity_resource_link

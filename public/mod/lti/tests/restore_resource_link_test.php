@@ -48,6 +48,57 @@ final class restore_resource_link_test extends \advanced_testcase {
         $this->assertEquals(module::instance($newcm->id)->id, $link->get('contextid'));
         $this->assertEquals($newcm->instance, $DB->get_field('lti', 'id', ['id' => $newcm->instance]));
         $this->assertNotEquals(activity_resource_link::get($cm->id)->get('id'), $link->get('id'));
+
+        // Duplicate renames the copy after the restore, so the link title must follow the new name.
+        $this->assertSame(format_string($newcm->name, true, ['context' => module::instance($newcm->id)]), $link->get('title'));
+        $this->assertSame($DB->get_field('lti', 'name', ['id' => $newcm->instance]), $link->get('title'));
+        $this->assertNotSame('Original', $link->get('title'));
+    }
+
+    /**
+     * Test that Course copy gives each copied activity a link.
+     */
+    public function test_course_copy(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'name' => 'One']);
+        $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'name' => 'Two']);
+
+        $copydata = (object) [
+            'courseid' => $course->id,
+            'fullname' => 'Copy',
+            'shortname' => 'copy',
+            'category' => $course->category,
+            'visible' => 1,
+            'startdate' => time(),
+            'enddate' => 0,
+            'idnumber' => '',
+            'userdata' => false,
+        ];
+        \copy_helper::create_copy(\copy_helper::process_formdata($copydata));
+
+        ob_start();
+        $task = \core\task\manager::get_next_adhoc_task(time());
+        $this->assertInstanceOf(\core\task\asynchronous_copy_task::class, $task);
+        $task->execute();
+        \core\task\manager::adhoc_task_complete($task);
+        ob_end_clean();
+
+        $copy = $DB->get_record('course', ['shortname' => 'copy'], '*', MUST_EXIST);
+        $this->assertSame(4, $DB->count_records('lti_resource_link'));
+        $copied = $DB->get_records('lti', ['course' => $copy->id]);
+        $this->assertCount(2, $copied);
+        foreach ($copied as $lti) {
+            $cm = get_coursemodule_from_instance('lti', $lti->id);
+            $link = activity_resource_link::get($cm->id);
+            $this->assertNotNull($link);
+            $this->assertSame($lti->name, $link->get('title'));
+            $this->assertEquals(module::instance($cm->id)->id, $link->get('contextid'));
+        }
     }
 
     /**
