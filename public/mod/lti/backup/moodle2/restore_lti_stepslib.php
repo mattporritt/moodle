@@ -48,17 +48,20 @@
 
 defined('MOODLE_INTERNAL') || die;
 
-use core_ltix\local\ltiopenid\registration_helper;
+use core_ltix\local\backup\tool_restore;
+use mod_lti\local\activity_resource_link;
 
 /**
  * Structure step to restore one lti activity
  */
 class restore_lti_activity_structure_step extends restore_activity_structure_step {
 
-    /** @var bool */
-    protected $newltitype = false;
+    /** @var tool_restore The core_ltix helper that restores the tool and the resource link of the activity. */
+    protected tool_restore $toolrestore;
 
     protected function define_structure() {
+
+        $this->toolrestore = new tool_restore($this);
 
         $paths = array();
         // To know if we are including userinfo.
@@ -66,25 +69,20 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
 
         $lti = new restore_path_element('lti', '/activity/lti');
         $paths[] = $lti;
-        $paths[] = new restore_path_element('ltitype', '/activity/lti/ltitype');
-        $paths[] = new restore_path_element('ltitypesconfig', '/activity/lti/ltitype/ltitypesconfigs/ltitypesconfig');
-        $paths[] = new restore_path_element('ltitypesconfigencrypted',
-            '/activity/lti/ltitype/ltitypesconfigs/ltitypesconfigencrypted');
-        $paths[] = new restore_path_element('ltitoolproxy', '/activity/lti/ltitype/ltitoolproxy');
-        $paths[] = new restore_path_element('ltitoolsetting', '/activity/lti/ltitype/ltitoolproxy/ltitoolsettings/ltitoolsetting');
+        // The tool, its course visibility and the resource link are core_ltix data.
+        $paths = array_merge($paths, tool_restore::get_paths('/activity/lti'));
 
         if ($userinfo) {
             $submission = new restore_path_element('ltisubmission', '/activity/lti/ltisubmissions/ltisubmission');
             $paths[] = $submission;
         }
 
-        $paths[] = new restore_path_element('lticoursevisible', '/activity/lti/lticoursevisible');
-
         // Add support for subplugin structures.
         $this->add_subplugin_structure('ltisource', $lti);
         $this->add_subplugin_structure('ltiservice', $lti);
-        // The core plugin type holds the line items of gradebookservices and any other LTI service.
+        // The core plugin types hold the data of the LTI services, such as line items, and sources.
         $this->add_plugin_structure('ltixservice', $lti);
+        $this->add_plugin_structure('ltixsource', $lti);
 
         // Return the paths wrapped into standard activity structure.
         return $this->prepare_activity_structure($paths);
@@ -123,34 +121,12 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
      * @return void
      */
     protected function process_ltitype($data) {
-        global $DB, $USER;
+        global $DB;
 
-        $data = (object)$data;
-        $oldid = $data->id;
-        if (!empty($data->createdby)) {
-            $data->createdby = $this->get_mappingid('user', $data->createdby) ?: $USER->id;
-        }
-
-        $courseid = $this->get_courseid();
-        $data->course = ($this->get_mappingid('course', $data->course) == $courseid) ? $courseid : SITEID;
-
-        // Try to find existing lti type with the same properties.
-        $ltitypeid = $this->find_existing_lti_type($data);
-
-        $this->newltitype = false;
-        if (!$ltitypeid && $data->course == $courseid) {
-            unset($data->toolproxyid); // Course tools can not use LTI2.
-            if (!empty($data->clientid)) {
-                // Need to rebuild clientid to ensure uniqueness.
-                $data->clientid = registration_helper::get()->new_clientid();
-            }
-            $ltitypeid = $DB->insert_record('lti_types', $data);
-            $this->newltitype = true;
-            $this->set_mapping('ltitype', $oldid, $ltitypeid);
-        }
+        $typeid = $this->toolrestore->process_type($data);
 
         // Add the typeid entry back to LTI module.
-        $DB->update_record('lti', ['id' => $this->get_new_parentid('lti'), 'typeid' => $ltitypeid]);
+        $DB->update_record('lti', ['id' => $this->get_new_parentid('lti'), 'typeid' => $typeid]);
     }
 
     /**
@@ -159,61 +135,7 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
      * @return void
      */
     protected function process_lticoursevisible($data) {
-        global $DB;
-
-        $data = (object)$data;
-        $data->typeid = $this->get_new_parentid('ltitype');
-        $data->courseid = $this->get_courseid();
-
-        if ($data->typeid) {
-            $DB->insert_record('lti_coursevisible', $data);
-        }
-    }
-
-    /**
-     * Attempts to find existing record in lti_type
-     * @param stdClass $data
-     * @return int|null field lti_types.id or null if tool is not found
-     */
-    protected function find_existing_lti_type($data) {
-        global $DB;
-        if ($ltitypeid = $this->get_mappingid('ltitype', $data->id)) {
-            return $ltitypeid;
-        }
-
-        $ltitype = null;
-        $params = (array)$data;
-        if ($this->task->is_samesite()) {
-            // If we are restoring on the same site try to find lti type with the same id.
-            $sql = 'id = :id AND course = :course';
-            $sql .= ($data->toolproxyid) ? ' AND toolproxyid = :toolproxyid' : ' AND toolproxyid IS NULL';
-            if ($DB->record_exists_select('lti_types', $sql, $params)) {
-                $this->set_mapping('ltitype', $data->id, $data->id);
-                if ($data->toolproxyid) {
-                    $this->set_mapping('ltitoolproxy', $data->toolproxyid, $data->toolproxyid);
-                }
-                return $data->id;
-            }
-        }
-
-        if ($data->course != $this->get_courseid()) {
-            // Site tools are not backed up and are not restored.
-            return null;
-        }
-
-        // Now try to find the same type on the current site available in this course.
-        // Compare only fields baseurl, course and name, if they are the same we assume it is the same tool.
-        // LTI2 is not possible in the course so we add "lt.toolproxyid IS NULL" to the query.
-        $sql = 'SELECT id
-            FROM {lti_types}
-           WHERE ' . $DB->sql_compare_text('baseurl', 255) . ' = ' . $DB->sql_compare_text(':baseurl', 255) . ' AND
-                 course = :course AND name = :name AND toolproxyid IS NULL';
-        if ($ltitype = $DB->get_record_sql($sql, $params, IGNORE_MULTIPLE)) {
-            $this->set_mapping('ltitype', $data->id, $ltitype->id);
-            return $ltitype->id;
-        }
-
-        return null;
+        $this->toolrestore->process_course_visible($data);
     }
 
     /**
@@ -221,18 +143,7 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
      * @param mixed $data The data from backup XML file
      */
     protected function process_ltitypesconfig($data) {
-        global $DB;
-
-        $data = (object)$data;
-        $data->typeid = $this->get_new_parentid('ltitype');
-
-        // Only add configuration if the new lti_type was created.
-        if ($data->typeid && $this->newltitype) {
-            if ($data->name == 'servicesalt') {
-                $data->value = uniqid('', true);
-            }
-            $DB->insert_record('lti_types_config', $data);
-        }
+        $this->toolrestore->process_type_config($data);
     }
 
     /**
@@ -240,18 +151,7 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
      * @param mixed $data The data from backup XML file
      */
     protected function process_ltitypesconfigencrypted($data) {
-        global $DB;
-
-        $data = (object)$data;
-        $data->typeid = $this->get_new_parentid('ltitype');
-
-        // Only add configuration if the new lti_type was created.
-        if ($data->typeid && $this->newltitype) {
-            $data->value = $this->decrypt($data->value);
-            if (!is_null($data->value)) {
-                $DB->insert_record('lti_types_config', $data);
-            }
-        }
+        $this->toolrestore->process_type_config_encrypted($data);
     }
 
     /**
@@ -268,18 +168,25 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
      * @param mixed $data The data from backup XML file
      */
     protected function process_ltitoolsetting($data) {
+        $this->toolrestore->process_tool_setting($data, $this->task->get_moduleid());
+    }
+
+    /**
+     * Process the restore of the resource link of the activity
+     * @param mixed $data The data from backup XML file
+     */
+    protected function process_ltiresourcelink($data) {
         global $DB;
 
-        $data = (object)$data;
-        $data->toolproxyid = $this->get_new_parentid('ltitoolproxy');
-
-        if (!$data->toolproxyid) {
-            return;
-        }
-
-        $data->course = $this->get_courseid();
-        $data->coursemoduleid = $this->task->get_moduleid();
-        $DB->insert_record('lti_tool_settings', $data);
+        $servicesalt = $DB->get_field('lti', 'servicesalt', ['id' => $this->get_new_parentid('lti')]);
+        $this->toolrestore->process_resource_link(
+            $data,
+            activity_resource_link::COMPONENT,
+            activity_resource_link::ITEMTYPE,
+            $this->task->get_moduleid(),
+            $this->task->get_contextid(),
+            $servicesalt ?: null
+        );
     }
 
     /**

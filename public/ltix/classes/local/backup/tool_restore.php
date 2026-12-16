@@ -1,0 +1,301 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace core_ltix\local\backup;
+
+use core_ltix\local\lticore\models\resource_link;
+use core_ltix\local\ltiopenid\registration_helper;
+use restore_path_element;
+use restore_structure_step;
+
+defined('MOODLE_INTERNAL') || die();
+
+global $CFG;
+require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+
+/**
+ * Restore helpers for the LTI data that core_ltix owns: tools, their config and resource links.
+ *
+ * This is the counterpart of {@see tool_backup}. A component that uses LTI creates one of these in its restore
+ * structure step, adds the paths from {@see tool_restore::get_paths()}, and calls the matching method from the
+ * step's process_* method for each element. A tool is restored only once per restore, however many items use it, and
+ * the owner stores the returned tool id on its own item.
+ *
+ * The rules, by scenario (the same rules mod_lti has always used):
+ *
+ * - A course tool is created in the restored course, once per restore, with its config. The ltitype mapping makes
+ *   every later item that uses it share it.
+ * - A site tool is matched, not created. On the same site it is matched by id. Config is not restored for a matched tool.
+ * - A site tool is not matched on another site. The item is restored with no tool.
+ * - A course tool that already exists in the course with the same URL and name is reused instead of created.
+ * - A resource link is restored with its item. Its item, context and tool follow the restored item and tool.
+ *
+ * @package    core_ltix
+ * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class tool_restore {
+    /** @var restore_structure_step The step that restores the item that uses the tool. */
+    private restore_structure_step $step;
+
+    /** @var bool Whether the last tool restored was created, rather than matched. Config is added only to new tools. */
+    private bool $newtype = false;
+
+    /**
+     * Create the helper for a structure step.
+     *
+     * @param restore_structure_step $step The step that restores the item that uses the tool.
+     */
+    public function __construct(restore_structure_step $step) {
+        $this->step = $step;
+    }
+
+    /**
+     * Get the restore paths for the LTI data of an item.
+     *
+     * The step needs a process_* method for each path, named after the path element: process_ltitype, and so on.
+     *
+     * @param string $parentpath The path of the element the data is under, such as '/activity/lti'.
+     * @return restore_path_element[] The paths.
+     */
+    public static function get_paths(string $parentpath): array {
+        return [
+            new restore_path_element('ltitype', "{$parentpath}/ltitype"),
+            new restore_path_element('ltitypesconfig', "{$parentpath}/ltitype/ltitypesconfigs/ltitypesconfig"),
+            new restore_path_element('ltitypesconfigencrypted', "{$parentpath}/ltitype/ltitypesconfigs/ltitypesconfigencrypted"),
+            new restore_path_element('ltitoolproxy', "{$parentpath}/ltitype/ltitoolproxy"),
+            new restore_path_element('ltitoolsetting', "{$parentpath}/ltitype/ltitoolproxy/ltitoolsettings/ltitoolsetting"),
+            new restore_path_element('lticoursevisible', "{$parentpath}/lticoursevisible"),
+            new restore_path_element('ltiresourcelink', "{$parentpath}/ltiresourcelink"),
+        ];
+    }
+
+    /**
+     * Restore a tool, or match it to a tool that is already on the site.
+     *
+     * @param array|\stdClass $data The ltitype data from the backup.
+     * @return int|null The id of the restored or matched tool, or null if there is none.
+     */
+    public function process_type(array|\stdClass $data): ?int {
+        global $DB, $USER;
+
+        $data = (object) $data;
+        $oldid = $data->id;
+        if (!empty($data->createdby)) {
+            $data->createdby = $this->step->get_mappingid('user', $data->createdby) ?: $USER->id;
+        }
+
+        $courseid = $this->get_courseid();
+        $data->course = ($this->step->get_mappingid('course', $data->course) == $courseid) ? $courseid : SITEID;
+
+        // Try to find an existing tool with the same properties.
+        $typeid = $this->find_existing_type($data);
+
+        $this->newtype = false;
+        if (!$typeid && $data->course == $courseid) {
+            unset($data->toolproxyid); // Course tools can not use LTI 2.
+            if (!empty($data->clientid)) {
+                // Need to rebuild clientid to ensure uniqueness.
+                $data->clientid = registration_helper::get()->new_clientid();
+            }
+            $typeid = $DB->insert_record('lti_types', $data);
+            $this->newtype = true;
+            $this->step->set_mapping('ltitype', $oldid, $typeid);
+        }
+
+        return $typeid ?: null;
+    }
+
+    /**
+     * Restore a tool config value. Config is added only when the tool was created by this restore.
+     *
+     * @param array|\stdClass $data The ltitypesconfig data from the backup.
+     */
+    public function process_type_config(array|\stdClass $data): void {
+        global $DB;
+
+        $data = (object) $data;
+        $data->typeid = $this->step->get_new_parentid('ltitype');
+
+        if ($data->typeid && $this->newtype) {
+            if ($data->name == 'servicesalt') {
+                $data->value = uniqid('', true);
+            }
+            $DB->insert_record('lti_types_config', $data);
+        }
+    }
+
+    /**
+     * Restore an encrypted tool config value, such as the key or secret.
+     *
+     * @param array|\stdClass $data The ltitypesconfigencrypted data from the backup.
+     */
+    public function process_type_config_encrypted(array|\stdClass $data): void {
+        global $DB;
+
+        $data = (object) $data;
+        $data->typeid = $this->step->get_new_parentid('ltitype');
+
+        if ($data->typeid && $this->newtype) {
+            $data->value = $this->step->decrypt($data->value);
+            if (!is_null($data->value)) {
+                $DB->insert_record('lti_types_config', $data);
+            }
+        }
+    }
+
+    /**
+     * Restore the tool settings of an item for an LTI 2 tool.
+     *
+     * @param array|\stdClass $data The ltitoolsetting data from the backup.
+     * @param int $moduleid The id of the restored course module that the settings belong to.
+     */
+    public function process_tool_setting(array|\stdClass $data, int $moduleid): void {
+        global $DB;
+
+        $data = (object) $data;
+        $data->toolproxyid = $this->step->get_new_parentid('ltitoolproxy');
+
+        if (!$data->toolproxyid) {
+            return;
+        }
+
+        $data->course = $this->get_courseid();
+        $data->coursemoduleid = $moduleid;
+        $DB->insert_record('lti_tool_settings', $data);
+    }
+
+    /**
+     * Restore the visibility of a tool in the course.
+     *
+     * @param array|\stdClass $data The lticoursevisible data from the backup.
+     */
+    public function process_course_visible(array|\stdClass $data): void {
+        global $DB;
+
+        $data = (object) $data;
+        $data->typeid = $this->step->get_new_parentid('ltitype');
+        $data->courseid = $this->get_courseid();
+
+        if ($data->typeid) {
+            $DB->insert_record('lti_coursevisible', $data);
+        }
+    }
+
+    /**
+     * Restore the resource link of an item.
+     *
+     * The link takes the restored item, its context and its tool. Its services salt is the one of the restored item,
+     * which restore generates new, so launches of the item and the link agree. The link gets a new id.
+     *
+     * @param array|\stdClass $data The ltiresourcelink data from the backup.
+     * @param string $component The component that owns the link.
+     * @param string $itemtype The type of the link within the component.
+     * @param int $itemid The id of the restored item.
+     * @param int $contextid The id of the context of the restored item.
+     * @param string|null $servicesalt The services salt of the restored item.
+     * @return resource_link The restored link.
+     */
+    public function process_resource_link(
+        array|\stdClass $data,
+        string $component,
+        string $itemtype,
+        int $itemid,
+        int $contextid,
+        ?string $servicesalt
+    ): resource_link {
+        $data = (object) $data;
+
+        $link = resource_link::get_record(['component' => $component, 'itemtype' => $itemtype, 'itemid' => $itemid]);
+        $link = $link ?: new resource_link();
+        $link->from_record((object) [
+            // A tool that was not restored leaves the link with no tool, as it does the item.
+            'typeid' => (int) $this->step->get_mappingid('ltitype', $data->typeid ?? 0, 0),
+            'component' => $component,
+            'itemtype' => $itemtype,
+            'itemid' => $itemid,
+            'contextid' => $contextid,
+            'url' => $data->url,
+            'title' => $data->title,
+            'text' => $data->text ?? null,
+            'textformat' => $data->textformat,
+            'gradable' => $data->gradable,
+            'launchcontainer' => $data->launchcontainer,
+            'customparams' => $data->customparams ?? null,
+            'icon' => $data->icon ?? null,
+            'servicesalt' => $servicesalt,
+        ]);
+        $link->save();
+
+        return $link;
+    }
+
+    /**
+     * Find a tool on this site that matches a tool from the backup.
+     *
+     * @param \stdClass $data The ltitype data from the backup.
+     * @return int|null The id of the matching tool, or null if there is none.
+     */
+    private function find_existing_type(\stdClass $data): ?int {
+        global $DB;
+
+        if ($typeid = $this->step->get_mappingid('ltitype', $data->id)) {
+            return $typeid;
+        }
+
+        $params = (array) $data;
+        if ($this->step->get_task()->is_samesite()) {
+            // If we are restoring on the same site, try to find a tool with the same id.
+            $sql = 'id = :id AND course = :course';
+            $sql .= ($data->toolproxyid) ? ' AND toolproxyid = :toolproxyid' : ' AND toolproxyid IS NULL';
+            if ($DB->record_exists_select('lti_types', $sql, $params)) {
+                $this->step->set_mapping('ltitype', $data->id, $data->id);
+                if ($data->toolproxyid) {
+                    $this->step->set_mapping('ltitoolproxy', $data->toolproxyid, $data->toolproxyid);
+                }
+                return $data->id;
+            }
+        }
+
+        if ($data->course != $this->get_courseid()) {
+            // Site tools are not backed up and are not restored.
+            return null;
+        }
+
+        // Now try to find the same tool on the current site available in this course.
+        // Compare only the fields baseurl, course and name, if they are the same we assume it is the same tool.
+        // LTI 2 is not possible in the course so we add "toolproxyid IS NULL" to the query.
+        $sql = 'SELECT id
+                  FROM {lti_types}
+                 WHERE ' . $DB->sql_compare_text('baseurl', 255) . ' = ' . $DB->sql_compare_text(':baseurl', 255) . '
+                       AND course = :course AND name = :name AND toolproxyid IS NULL';
+        if ($type = $DB->get_record_sql($sql, $params, IGNORE_MULTIPLE)) {
+            $this->step->set_mapping('ltitype', $data->id, $type->id);
+            return (int) $type->id;
+        }
+
+        return null;
+    }
+
+    /**
+     * Get the id of the course being restored into.
+     *
+     * @return int The course id.
+     */
+    private function get_courseid(): int {
+        return (int) $this->step->get_task()->get_courseid();
+    }
+}
