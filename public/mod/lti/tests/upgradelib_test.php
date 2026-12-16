@@ -79,4 +79,76 @@ final class upgradelib_test extends \advanced_testcase {
         $this->assertNotNull(\mod_lti\local\activity_resource_link::get($newcm->id));
         $this->assertSame(4, $DB->count_records('lti_resource_link'));
     }
+
+    /**
+     * Test that running the step again after an activity was created later, whose link id differs from its lti id, changes
+     * nothing and does not fail.
+     */
+    public function test_rerun_after_new_activity(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/lti/db/upgradelib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $DB->delete_records('lti_resource_link');
+        mod_lti_create_resource_links();
+
+        // Created after the backfill, so its link id comes from the sequence and differs from its lti id when ids drift.
+        $DB->delete_records('lti', ['id' => -1]);
+        $new = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $newcm = get_coursemodule_from_instance('lti', $new->id);
+        $newlink = \mod_lti\local\activity_resource_link::get($newcm->id);
+        // Force the drift seen on real sites.
+        $DB->set_field('lti_resource_link', 'id', $newlink->get('id') + 1000, ['id' => $newlink->get('id')]);
+
+        $rows = $DB->get_records('lti_resource_link');
+        mod_lti_create_resource_links();
+        $this->assertEquals($rows, $DB->get_records('lti_resource_link'));
+    }
+
+    /**
+     * Test that an activity whose id is held by another activity's link still gets exactly one link.
+     */
+    public function test_id_collision(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/lti/db/upgradelib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $first = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $second = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'instructorchoiceacceptgrades' => 1]);
+        $firstcm = get_coursemodule_from_instance('lti', $first->id);
+        $secondcm = get_coursemodule_from_instance('lti', $second->id);
+        $DB->delete_records('lti_resource_link');
+
+        // The first activity's link sits on the second activity's lti id.
+        $link = new \core_ltix\local\lticore\models\resource_link();
+        $link->from_record((object) [
+            'typeid' => 0,
+            'component' => 'mod_lti',
+            'itemtype' => 'mod_lti:activityplacement',
+            'itemid' => $firstcm->id,
+            'contextid' => \core\context\module::instance($firstcm->id)->id,
+            'title' => 'First',
+            'url' => 'https://example.com',
+        ]);
+        $link->save();
+        $DB->set_field('lti_resource_link', 'id', $second->id, ['id' => $link->get('id')]);
+
+        mod_lti_create_resource_links();
+
+        $this->assertSame(2, $DB->count_records('lti_resource_link'));
+        $this->assertSame(1, $DB->count_records('lti_resource_link', ['itemid' => $firstcm->id]));
+        $this->assertSame(1, $DB->count_records('lti_resource_link', ['itemid' => $secondcm->id]));
+        $this->assertNotEquals($second->id, $DB->get_field('lti_resource_link', 'id', ['itemid' => $secondcm->id]));
+        $this->assertEquals(1, $DB->get_field('lti_resource_link', 'gradable', ['itemid' => $secondcm->id]));
+
+        $rows = $DB->get_records('lti_resource_link');
+        mod_lti_create_resource_links();
+        $this->assertEquals($rows, $DB->get_records('lti_resource_link'));
+    }
 }

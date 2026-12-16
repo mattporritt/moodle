@@ -25,37 +25,60 @@
 /**
  * Create a resource link for every lti activity that does not have one.
  *
- * Each link takes the id of its lti record as its own id. Activities with a null or 0 typeid get a link with typeid 0.
- * Running this again creates nothing.
+ * A link takes the id of its lti record as its own id when that id is free, so the ids of links created here match
+ * the ids of their activities. An activity whose id is already held by the link of another activity gets the next id
+ * from the table sequence instead. Activities with a null or 0 typeid get a link with typeid 0. Activities that already
+ * have a link, whatever its id, are left alone, so running this again creates nothing.
  */
 function mod_lti_create_resource_links(): void {
     global $DB;
 
     $now = time();
-    $sql = "INSERT INTO {lti_resource_link} (id, typeid, component, itemtype, itemid, contextid, url, title, text,
-                        textformat, gradable, launchcontainer, customparams, icon, servicesalt,
-                        timecreated, timemodified, usermodified)
-                 SELECT lti.id,
-                        (CASE WHEN lti.typeid IS NULL THEN 0 ELSE lti.typeid END),
-                        :component, :itemtype, cm.id, ctx.id, lti.toolurl, " . $DB->sql_substr('lti.name', 1, 255) . ", lti.intro,
-                        lti.introformat, 1, lti.launchcontainer, lti.instructorcustomparameters, lti.icon, lti.servicesalt,
-                        :timecreated, :timemodified, 0
-                   FROM {lti} lti
-                   JOIN {course_modules} cm ON cm.instance = lti.id
-                   JOIN {modules} m ON m.id = cm.module
-                   JOIN {context} ctx ON ctx.instanceid = cm.id
-                  WHERE m.name = :modulename
-                    AND ctx.contextlevel = :contextlevel
-                    AND NOT EXISTS (SELECT 1 FROM {lti_resource_link} rl WHERE rl.id = lti.id)";
-    $DB->execute($sql, [
+    $params = [
         'component' => 'mod_lti',
         'itemtype' => 'mod_lti:activityplacement',
         'timecreated' => $now,
         'timemodified' => $now,
         'modulename' => 'lti',
         'contextlevel' => CONTEXT_MODULE,
-    ]);
+        'existingcomponent' => 'mod_lti',
+        'existingitemtype' => 'mod_lti:activityplacement',
+    ];
 
-    // The ids were inserted explicitly, so reset the sequence.
+    $selectsql = "SELECT %s
+                    FROM {lti} lti
+                    JOIN {course_modules} cm ON cm.instance = lti.id
+                    JOIN {modules} m ON m.id = cm.module
+                    JOIN {context} ctx ON ctx.instanceid = cm.id
+                   WHERE m.name = :modulename
+                     AND ctx.contextlevel = :contextlevel
+                     AND NOT EXISTS (SELECT 1
+                                       FROM {lti_resource_link} rl
+                                      WHERE rl.component = :existingcomponent
+                                        AND rl.itemtype = :existingitemtype
+                                        AND rl.itemid = cm.id)";
+    $columns = "(CASE WHEN lti.typeid IS NULL THEN 0 ELSE lti.typeid END),
+                :component, :itemtype, cm.id, ctx.id, lti.toolurl, " . $DB->sql_substr('lti.name', 1, 255) . ", lti.intro,
+                lti.introformat, (CASE WHEN lti.instructorchoiceacceptgrades = 1 THEN 1 ELSE 0 END), lti.launchcontainer,
+                lti.instructorcustomparameters, lti.icon, lti.servicesalt, :timecreated, :timemodified, 0";
+    $fields = "typeid, component, itemtype, itemid, contextid, url, title, text, textformat, gradable, launchcontainer,
+               customparams, icon, servicesalt, timecreated, timemodified, usermodified";
+
+    // Activities whose id is free keep it as the link id.
+    $DB->execute(
+        "INSERT INTO {lti_resource_link} (id, $fields)
+         " . sprintf($selectsql, "lti.id, $columns") . "
+           AND NOT EXISTS (SELECT 1 FROM {lti_resource_link} rl2 WHERE rl2.id = lti.id)",
+        $params
+    );
+
+    // The ids were inserted explicitly, so reset the sequence before any link takes the next id.
     $DB->get_manager()->reset_sequence(new xmldb_table('lti_resource_link'));
+
+    // Activities whose id is held by another activity's link take the next id from the sequence.
+    $DB->execute(
+        "INSERT INTO {lti_resource_link} ($fields)
+         " . sprintf($selectsql, $columns),
+        $params
+    );
 }
