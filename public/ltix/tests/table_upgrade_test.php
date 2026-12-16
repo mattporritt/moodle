@@ -412,16 +412,66 @@ final class table_upgrade_test extends \advanced_testcase {
         );
     }
 
-    public function test_uninstalling_mod_lti_leaves_the_core_tables_and_rows_alone(): void {
-        global $CFG;
+    public function test_uninstalling_mod_lti_deletes_the_activity_data_and_keeps_the_site_data(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/lti/db/uninstall.php');
 
-        // Uninstalling a plugin drops the tables in its own install.xml and runs its db/uninstall.php.
-        // The core_ltix tables are not in the first and nothing deletes their rows in the second.
-        $this->assertFileDoesNotExist($CFG->dirroot . '/mod/lti/db/uninstall.php');
+        $this->assertFileExists($CFG->dirroot . '/mod/lti/db/uninstall.php');
 
-        $xmldbfile = new \xmldb_file($CFG->dirroot . '/mod/lti/db/install.xml');
-        $xmldbfile->loadXMLStructure();
-        $modltitables = array_map(fn($table) => $table->getName(), $xmldbfile->getStructure()->getTables());
-        $this->assertSame([], array_intersect(upgrade_helper::TABLES, $modltitables));
+        $course = $this->getDataGenerator()->create_course();
+        $now = time();
+
+        // Site and course level rows that must stay.
+        $proxyid = $DB->insert_record('lti_tool_proxies', [
+            'name' => 'Proxy', 'state' => 1, 'capabilityoffered' => '', 'serviceoffered' => '', 'createdby' => 2,
+            'timecreated' => $now, 'timemodified' => $now,
+        ]);
+        $this->insert_rows($this->typeid, $proxyid);
+        $courselevelsettingid = $DB->insert_record('lti_tool_settings', [
+            'typeid' => $this->typeid, 'course' => $course->id, 'settings' => '[]', 'timecreated' => $now,
+            'timemodified' => $now,
+        ]);
+        $courselineitemid = $DB->insert_record('ltixservice_gradebookservices', [
+            'gradeitemid' => 1, 'courseid' => $course->id, 'typeid' => $this->typeid, 'tag' => 'course',
+        ]);
+        $DB->insert_record('lti_types_categories', ['typeid' => $this->typeid, 'categoryid' => $course->category]);
+        $typesconfigcount = $DB->count_records('lti_types_config');
+        $this->assertGreaterThan(0, $typesconfigcount);
+
+        // Activity owned rows that must go.
+        $DB->insert_record('lti_submission', [
+            'ltiid' => 5, 'userid' => 2, 'datesubmitted' => $now, 'dateupdated' => $now, 'gradepercent' => 0,
+            'originalgrade' => 0, 'launchid' => 1, 'state' => 1,
+        ]);
+        $DB->insert_record('lti_tool_settings', [
+            'typeid' => $this->typeid, 'course' => $course->id, 'coursemoduleid' => 5, 'settings' => '[]',
+            'timecreated' => $now, 'timemodified' => $now,
+        ]);
+        $DB->insert_record('ltixservice_gradebookservices', [
+            'gradeitemid' => 2, 'courseid' => $course->id, 'typeid' => $this->typeid, 'ltilinkid' => 5, 'tag' => 'activity',
+        ]);
+
+        $this->assertTrue(xmldb_lti_uninstall());
+
+        // The activity owned rows are gone.
+        $this->assertEquals(0, $DB->count_records('lti_submission'));
+        $this->assertEquals(0, $DB->count_records_select('lti_tool_settings', 'coursemoduleid > 0'));
+        $this->assertEquals(0, $DB->count_records_select('ltixservice_gradebookservices', 'ltilinkid > 0'));
+
+        // The site and course level rows stay, and so do the tables.
+        $dbman = $DB->get_manager();
+        foreach (upgrade_helper::TABLES as $name) {
+            $this->assertTrue($dbman->table_exists($name), $name);
+        }
+        $this->assertEquals(1, $DB->count_records('lti_types', ['id' => $this->typeid]));
+        $this->assertEquals($typesconfigcount, $DB->count_records('lti_types_config'));
+        $this->assertEquals(1, $DB->count_records('lti_tool_proxies', ['id' => $proxyid]));
+        $this->assertEquals(1, $DB->count_records('lti_access_tokens', ['typeid' => $this->typeid]));
+        $this->assertEquals(1, $DB->count_records('lti_coursevisible', ['typeid' => $this->typeid]));
+        $this->assertEquals(1, $DB->count_records('lti_types_categories', ['typeid' => $this->typeid]));
+        $this->assertEquals(1, $DB->count_records('lti_tool_settings', ['typeid' => $this->typeid, 'coursemoduleid' => null,
+            'course' => null]));
+        $this->assertTrue($DB->record_exists('lti_tool_settings', ['id' => $courselevelsettingid]));
+        $this->assertTrue($DB->record_exists('ltixservice_gradebookservices', ['id' => $courselineitemid]));
     }
 }
