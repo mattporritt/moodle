@@ -41,7 +41,6 @@ class provider implements
     \core_privacy\local\metadata\provider,
     \core_privacy\local\request\core_userlist_provider,
     \core_privacy\local\request\plugin\provider {
-
     /**
      * Return the fields which contain personal data.
      *
@@ -77,7 +76,8 @@ class provider implements
             {$joinsql['join']}
             {$joinsql['where']}";
 
-        $params = array_merge($joinsql['params'],
+        $params = array_merge(
+            $joinsql['params'],
             [
                 'modname' => 'lti',
                 'contextlevel' => CONTEXT_MODULE,

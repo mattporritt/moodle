@@ -42,7 +42,6 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class provider_test extends \core_privacy\tests\provider_testcase {
-
     /**
      * Test for provider::get_metadata().
      */
@@ -61,10 +60,10 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $course = $this->getDataGenerator()->create_course();
 
         // The LTI activity the user will have submitted something for.
-        $lti = $this->getDataGenerator()->create_module('lti', array('course' => $course->id));
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
 
         // Another LTI activity that has no user activity.
-        $this->getDataGenerator()->create_module('lti', array('course' => $course->id));
+        $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
 
         // Create a user which will make a submission.
         $user = $this->getDataGenerator()->create_user();
@@ -90,10 +89,10 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $component = 'mod_lti';
 
         // The LTI activity the user will have submitted something for.
-        $lti1 = $this->getDataGenerator()->create_module('lti', array('course' => $course->id));
+        $lti1 = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
 
         // Another LTI activity that has no user activity.
-        $lti2 = $this->getDataGenerator()->create_module('lti', array('course' => $course->id));
+        $lti2 = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
 
         // Create user which will make a submission each.
         $user1 = $this->getDataGenerator()->create_user();
@@ -129,7 +128,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
         $course = $this->getDataGenerator()->create_course();
 
-        $lti = $this->getDataGenerator()->create_module('lti', array('course' => $course->id));
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
 
         // Create users which will make submissions.
         $user1 = $this->getDataGenerator()->create_user();
@@ -160,7 +159,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
         $course = $this->getDataGenerator()->create_course();
 
-        $lti = $this->getDataGenerator()->create_module('lti', array('course' => $course->id));
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
 
         // Create users that will make submissions.
         $user1 = $this->getDataGenerator()->create_user();
@@ -192,7 +191,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
         $course = $this->getDataGenerator()->create_course();
 
-        $lti = $this->getDataGenerator()->create_module('lti', array('course' => $course->id));
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
 
         // Create users that will make submissions.
         $user1 = $this->getDataGenerator()->create_user();
@@ -206,8 +205,11 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->assertEquals(2, $count);
 
         $context = \context_module::instance($lti->cmid);
-        $contextlist = new approved_contextlist($user1, 'lti',
-            [\context_system::instance()->id, $context->id]);
+        $contextlist = new approved_contextlist(
+            $user1,
+            'lti',
+            [\context_system::instance()->id, $context->id]
+        );
         provider::delete_data_for_user($contextlist);
 
         // After deletion the lti submission for the first user should have been deleted.
@@ -232,7 +234,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
         $course = $this->getDataGenerator()->create_course();
 
-        $lti = $this->getDataGenerator()->create_module('lti', array('course' => $course->id));
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
 
         // Create users that will make submissions.
         $user1 = $this->getDataGenerator()->create_user();
@@ -253,7 +255,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         provider::delete_data_for_users($approvedlist);
 
         // After deletion the lti submission for the first two users should have been deleted.
-        list($insql, $inparams) = $DB->get_in_or_equal($approveduserids, SQL_PARAMS_NAMED);
+        [$insql, $inparams] = $DB->get_in_or_equal($approveduserids, SQL_PARAMS_NAMED);
         $sql = "ltiid = :ltiid AND userid {$insql}";
         $params = array_merge($inparams, ['ltiid' => $lti->id]);
         $count = $DB->count_records_select('lti_submission', $sql, $params);
@@ -286,7 +288,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
             'gradepercent' => 65,
             'originalgrade' => 70,
             'launchid' => 3,
-            'state' => 1
+            'state' => 1,
         ];
 
         $DB->insert_record('lti_submission', $ltisubmissiondata);
