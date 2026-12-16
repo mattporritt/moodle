@@ -84,6 +84,16 @@ class provider implements
         );
 
         $items->add_database_table(
+            'lti_resource_link',
+            [
+                'usermodified' => 'privacy:metadata:usermodified',
+                'timecreated' => 'privacy:metadata:timecreated',
+                'timemodified' => 'privacy:metadata:timemodified',
+            ],
+            'privacy:metadata:lti_resource_link'
+        );
+
+        $items->add_database_table(
             'lti_tool_proxies',
             [
                 'name' => 'privacy:metadata:lti_tool_proxies:name',

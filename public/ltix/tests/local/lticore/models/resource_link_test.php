@@ -232,6 +232,8 @@ final class resource_link_test extends \advanced_testcase {
     public function test_resource_link_crud_round_trip(): void {
         global $DB;
         $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
 
         $rl = new resource_link(0, (object) [
             'typeid' => 4,
@@ -256,6 +258,10 @@ final class resource_link_test extends \advanced_testcase {
         $this->assertNull($reloaded->get('customparams'));
         $this->assertNull($reloaded->get('icon'));
         $this->assertNull($reloaded->get('servicesalt'));
+        $this->assertGreaterThan(0, $reloaded->get('timecreated'));
+        $this->assertGreaterThan(0, $reloaded->get('timemodified'));
+        $this->assertEquals($rl->get('timecreated'), $reloaded->get('timecreated'));
+        $this->assertEquals($user->id, $reloaded->get('usermodified'));
 
         // Update.
         $reloaded->set('title', 'Renamed');

@@ -2536,11 +2536,15 @@ function xmldb_main_upgrade($oldversion) {
         $table->add_field('customparams', XMLDB_TYPE_TEXT, null, null, null, null, null);
         $table->add_field('icon', XMLDB_TYPE_TEXT, null, null, null, null, null);
         $table->add_field('servicesalt', XMLDB_TYPE_CHAR, '40', null, null, null, null);
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('usermodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
 
         // Adding keys to table lti_resource_link.
         $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
         $table->add_key('typeid', XMLDB_KEY_FOREIGN, ['typeid'], 'lti_types', ['id']);
         $table->add_key('contextid', XMLDB_KEY_FOREIGN, ['contextid'], 'context', ['id']);
+        $table->add_key('usermodified', XMLDB_KEY_FOREIGN, ['usermodified'], 'user', ['id']);
 
         // Adding indexes to table lti_resource_link.
         $table->add_index('componentlink', XMLDB_INDEX_UNIQUE, ['component', 'itemtype', 'itemid', 'contextid']);
