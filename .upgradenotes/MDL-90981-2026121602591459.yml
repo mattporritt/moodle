@@ -5,6 +5,9 @@ notes:
         The core_ltix privacy provider now declares, exports and deletes the
         personal data in lti_submission, lti_tool_proxies and lti_types. mod_lti
         keeps only a link to the core_ltix subsystem, and its privacy strings
-        are deprecated. mod_lti no longer deletes these rows when it is
-        uninstalled.
+        are deprecated. Uninstalling mod_lti no longer deletes every row of the
+        LTI tables. It deletes only the data that belongs to its own activities:
+        lti_submission rows, activity level lti_tool_settings rows and
+        ltixservice_gradebookservices line items linked to an LTI activity.
+        Tool types, tool proxies and other site level data stay.
       type: changed
