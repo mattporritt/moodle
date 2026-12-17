@@ -86,8 +86,8 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
         // Core has no ltixsource plugin yet, so this is wiring only and is not covered by a test.
         $this->add_plugin_structure('ltixsource', $lti);
         // Backups made before core_ltix hold the plugin data under the old subplugin elements. The plugins of the
-        // same name in the core plugin types restore it.
-        $this->prepare_pathelements(legacy_restore::get_paths($this, $lti));
+        // same name in the core plugin types restore it, through the plugin objects added above.
+        $this->prepare_pathelements(legacy_restore::get_paths($this->pathelements, $lti));
 
         // Return the paths wrapped into standard activity structure.
         return $this->prepare_activity_structure($paths);

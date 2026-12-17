@@ -16,9 +16,7 @@
 
 namespace mod_lti\local\backup;
 
-use core_component;
 use restore_path_element;
-use restore_structure_step;
 
 /**
  * Restores the LTI service and source data of backups made before core_ltix.
@@ -43,33 +41,31 @@ class legacy_restore {
     /**
      * Get the restore paths that accept the legacy elements of the plugins of the core plugin types.
      *
-     * The paths use the process_* methods of the restore plugin classes, so the plugins need no change. Add them to a
-     * step with its prepare_pathelements(), after the paths of the current structure.
+     * Each legacy path shares the processing object of the current path it mirrors, so the restore plugin objects that
+     * the step already created are reused, and the after_execute and after_restore methods of the plugins run once.
+     * Add the paths to a step with its prepare_pathelements(), after the plugin structures of the core plugin types.
      *
-     * @param restore_structure_step $step The step that restores the activity.
+     * @param restore_path_element[] $current The paths of the current structure, including those of the plugins.
      * @param restore_path_element $element The element of the activity that the plugins attach to.
      * @return restore_path_element[] The legacy paths.
      */
-    public static function get_paths(restore_structure_step $step, restore_path_element $element): array {
+    public static function get_paths(array $current, restore_path_element $element): array {
+        $parentpath = $element->get_path();
+        $parent = basename($parentpath);
+        $pattern = '~^' . preg_quote($parentpath, '~') . '/plugin_(' . implode('|', self::PLUGIN_TYPES) .
+            ')_([a-z0-9]+)_' . preg_quote($parent, '~') . '(/.*)?$~';
+        $oldtypes = array_flip(self::PLUGIN_TYPES);
         $paths = [];
-        foreach (self::PLUGIN_TYPES as $oldtype => $newtype) {
-            foreach (core_component::get_plugin_list($newtype) as $name => $dir) {
-                $classname = "restore_{$newtype}_{$name}_plugin";
-                $file = "{$dir}/backup/moodle2/{$classname}.class.php";
-                if (!file_exists($file)) {
-                    continue;
-                }
-                require_once($file);
-                $plugin = new $classname($newtype, $name, $step);
-                foreach ($plugin->define_plugin_structure($element) as $path) {
-                    $legacy = new restore_path_element(
-                        $path->get_name(),
-                        self::get_legacy_path($path->get_path(), $oldtype, $newtype, $name, $element->get_path()),
-                    );
-                    $legacy->set_processing_object($path->get_processing_object());
-                    $paths[] = $legacy;
-                }
+        foreach ($current as $path) {
+            if (!preg_match($pattern, $path->get_path(), $matches)) {
+                continue;
             }
+            $legacy = new restore_path_element(
+                $path->get_name(),
+                self::get_legacy_path($path->get_path(), $oldtypes[$matches[1]], $matches[1], $matches[2], $parentpath),
+            );
+            $legacy->set_processing_object($path->get_processing_object());
+            $paths[] = $legacy;
         }
         return $paths;
     }
