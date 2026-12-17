@@ -6,5 +6,10 @@ notes:
         and restore LTI tools, their config and resource links for a component
         that uses LTI. mod_lti's backup and restore steps now call them. The
         lti.xml format is unchanged apart from a new ltiresourcelink element.
-        The ltixsource plugin type is now included in mod_lti backups.
+        The ltixsource plugin type is now included in mod_lti backups. Core has
+        no ltixsource plugin yet, so this is only the wiring for one. The text of a
+        restored resource link has its content links decoded, so a component
+        that restores resource links should return
+        tool_restore::get_decode_content() from its restore task's
+        define_decode_contents().
       type: improved

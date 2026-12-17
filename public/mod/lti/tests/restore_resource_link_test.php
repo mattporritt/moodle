@@ -17,8 +17,9 @@
 namespace mod_lti;
 
 use core\context\module;
+use core_courseformat\formatactions;
 use mod_lti\local\activity_resource_link;
-use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
  * Tests that restored and duplicated activities get a resource link.
@@ -27,7 +28,7 @@ use PHPUnit\Framework\Attributes\CoversMethod;
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[CoversMethod(\restore_lti_activity_task::class, 'after_restore')]
+#[CoversClass(\restore_lti_activity_task::class)]
 final class restore_resource_link_test extends \advanced_testcase {
     /**
      * Test that duplicating an activity gives the copy its own link.
@@ -41,7 +42,7 @@ final class restore_resource_link_test extends \advanced_testcase {
         $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'name' => 'Original']);
         $cm = get_coursemodule_from_instance('lti', $lti->id);
 
-        $newcm = duplicate_module($course, get_fast_modinfo($course)->get_cm($cm->id));
+        $newcm = formatactions::cm($course->id)->duplicate(cmid: $cm->id);
 
         $this->assertSame(2, $DB->count_records('lti_resource_link'));
         $link = activity_resource_link::get($newcm->id);

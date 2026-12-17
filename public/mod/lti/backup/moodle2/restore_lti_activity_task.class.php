@@ -95,6 +95,8 @@ class restore_lti_activity_task extends restore_activity_task {
         $contents = array();
 
         $contents[] = new restore_decode_content('lti', array('intro'), 'lti');
+        // The link text is a copy of the intro, so it is encoded the same way.
+        $contents[] = \core_ltix\local\backup\tool_restore::get_decode_content();
 
         return $contents;
     }

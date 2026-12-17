@@ -326,6 +326,50 @@ final class tool_backup_restore_test extends \advanced_testcase {
     }
 
     /**
+     * Test that the content links in the link text are decoded on restore, as they are in the activity intro.
+     */
+    public function test_resource_link_text_links_are_decoded(): void {
+        global $CFG, $DB;
+        $course = $this->getDataGenerator()->create_course();
+        $typeid = $this->create_course_tool($course->id, 'Course tool');
+        $other = $this->create_activity($course->id, 'Other', $typeid);
+        $intro = '<p><a href="' . $CFG->wwwroot . '/course/view.php?id=' . $course->id . '">Course</a> '
+            . '<a href="' . $CFG->wwwroot . '/mod/lti/view.php?id=' . $other->cmid . '">Other</a></p>';
+        $lti = $this->create_activity($course->id, 'Course A', $typeid, ['intro' => $intro]);
+        $this->assertSame($intro, activity_resource_link::get($lti->cmid)->get('text'));
+
+        $newcourseid = $this->restore_into_new_course($this->backup(\backup::TYPE_1COURSE, $course->id), $course->category);
+
+        $activities = $this->get_activities($newcourseid);
+        $restored = $activities['Course A'];
+        $text = activity_resource_link::get($restored->cmid)->get('text');
+        $this->assertStringNotContainsString('$@', $text);
+        $this->assertStringContainsString('/course/view.php?id=' . $newcourseid, $text);
+        $this->assertStringContainsString('/mod/lti/view.php?id=' . $activities['Other']->cmid, $text);
+        $this->assertSame($DB->get_field('lti', 'intro', ['id' => $restored->id]), $text);
+    }
+
+    /**
+     * Test that duplicating an activity keeps the content links in the link text.
+     */
+    public function test_duplicate_resource_link_text_links_are_decoded(): void {
+        global $CFG, $DB;
+        $course = $this->getDataGenerator()->create_course();
+        $typeid = $this->create_course_tool($course->id, 'Course tool');
+        $other = $this->create_activity($course->id, 'Other', $typeid);
+        $intro = '<p><a href="' . $CFG->wwwroot . '/course/view.php?id=' . $course->id . '">Course</a> '
+            . '<a href="' . $CFG->wwwroot . '/mod/lti/view.php?id=' . $other->cmid . '">Other</a></p>';
+        $lti = $this->create_activity($course->id, 'Course A', $typeid, ['intro' => $intro]);
+
+        $newcm = formatactions::cm($course->id)->duplicate(cmid: $lti->cmid);
+
+        $text = activity_resource_link::get($newcm->id)->get('text');
+        $this->assertStringNotContainsString('$@', $text);
+        $this->assertSame($intro, $text);
+        $this->assertSame($DB->get_field('lti', 'intro', ['id' => $newcm->instance]), $text);
+    }
+
+    /**
      * Test that duplicating an activity keeps its tool and gives the copy its own link.
      */
     public function test_duplicate_keeps_tool(): void {
