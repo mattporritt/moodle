@@ -86,10 +86,16 @@ final class legacy_restore_test extends \advanced_testcase {
         $course = $this->getDataGenerator()->create_course();
         $typeid = $this->getDataGenerator()->get_plugin_generator('mod_lti')->create_course_tool_types([
             'name' => 'Course tool', 'baseurl' => 'https://tool.example.com/launch', 'course' => $course->id,
+            'ltixservice_gradesynchronization' => 2,
         ]);
         foreach (['One', 'Two'] as $name) {
             $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'name' => $name, 'typeid' => $typeid]);
         }
+        // A graded activity, so that the backup holds a line item of the gradebookservices plugin.
+        $this->getDataGenerator()->create_module('lti', [
+            'course' => $course->id, 'name' => 'Graded', 'typeid' => $typeid, 'instructorchoiceacceptgrades' => 1,
+            'grade' => 80, 'lineitemresourceid' => 'resource-1', 'lineitemtag' => 'tag-1',
+        ]);
 
         $controller = new \backup_controller(
             backup::TYPE_1COURSE,
@@ -106,7 +112,7 @@ final class legacy_restore_test extends \advanced_testcase {
         $controller->destroy();
 
         $files = glob("{$CFG->tempdir}/backup/{$backupid}/activities/lti_*/lti.xml");
-        $this->assertCount(2, $files);
+        $this->assertCount(3, $files);
         foreach ($files as $file) {
             $xml = file_get_contents($file);
             $this->assertStringContainsString('<ltiresourcelink', $xml);
@@ -138,11 +144,55 @@ final class legacy_restore_test extends \advanced_testcase {
         // One course tool for both activities, and each activity has its link.
         $this->assertEquals(1, $DB->count_records('lti_types', ['course' => $newcourseid]));
         $newtypeid = $DB->get_field('lti_types', 'id', ['course' => $newcourseid]);
-        $this->assertCount(2, $DB->get_records('lti', ['course' => $newcourseid, 'typeid' => $newtypeid]));
+        $this->assertCount(3, $DB->get_records('lti', ['course' => $newcourseid, 'typeid' => $newtypeid]));
         foreach (get_fast_modinfo($newcourseid)->get_instances_of('lti') as $cm) {
             $link = activity_resource_link::get($cm->id);
             $this->assertNotNull($link);
             $this->assertEquals($newtypeid, $link->get('typeid'));
         }
+
+        // The line item of the graded activity came through the shim to the gradebookservices plugin, and only once.
+        $activity = $DB->get_record('lti', ['course' => $newcourseid, 'name' => 'Graded'], '*', MUST_EXIST);
+        $lineitems = $DB->get_records('ltixservice_gradebookservices', ['courseid' => $newcourseid, 'ltilinkid' => $activity->id]);
+        $this->assertCount(1, $lineitems);
+        $lineitem = reset($lineitems);
+        $this->assertEquals('resource-1', $lineitem->resourceid);
+        $this->assertEquals('tag-1', $lineitem->tag);
+        $this->assertNotEmpty($lineitem->gradeitemid);
+    }
+
+    /**
+     * Test that a legacy path is added only for the elements of the plugins of the core plugin types.
+     */
+    public function test_get_paths_mirrors_only_plugin_elements(): void {
+        $lti = new \restore_path_element('lti', '/activity/lti');
+        $pobject = new class {
+            /**
+             * Stand-in for the process method of a restore plugin.
+             *
+             * @param array $data The data.
+             */
+            public function process_lineitem($data): void {
+            }
+        };
+        $service = new \restore_path_element('lineitem', '/activity/lti/plugin_ltixservice_example_lti/lineitems/lineitem');
+        $service->set_processing_object($pobject);
+        $other = new \restore_path_element('ltisubmission', '/activity/lti/ltisubmissions/ltisubmission');
+        $other->set_processing_object(new class {
+            /**
+             * Stand-in for the process method of the step.
+             *
+             * @param array $data The data.
+             */
+            public function process_ltisubmission($data): void {
+            }
+        });
+
+        $paths = legacy_restore::get_paths([$lti, $service, $other], $lti);
+
+        $this->assertCount(1, $paths);
+        $this->assertSame('/activity/lti/subplugin_ltiservice_example_lti/lineitems/lineitem', $paths[0]->get_path());
+        // The processing object is the one of the current path, not a new one.
+        $this->assertSame($pobject, $paths[0]->get_processing_object());
     }
 }
