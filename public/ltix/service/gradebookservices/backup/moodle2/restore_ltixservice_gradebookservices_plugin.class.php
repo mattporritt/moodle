@@ -44,9 +44,6 @@ class restore_ltixservice_gradebookservices_plugin extends restore_plugin {
     /**
      * Returns the plugin structure to attach to the XML element.
      *
-     * Backups made before the service became a core plugin type (Moodle 5.3 and earlier) hold the line items under the
-     * old subplugin element, subplugin_ltiservice_gradebookservices_lti. Both elements are restored.
-     *
      * @return restore_path_element[] array of elements to be processed on restore.
      */
     protected function define_lti_plugin_structure() {
@@ -55,19 +52,7 @@ class restore_ltixservice_gradebookservices_plugin extends restore_plugin {
         $elename = $this->get_namefor('lineitem');
         $elepath = $this->get_pathfor('/lineitems/lineitem');
         $paths[] = new restore_path_element($elename, $elepath);
-        $legacypath = $this->connectionpoint->get_path() . '/subplugin_ltiservice_gradebookservices_lti/lineitems/lineitem';
-        $paths[] = new restore_path_element($elename . '_legacy', $legacypath);
         return $paths;
-    }
-
-    /**
-     * Processes one lineitem from a backup made before the service became a core plugin type.
-     *
-     * @param mixed $data
-     * @return void
-     */
-    public function process_ltixservice_gradebookservices_lineitem_legacy($data) {
-        $this->process_ltixservice_gradebookservices_lineitem($data);
     }
 
     /**
