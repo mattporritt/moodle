@@ -217,6 +217,10 @@ class restore_ltiservice_gradebookservices_subplugin extends restore_subplugin {
                     $gbs->resourceid = $DB->get_field_select('grade_items', 'idnumber', "id=:id", ['id' => $newgradeitemid]);
                 }
                 $DB->update_record('ltiservice_gradebookservices', $gbs);
+            } else if ($oldgradeitemid > 0) {
+                // This row was created by this restore, but its grade item was not restored
+                // (for example a line item not tied to the activity, restored on its own).
+                $DB->delete_records('ltiservice_gradebookservices', ['id' => $gbs->id]);
             }
         }
         // Pre 3.9 backups did not include a gradebookservices record. Adding one here if missing for the restored instance.
