@@ -42,12 +42,17 @@ require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
  * - A site tool is not matched on another site. The item is restored with no tool.
  * - A course tool that already exists in the course with the same URL and name is reused instead of created.
  * - A resource link is restored with its item. Its item, context and tool follow the restored item and tool.
+ * - The link text is a copy of the item's content, so it can hold content links. The owner decodes them by adding
+ *   {@see tool_restore::get_decode_content()} to its restore task's decode contents.
  *
  * @package    core_ltix
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class tool_restore {
+    /** @var string The restore mapping of the resource links, for owners to decode the content links in their text. */
+    public const RESOURCE_LINK_MAPPING = 'ltiresourcelink';
+
     /** @var restore_structure_step The step that restores the item that uses the tool. */
     private restore_structure_step $step;
 
@@ -81,6 +86,19 @@ class tool_restore {
             new restore_path_element('lticoursevisible', "{$parentpath}/lticoursevisible"),
             new restore_path_element('ltiresourcelink', "{$parentpath}/ltiresourcelink"),
         ];
+    }
+
+    /**
+     * Get the decode content that restores the content links in the text of the restored resource links.
+     *
+     * Backup encodes the links in every element, so the text of a link is encoded like the content it copies. A
+     * component that restores resource links returns this from its restore task's define_decode_contents(), with
+     * the decode rules for the links its content can hold.
+     *
+     * @return \restore_decode_content The decode content for the resource link text.
+     */
+    public static function get_decode_content(): \restore_decode_content {
+        return new \restore_decode_content('lti_resource_link', ['text'], self::RESOURCE_LINK_MAPPING);
     }
 
     /**
@@ -239,6 +257,10 @@ class tool_restore {
             'servicesalt' => $servicesalt,
         ]);
         $link->save();
+
+        // The link text is a copy of the item's content, so it holds content-link placeholders that restore decodes later.
+        // The owner decodes the 'text' field of the mapped links, see {@see tool_restore::RESOURCE_LINK_MAPPING}.
+        $this->step->set_mapping(self::RESOURCE_LINK_MAPPING, $data->id, $link->get('id'));
 
         return $link;
     }

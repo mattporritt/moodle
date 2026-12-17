@@ -82,6 +82,7 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
         $this->add_subplugin_structure('ltiservice', $lti);
         // The core plugin types hold the data of the LTI services, such as line items, and sources.
         $this->add_plugin_structure('ltixservice', $lti);
+        // Core has no ltixsource plugin yet, so this is wiring only and is not covered by a test.
         $this->add_plugin_structure('ltixsource', $lti);
 
         // Return the paths wrapped into standard activity structure.
