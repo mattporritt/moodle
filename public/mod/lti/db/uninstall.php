@@ -31,7 +31,8 @@
  *
  * - every lti_submission row, as each one belongs to an LTI activity,
  * - the lti_tool_settings rows for an activity (those with a course module id), and
- * - the ltixservice_gradebookservices line items linked to an LTI activity (those with an lti link id).
+ * - the ltixservice_gradebookservices line items linked to an LTI activity (those with an lti link id), and
+ * - the lti_resource_link rows owned by mod_lti. Links owned by other components stay.
  *
  * The site and course level data stays, such as tool types and their configuration, tool proxies, access tokens, course
  * visibility, categories and the course level tool settings and line items.
@@ -46,6 +47,7 @@ function xmldb_lti_uninstall(): bool {
     if ($DB->get_manager()->table_exists('ltixservice_gradebookservices')) {
         $DB->delete_records_select('ltixservice_gradebookservices', 'ltilinkid > 0');
     }
+    $DB->delete_records('lti_resource_link', ['component' => 'mod_lti']);
 
     return true;
 }
