@@ -49,6 +49,7 @@
 defined('MOODLE_INTERNAL') || die;
 
 use core_ltix\local\backup\tool_restore;
+use mod_lti\local\backup\legacy_restore;
 use mod_lti\local\activity_resource_link;
 
 /**
@@ -84,6 +85,9 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
         $this->add_plugin_structure('ltixservice', $lti);
         // Core has no ltixsource plugin yet, so this is wiring only and is not covered by a test.
         $this->add_plugin_structure('ltixsource', $lti);
+        // Backups made before core_ltix hold the plugin data under the old subplugin elements. The plugins of the
+        // same name in the core plugin types restore it.
+        $this->prepare_pathelements(legacy_restore::get_paths($this, $lti));
 
         // Return the paths wrapped into standard activity structure.
         return $this->prepare_activity_structure($paths);

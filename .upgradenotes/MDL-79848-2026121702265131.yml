@@ -1,0 +1,11 @@
+issueNumber: MDL-79848
+notes:
+  mod_lti:
+    - message: >-
+        Backups made before core_ltix (Moodle 5.3 and earlier) hold LTI service
+        and source data under subplugin_ltiservice_* and subplugin_ltisource_*
+        elements. mod_lti restore now passes that data to the restore plugin of
+        the same name in the ltixservice or ltixsource plugin type. Plugins need
+        no change other than moving to the new plugin type. Data of plugins with
+        no counterpart is not restored.
+      type: improved
