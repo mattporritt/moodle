@@ -49,13 +49,16 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $collection = new collection('core_ltix');
         $newcollection = provider::get_metadata($collection);
         $itemcollection = $newcollection->get_collection();
-        $this->assertCount(4, $itemcollection);
+        $this->assertCount(5, $itemcollection);
 
         $ltiproviderlink = array_shift($itemcollection);
         $this->assertEquals('lti_provider', $ltiproviderlink->get_name());
 
         $ltisubmissiontable = array_shift($itemcollection);
         $this->assertEquals('lti_submission', $ltisubmissiontable->get_name());
+
+        $ltiresourcelinktable = array_shift($itemcollection);
+        $this->assertEquals('lti_resource_link', $ltiresourcelinktable->get_name());
 
         $ltitoolproxies = array_shift($itemcollection);
         $this->assertEquals('lti_tool_proxies', $ltitoolproxies->get_name());
@@ -70,6 +73,12 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->assertArrayHasKey('gradepercent', $privacyfields);
         $this->assertArrayHasKey('originalgrade', $privacyfields);
         $this->assertEquals('privacy:metadata:lti_submission', $ltisubmissiontable->get_summary());
+
+        $privacyfields = $ltiresourcelinktable->get_privacy_fields();
+        $this->assertArrayHasKey('usermodified', $privacyfields);
+        $this->assertArrayHasKey('timecreated', $privacyfields);
+        $this->assertArrayHasKey('timemodified', $privacyfields);
+        $this->assertEquals('privacy:metadata:lti_resource_link', $ltiresourcelinktable->get_summary());
 
         $privacyfields = $ltitoolproxies->get_privacy_fields();
         $this->assertArrayHasKey('name', $privacyfields);

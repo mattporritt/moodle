@@ -29,7 +29,7 @@ use core_privacy\local\request\approved_userlist;
  * Privacy provider for the core_ltix subsystem.
  *
  * Declares, exports and deletes the personal data held in the lti_submission, lti_tool_proxies
- * and lti_types tables.
+ * and lti_types tables, and declares the lti_resource_link audit fields.
  *
  * @package    core_ltix
  * @author     Alex Morris <alex.morris@catalyst.net.nz>
@@ -86,6 +86,16 @@ class provider implements
                 'originalgrade' => 'privacy:metadata:lti_submission:originalgrade',
             ],
             'privacy:metadata:lti_submission'
+        );
+
+        $collection->add_database_table(
+            'lti_resource_link',
+            [
+                'usermodified' => 'privacy:metadata:usermodified',
+                'timecreated' => 'privacy:metadata:timecreated',
+                'timemodified' => 'privacy:metadata:timemodified',
+            ],
+            'privacy:metadata:lti_resource_link'
         );
 
         $collection->add_database_table(
