@@ -140,8 +140,9 @@ final class restore_test extends \advanced_testcase {
      *
      * @param \stdClass $course
      * @param int $cmid
+     * @param bool $stripgradeitemids Remove the grade item id from the backed up line items, as in backups before 3.9
      */
-    private function backup_and_restore_activity(\stdClass $course, int $cmid): void {
+    private function backup_and_restore_activity(\stdClass $course, int $cmid, bool $stripgradeitemids = false): void {
         global $CFG, $USER;
         $CFG->backup_file_logger_level = backup::LOG_NONE;
 
@@ -156,6 +157,14 @@ final class restore_test extends \advanced_testcase {
         $backupid = $bc->get_backupid();
         $bc->execute_plan();
         $bc->destroy();
+
+        if ($stripgradeitemids) {
+            $file = $CFG->tempdir . '/backup/' . $backupid . '/activities/lti_' . $cmid . '/lti.xml';
+            $xml = file_get_contents($file);
+            $stripped = preg_replace('~<gradeitemid>.*?</gradeitemid>~s', '', $xml, -1, $count);
+            $this->assertGreaterThan(0, $count);
+            file_put_contents($file, $stripped);
+        }
 
         $rc = new restore_controller(
             $backupid,
@@ -256,5 +265,45 @@ final class restore_test extends \advanced_testcase {
 
         $this->assertEquals($source, $this->count_rows($newcourseid));
         $this->assert_rows_have_grade_items($newcourseid);
+    }
+
+    /**
+     * Rows without a grade item that are already in the course, for example from earlier restores, are left alone.
+     */
+    public function test_restore_leaves_existing_rows(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$course, $typeid, $instances] = $this->create_course_with_lineitems();
+        $orphanid = $DB->insert_record('ltiservice_gradebookservices', (object) [
+            'gradeitemid' => 0,
+            'courseid' => $course->id,
+            'typeid' => $typeid,
+            'baseurl' => 'https://example.com/orphan',
+            'resourceid' => 'orphan-resource',
+            'tag' => 'orphan-tag',
+        ]);
+        $before = $this->count_rows($course->id);
+
+        $this->backup_and_restore_activity($course, $instances[0]->cmid);
+
+        $this->assertTrue($DB->record_exists('ltiservice_gradebookservices', ['id' => $orphanid, 'gradeitemid' => 0]));
+        $this->assertEquals($before + 1, $this->count_rows($course->id));
+    }
+
+    /**
+     * A backup made before 3.9 has no grade item id on its line items. The restored activity gets one row
+     * of its own and nothing is left without a grade item.
+     */
+    public function test_restore_activity_from_backup_without_grade_item_ids(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$course, , $instances] = $this->create_course_with_lineitems();
+        $before = $this->count_rows($course->id);
+
+        $this->backup_and_restore_activity($course, $instances[0]->cmid, true);
+
+        $this->assertEquals($before + 1, $this->count_rows($course->id));
+        $this->assert_rows_have_grade_items($course->id);
     }
 }

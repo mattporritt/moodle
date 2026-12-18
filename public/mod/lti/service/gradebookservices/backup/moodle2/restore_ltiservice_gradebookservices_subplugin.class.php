@@ -101,6 +101,16 @@ class restore_ltiservice_gradebookservices_subplugin extends restore_subplugin {
         } else {
             $ltilinkid = null;
         }
+        if (empty($data->gradeitemid)) {
+            // Backups made before 3.9 have no grade item id on the line item, so there is nothing to
+            // link this row to. The row for the restored activity is created in after_restore_lti().
+            return;
+        }
+        if ($ltilinkid === null && !$this->standalone_grade_items_restored()) {
+            // A line item that is not tied to an activity has a grade item of its own. That grade
+            // item is only restored with the course gradebook, so without it the row would point at nothing.
+            return;
+        }
         $resourceid = null;
         if (property_exists( $data, 'resourceid' )) {
             $resourceid = $data->resourceid;
@@ -122,6 +132,20 @@ class restore_ltiservice_gradebookservices_subplugin extends restore_subplugin {
             $this->set_mapping('gbsgradeitemoldid', $newgbsid, $data->gradeitemid);
             $this->set_mapping('gbsgradeitemrestored', $data->id, $data->id);
         }
+    }
+
+    /**
+     * Whether the grade items of line items that are not tied to an activity are restored.
+     *
+     * The gradebook is restored by the final task, after every activity (and so after the line
+     * items are processed here), so this is decided from the restore settings, not from the mapping.
+     * It is restored only for a course backup that restores activities. Backups of a single
+     * activity, including the one made to duplicate an activity, do not contain those grade items.
+     *
+     * @return bool
+     */
+    protected function standalone_grade_items_restored(): bool {
+        return $this->task->get_info()->type === backup::TYPE_1COURSE && $this->get_setting_value('activities');
     }
 
     /**
@@ -217,10 +241,6 @@ class restore_ltiservice_gradebookservices_subplugin extends restore_subplugin {
                     $gbs->resourceid = $DB->get_field_select('grade_items', 'idnumber', "id=:id", ['id' => $newgradeitemid]);
                 }
                 $DB->update_record('ltiservice_gradebookservices', $gbs);
-            } else if ($oldgradeitemid > 0) {
-                // This row was created by this restore, but its grade item was not restored
-                // (for example a line item not tied to the activity, restored on its own).
-                $DB->delete_records('ltiservice_gradebookservices', ['id' => $gbs->id]);
             }
         }
         // Pre 3.9 backups did not include a gradebookservices record. Adding one here if missing for the restored instance.
