@@ -1,0 +1,9 @@
+issueNumber: MDL-90305
+notes:
+  mod_lti:
+    - message: >-
+        The global `LTI_*` constants defined in `mod/lti/locallib.php` and
+        `mod/lti/servicelib.php` are deprecated. They are still defined, with
+        their 5.3 values, in `mod/lti/locallib.php`. Use the constants of
+        `\core_ltix\constants` instead.
+      type: deprecated
