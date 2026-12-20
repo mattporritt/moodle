@@ -18,6 +18,7 @@ namespace mod_lti\local;
 
 use core\context\module;
 use core_ltix\local\lticore\models\resource_link;
+use core_ltix\local\placement\service\resource_link_manager;
 use core_text;
 
 /**
@@ -44,34 +45,56 @@ class activity_resource_link {
     public static function save(\stdClass $lti, int $cmid): resource_link {
         global $DB;
 
-        $link = self::get($cmid) ?? new resource_link();
+        $link = self::get($cmid);
+        // Activities with no tool (manually configured, or restored without the tool) have a typeid of null or 0.
+        $typeid = (int) ($lti->typeid ?? 0);
+        $url = $lti->toolurl ?? '';
+        $title = core_text::substr($lti->name, 0, 255);
+        $text = $lti->intro ?? null;
+        $textformat = $lti->introformat ?? FORMAT_MOODLE;
+        // A link is gradable when its activity accepts grades back from the tool.
+        $gradable = isset($lti->instructorchoiceacceptgrades) &&
+            $lti->instructorchoiceacceptgrades == \core_ltix\constants::LTI_SETTING_ALWAYS;
+        $launchcontainer = $lti->launchcontainer ?? \core_ltix\constants::LTI_LAUNCH_CONTAINER_DEFAULT;
+        $customparams = !empty($lti->instructorcustomparameters) ? $lti->instructorcustomparameters : null;
+        $icon = !empty($lti->icon) ? $lti->icon : null;
 
-        $link->from_record((object) [
-            // Activities with no tool (manually configured, or restored without the tool) have a typeid of null or 0.
-            'typeid' => (int) ($lti->typeid ?? 0),
-            'component' => self::COMPONENT,
-            'itemtype' => self::ITEMTYPE,
-            'itemid' => $cmid,
-            'contextid' => module::instance($cmid)->id,
-            'url' => $lti->toolurl ?? '',
-            'title' => core_text::substr($lti->name, 0, 255),
-            'text' => $lti->intro ?? null,
-            'textformat' => $lti->introformat ?? FORMAT_MOODLE,
-            // A link is gradable when its activity accepts grades back from the tool.
-            'gradable' => isset($lti->instructorchoiceacceptgrades) &&
-                $lti->instructorchoiceacceptgrades == \core_ltix\constants::LTI_SETTING_ALWAYS,
-            'launchcontainer' => $lti->launchcontainer ?? \core_ltix\constants::LTI_LAUNCH_CONTAINER_DEFAULT,
-            'customparams' => !empty($lti->instructorcustomparameters) ? $lti->instructorcustomparameters : null,
-            'icon' => !empty($lti->icon) ? $lti->icon : null,
-            // The salt is generated when the activity is created and does not change. Form data does not carry it, so a
-            // link created by an update takes the salt from the activity record.
-            'servicesalt' => ($link->get('id') ? $link->get('servicesalt') : null)
-                ?? $lti->servicesalt
-                ?? ($DB->get_field('lti', 'servicesalt', ['id' => $lti->id]) ?: null),
-        ]);
-        $link->save();
+        if ($link) {
+            resource_link_manager::update_resource_link($link, [
+                'typeid' => $typeid,
+                'url' => $url,
+                'title' => $title,
+                'text' => $text,
+                'textformat' => $textformat,
+                'gradable' => $gradable,
+                'launchcontainer' => $launchcontainer,
+                'customparams' => $customparams,
+                'icon' => $icon,
+            ]);
+            return $link;
+        }
 
-        return $link;
+        // The salt is generated when the activity is created and does not change, so it is only set when the link is
+        // created and is never updated. Form data does not carry it, so a link created by an update takes the salt from
+        // the activity record. Add, restore and the upgrade all create the link with the activity's salt.
+        $servicesalt = $lti->servicesalt ?? ($DB->get_field('lti', 'servicesalt', ['id' => $lti->id]) ?: null);
+
+        return resource_link_manager::create_resource_link(
+            component: self::COMPONENT,
+            itemtype: self::ITEMTYPE,
+            context: module::instance($cmid),
+            toolid: $typeid,
+            itemid: $cmid,
+            url: $url,
+            title: $title,
+            text: $text,
+            textformat: $textformat,
+            gradable: $gradable,
+            servicesalt: $servicesalt,
+            launchcontainer: $launchcontainer,
+            icon: $icon,
+            customparams: $customparams
+        );
     }
 
     /**
@@ -85,8 +108,7 @@ class activity_resource_link {
     public static function update_title(int $cmid, string $name): void {
         $link = self::get($cmid);
         if ($link) {
-            $link->set('title', core_text::substr($name, 0, 255));
-            $link->save();
+            resource_link_manager::update_resource_link($link, ['title' => core_text::substr($name, 0, 255)]);
         }
     }
 
@@ -96,7 +118,10 @@ class activity_resource_link {
      * @param int $cmid The course module id.
      */
     public static function delete(int $cmid): void {
-        self::get($cmid)?->delete();
+        $link = self::get($cmid);
+        if ($link) {
+            resource_link_manager::delete_resource_link($link);
+        }
     }
 
     /**
@@ -106,10 +131,6 @@ class activity_resource_link {
      * @return resource_link|null The resource link, or null if the activity has none.
      */
     public static function get(int $cmid): ?resource_link {
-        return resource_link::get_record([
-            'component' => self::COMPONENT,
-            'itemtype' => self::ITEMTYPE,
-            'itemid' => $cmid,
-        ]) ?: null;
+        return resource_link_manager::get_resource_link_by_item(self::COMPONENT, self::ITEMTYPE, $cmid);
     }
 }

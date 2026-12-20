@@ -1,0 +1,9 @@
+issueNumber: MDL-91028
+notes:
+  core_ltix:
+    - message: >-
+        Components can create, find, update and delete resource links with the
+        `\core_ltix\local\placement\service\resource_link_manager` class,
+        instead of using the `\core_ltix\local\lticore\models\resource_link`
+        persistent directly.
+      type: improved

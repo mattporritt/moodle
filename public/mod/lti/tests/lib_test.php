@@ -161,6 +161,54 @@ final class lib_test extends \advanced_testcase {
     }
 
     /**
+     * Test that the link takes the tool an activity is matched to by URL on update.
+     *
+     * The other link properties are kept in step with the activity and the link is still the same one.
+     *
+     * @return void
+     */
+    public function test_resource_link_url_matched_type(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $typeid = $this->getDataGenerator()->get_plugin_generator('core_ltix')->create_tool_types([
+            'name' => 'Example tool',
+            'baseurl' => 'http://example.com/tool',
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
+        ]);
+        $lti = $this->getDataGenerator()->create_module('lti', [
+            'course' => $course->id,
+            'name' => 'Manual activity',
+            'typeid' => 0,
+        ]);
+        $cm = get_coursemodule_from_instance('lti', $lti->id);
+        $link = \mod_lti\local\activity_resource_link::get($cm->id);
+        $this->assertEquals(0, $link->get('typeid'));
+        $linkid = $link->get('id');
+        $servicesalt = $link->get('servicesalt');
+
+        // Make the link look old, so a change to its modified time can be seen.
+        $DB->set_field('lti_resource_link', 'timemodified', 100, ['id' => $linkid]);
+
+        $lti->coursemodule = $cm->id;
+        $lti->instance = $lti->id;
+        $lti->cmidnumber = '';
+        $lti->urlmatchedtypeid = $typeid;
+        lti_update_instance($lti, null);
+
+        $link = \mod_lti\local\activity_resource_link::get($cm->id);
+        $this->assertEquals($linkid, $link->get('id'));
+        $this->assertEquals($typeid, $link->get('typeid'));
+        $this->assertSame('Manual activity', $link->get('title'));
+        $this->assertGreaterThan(100, $link->get('timemodified'));
+        // The salt is only set when the link is created, and an update keeps it.
+        $this->assertSame($servicesalt, $link->get('servicesalt'));
+    }
+
+    /**
      * Test that a null typeid is stored as 0 and a long name is shortened to fit the link title.
      */
     public function test_resource_link_typeid_and_title(): void {
