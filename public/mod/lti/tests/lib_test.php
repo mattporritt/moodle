@@ -30,6 +30,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 
 defined('MOODLE_INTERNAL') || die();
 
+global $CFG;
+require_once($CFG->dirroot . '/ltix/tests/fixtures/legacy_service_plugins_trait.php');
+
 /**
  * Unit tests for mod_lti lib
  *
@@ -42,6 +45,13 @@ defined('MOODLE_INTERNAL') || die();
 #[CoversClass(\mod_lti\local\activity_resource_link::class)]
 #[CoversClass(\mod_lti\local\hook_callbacks::class)]
 final class lib_test extends \advanced_testcase {
+    use \core_ltix\tests\legacy_service_plugins_trait;
+
+    #[\Override]
+    protected function tearDown(): void {
+        $this->restore_legacy_service_plugins();
+        parent::tearDown();
+    }
 
     /**
      * Prepares things before this test case is initialised
@@ -706,5 +716,33 @@ final class lib_test extends \advanced_testcase {
 
         $this->assertEquals(1, $DB->count_records('lti_submission'));
         $this->assertEquals($keptlinkid, $DB->get_field('lti_submission', 'ltiresourcelinkid', []));
+    }
+
+    /**
+     * Test that a service which only overrides the deprecated instance methods is still told of adds and updates.
+     */
+    public function test_services_using_deprecated_instance_methods_are_still_called(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $record = $DB->get_record('lti', ['id' => $lti->id]);
+        $link = activity_resource_link::get($lti->cmid);
+
+        // Installed after the activity exists, as the fixture is not a full plugin.
+        $this->install_legacy_service_plugins(['legacyinstance']);
+        $class = \ltiservice_legacyinstance\local\service\legacyinstance::class;
+        $class::$calls = [];
+
+        foreach (['added' => 'Added', 'updated' => 'Updated'] as $event => $name) {
+            $record->name = $name;
+            lti_notify_services($record, $link, $event);
+            $messages = array_column($this->getDebuggingMessages(), 'message');
+            $this->resetDebugging();
+            $this->assertContains("{$class}::instance_{$event}() is deprecated, override link_{$event}() instead.", $messages);
+        }
+
+        $this->assertSame(['instance_added:Added', 'instance_updated:Updated'], $class::$calls);
     }
 }

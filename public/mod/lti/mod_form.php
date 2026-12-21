@@ -48,6 +48,8 @@
 
 defined('MOODLE_INTERNAL') || die;
 
+use mod_lti\local\activity_resource_link;
+
 require_once($CFG->dirroot . '/course/moodleform_mod.php');
 require_once($CFG->dirroot . '/mod/lti/locallib.php');
 
@@ -548,6 +550,13 @@ class mod_lti_mod_form extends moodleform_mod {
     public function set_data($defaultvalues) {
         $services = \core_ltix\helper::get_services();
         if (is_object($defaultvalues)) {
+            if (!empty($defaultvalues->coursemodule)) {
+                // Services read link data through the activity's resource link, not the activity.
+                $resourcelink = activity_resource_link::get((int) $defaultvalues->coursemodule);
+                if ($resourcelink) {
+                    $defaultvalues->resourcelinkid = $resourcelink->get('id');
+                }
+            }
             foreach ($services as $service) {
                 $service->set_instance_form_values( $defaultvalues );
             }

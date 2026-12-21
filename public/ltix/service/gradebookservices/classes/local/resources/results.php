@@ -89,6 +89,8 @@ class results extends resource_base {
             }
             $gbs = gradebookservices::find_ltiservice_gradebookservice_for_lineitem($itemid);
             $ltilinkid = null;
+            // Most line items have a gbs row. Links created before MDL-60416 do not, so their grade item
+            // is the activity's, and the link identifier is still the activity id.
             if (isset($item->iteminstance)) {
                 $ltilinkid = $item->iteminstance;
             } else if ($gbs && isset($gbs->ltilinkid)) {

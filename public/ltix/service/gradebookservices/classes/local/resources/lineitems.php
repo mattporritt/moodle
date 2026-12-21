@@ -274,17 +274,17 @@ class lineitems extends resource_base {
             if (!is_numeric($ltilinkid)) {
                 throw new \Exception('Invalid LTI link id', 400);
             }
-            $ltiactivity = gradebookservices::get_lti_link($ltilinkid, $contextid);
-            if (!$ltiactivity) {
+            $resourcelink = gradebookservices::get_lti_link($ltilinkid, $contextid);
+            if (!$resourcelink) {
                 throw new \Exception('Not Found: LTI link does not exist', 404);
             }
             if (is_null($typeid)) {
                 $toolproxyid = $this->get_service()->get_tool_proxy()->id;
-                if (!gradebookservices::check_lti_id($ltilinkid, $contextid, $toolproxyid, $ltiactivity)) {
+                if (!gradebookservices::check_lti_id($ltilinkid, $contextid, $toolproxyid, $resourcelink)) {
                     throw new \Exception('', 403);
                 }
             } else {
-                if (!gradebookservices::check_lti_1x_id($ltilinkid, $contextid, $typeid, $ltiactivity)) {
+                if (!gradebookservices::check_lti_1x_id($ltilinkid, $contextid, $typeid, $resourcelink)) {
                     throw new \Exception('', 403);
                 }
             }
