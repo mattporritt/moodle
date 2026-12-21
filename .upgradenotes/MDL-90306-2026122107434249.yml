@@ -1,0 +1,11 @@
+issueNumber: MDL-90306
+notes:
+  core_ltix:
+    - message: >-
+        Plugins can now declare LTI placement types in db/lti.php. Handlers
+        implement \core_ltix\local\placement\placement_handler, or
+        deeplinking_placement_handler, and are found through
+        \core_ltix\local\placement\placements_manager. Four new tables hold
+        placement types, placements, their configuration and their per-course
+        status. mod_lti declares the mod_lti:activityplacement type.
+      type: improved
