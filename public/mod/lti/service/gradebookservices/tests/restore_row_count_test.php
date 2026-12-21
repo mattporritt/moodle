@@ -89,10 +89,12 @@ final class restore_row_count_test extends \advanced_testcase {
      * Back up a whole course and restore it into a new course.
      *
      * @param \stdClass $course the course to back up.
-     * @param bool $pre39 make the backup look like one made before Moodle 3.9, without gradebookservices data.
+     * @param string|null $release the release to record in the backup, or null to keep the real one.
+     * @param int $build the build number to record in the backup, used with a release.
+     * @param bool $stripdata remove the gradebookservices data from the backup, as backups before 3.9 had none.
      * @return int the new course id.
      */
-    private function backup_and_restore(\stdClass $course, bool $pre39 = false): int {
+    private function backup_and_restore(\stdClass $course, ?string $release = null, int $build = 0, bool $stripdata = false): int {
         global $CFG, $USER;
         $controller = new \backup_controller(
             backup::TYPE_1COURSE,
@@ -109,19 +111,44 @@ final class restore_row_count_test extends \advanced_testcase {
         $file->extract_to_pathname(get_file_packer('application/vnd.moodle.backup'), $backuppath);
         $controller->destroy();
 
-        if ($pre39) {
+        if ($release !== null) {
             $infofile = "{$backuppath}/moodle_backup.xml";
-            file_put_contents($infofile, preg_replace(
+            $infocontent = file_get_contents($infofile);
+            $infocontent = preg_replace(
                 '|<backup_release>.*?</backup_release>|',
-                '<backup_release>3.8</backup_release>',
-                file_get_contents($infofile)
-            ));
-            foreach (glob("{$backuppath}/activities/lti_*/lti.xml") as $ltifile) {
-                file_put_contents($ltifile, preg_replace(
-                    '|<plugin_ltiservice_gradebookservices_lti>.*?</plugin_ltiservice_gradebookservices_lti>|s',
-                    '',
-                    file_get_contents($ltifile)
-                ));
+                "<backup_release>{$release}</backup_release>",
+                $infocontent,
+                -1,
+                $count
+            );
+            $this->assertSame(1, $count, 'The backup release was not rewritten');
+            $infocontent = preg_replace(
+                '|<moodle_version>\d+|',
+                "<moodle_version>{$build}",
+                $infocontent,
+                -1,
+                $count
+            );
+            $this->assertSame(1, $count, 'The backup build was not rewritten');
+            file_put_contents($infofile, $infocontent);
+
+            if ($stripdata) {
+                $ltifiles = glob("{$backuppath}/activities/lti_*/lti.xml");
+                $this->assertCount(4, $ltifiles);
+                foreach ($ltifiles as $ltifile) {
+                    $content = file_get_contents($ltifile);
+                    $this->assertStringContainsString('<subplugin_ltiservice_gradebookservices_lti>', $content);
+                    $content = preg_replace(
+                        '|<subplugin_ltiservice_gradebookservices_lti>.*?</subplugin_ltiservice_gradebookservices_lti>|s',
+                        '',
+                        $content,
+                        -1,
+                        $count
+                    );
+                    $this->assertSame(1, $count, 'The gradebookservices data was not removed');
+                    $this->assertStringNotContainsString('gradebookservices', $content);
+                    file_put_contents($ltifile, $content);
+                }
             }
         }
 
@@ -170,11 +197,26 @@ final class restore_row_count_test extends \advanced_testcase {
         $this->setAdminUser();
         $course = $this->create_course();
 
-        $newcourseid = $this->backup_and_restore($course, true);
+        $newcourseid = $this->backup_and_restore($course, '3.8', 2019111800, true);
 
         $this->assertSame(
             ['Manual URL activity' => 1, 'Tool activity 1' => 1, 'Tool activity 2' => 1, 'Tool activity 3' => 1],
             $this->rows_per_activity($newcourseid)
         );
+    }
+
+    /**
+     * A backup from a Moodle 3.9 development site has no gradebookservices data to add rows from either, but is not
+     * older than 3.9: version_compare() sorts "3.9dev" before "3.9", so the build number must also be checked.
+     */
+    public function test_restore_of_a_39_dev_backup_adds_no_rows(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->create_course();
+        $before = $this->rows_per_activity($course->id);
+
+        $newcourseid = $this->backup_and_restore($course, '3.9dev', 2020010100);
+
+        $this->assertSame($before, $this->rows_per_activity($newcourseid));
     }
 }
