@@ -27,7 +27,7 @@ defined('MOODLE_INTERNAL') || die();
 $placementtypes = [
     // Valid type string and handler.
     'fake_fullfeatured:myfirstplacementtype' => [
-        'handler' => \fake_fullfeatured\lti\placement\myfirstplacementtype::class
+        'handler' => \fake_fullfeatured\lti\placement\myfirstplacementtype::class,
     ],
 
     // No handler specified, which is also a valid configuration.
@@ -40,6 +40,11 @@ $placementtypes = [
 
     // Invalid format for the placement type string.
     'fake/fullfeatured_invalidplacementtypestring' => [
-        'handler' => \fake_fullfeatured\lti\placement\myfirstplacementtype::class
+        'handler' => \fake_fullfeatured\lti\placement\myfirstplacementtype::class,
+    ],
+
+    // Invalid component prefix (core_ltix doesn't match the owning component, fake_fullfeatured).
+    'core_ltix:placementtypestring' => [
+        'handler' => \fake_fullfeatured\lti\placement\myfirstplacementtype::class,
     ],
 ];
