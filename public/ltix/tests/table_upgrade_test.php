@@ -63,6 +63,7 @@ final class table_upgrade_test extends \advanced_testcase {
         }
         upgrade_helper::create_missing_tables();
         upgrade_helper::make_toolproxyid_nullable();
+        upgrade_helper::move_submissions_to_resource_links();
         parent::tearDown();
     }
 
@@ -80,6 +81,188 @@ final class table_upgrade_test extends \advanced_testcase {
         $dbman->drop_key($table, $key);
         $dbman->change_field_notnull($table, $field);
         $dbman->add_key($table, $key);
+    }
+
+    /**
+     * Give lti_submission the 5.3 shape: ltiid and its index, with no ltiresourcelinkid.
+     */
+    private function make_submission_table_5_3_shape(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('lti_submission');
+        $DB->delete_records('lti_submission');
+
+        $dbman->drop_index($table, new \xmldb_index('ltiresourcelinkid', XMLDB_INDEX_NOTUNIQUE, ['ltiresourcelinkid']));
+        $linkfield = new \xmldb_field('ltiresourcelinkid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'id');
+        $dbman->drop_field($table, $linkfield);
+        $dbman->add_field($table, new \xmldb_field('ltiid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null, 'id'));
+        $dbman->add_index($table, new \xmldb_index('ltiid', XMLDB_INDEX_NOTUNIQUE, ['ltiid']));
+    }
+
+    /**
+     * Insert a submission of the old shape.
+     *
+     * @param int $ltiid The id of the activity.
+     * @param int $userid The user.
+     * @return int The id of the submission.
+     */
+    private function insert_old_submission(int $ltiid, int $userid): int {
+        global $DB;
+
+        return $DB->insert_record('lti_submission', [
+            'ltiid' => $ltiid, 'userid' => $userid, 'datesubmitted' => 1, 'dateupdated' => 1, 'gradepercent' => 50,
+            'originalgrade' => 50, 'launchid' => 1, 'state' => 1,
+        ]);
+    }
+
+    /**
+     * Submissions move to the link of their activity, found through the course module, not through the activity id.
+     */
+    public function test_submissions_move_to_the_link_of_their_activity(): void {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $first = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $this->typeid]);
+        $second = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $this->typeid]);
+        // Make each link id differ from its activity id, as links created after the backfill do.
+        $links = [];
+        foreach ([$first, $second] as $lti) {
+            $linkid = $DB->get_field('lti_resource_link', 'id', ['itemid' => $lti->cmid, 'component' => 'mod_lti']);
+            $newid = $lti->id + 5000;
+            $DB->set_field('lti_resource_link', 'id', $newid, ['id' => $linkid]);
+            $links[$lti->id] = $newid;
+        }
+
+        $this->make_submission_table_5_3_shape();
+        $firstsubmission = $this->insert_old_submission($first->id, $user->id);
+        $secondsubmission = $this->insert_old_submission($second->id, $user->id);
+        // A submission of an activity that no longer exists.
+        $orphan = $this->insert_old_submission($second->id + 777, $user->id);
+
+        upgrade_helper::move_submissions_to_resource_links();
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('lti_submission');
+        $this->assertFalse($dbman->field_exists($table, new \xmldb_field('ltiid')));
+        $this->assertTrue($dbman->field_exists($table, new \xmldb_field('ltiresourcelinkid')));
+        $index = new \xmldb_index('ltiresourcelinkid', XMLDB_INDEX_NOTUNIQUE, ['ltiresourcelinkid']);
+        $this->assertTrue($dbman->index_exists($table, $index));
+        $firstlinkid = $DB->get_field('lti_submission', 'ltiresourcelinkid', ['id' => $firstsubmission]);
+        $secondlinkid = $DB->get_field('lti_submission', 'ltiresourcelinkid', ['id' => $secondsubmission]);
+        $this->assertEquals($links[$first->id], $firstlinkid);
+        $this->assertEquals($links[$second->id], $secondlinkid);
+        $this->assertFalse($DB->record_exists('lti_submission', ['id' => $orphan]));
+        // The temporary default of the new field is gone, as in the install file.
+        $this->assertFalse($DB->get_columns('lti_submission')['ltiresourcelinkid']->has_default);
+
+        // Running the step again changes nothing.
+        $before = $DB->get_records('lti_submission', null, 'id');
+        upgrade_helper::move_submissions_to_resource_links();
+        $this->assertEquals($before, $DB->get_records('lti_submission', null, 'id'));
+    }
+
+    /**
+     * On an upgrade from 5.3 the links do not exist when the core step runs, so mod_lti creates them and then moves the
+     * submissions.
+     */
+    public function test_submissions_move_after_the_links_are_created(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/lti/db/upgradelib.php');
+
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $this->typeid]);
+        $DB->delete_records('lti_resource_link');
+
+        $this->make_submission_table_5_3_shape();
+        $submissionid = $this->insert_old_submission($lti->id, $user->id);
+        // The core step only adds the field, and leaves the submission alone.
+        upgrade_helper::add_submission_resource_link_field();
+        $this->assertTrue($DB->record_exists('lti_submission', ['id' => $submissionid]));
+
+        mod_lti_create_resource_links();
+        upgrade_helper::move_submissions_to_resource_links();
+
+        $link = $DB->get_record('lti_resource_link', ['component' => 'mod_lti', 'itemid' => $lti->cmid], '*', MUST_EXIST);
+        $this->assertEquals($link->id, $DB->get_field('lti_submission', 'ltiresourcelinkid', ['id' => $submissionid]));
+    }
+
+    /**
+     * The core step only adds the field, as the links are created by the later mod_lti step.
+     */
+    public function test_add_the_field_alone_keeps_the_old_field_and_its_rows(): void {
+        global $DB;
+
+        $this->make_submission_table_5_3_shape();
+        $this->insert_old_submission(5, 2);
+
+        upgrade_helper::add_submission_resource_link_field();
+        // Adding it twice is safe.
+        upgrade_helper::add_submission_resource_link_field();
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('lti_submission');
+        $this->assertTrue($dbman->field_exists($table, new \xmldb_field('ltiid')));
+        $this->assertTrue($dbman->field_exists($table, new \xmldb_field('ltiresourcelinkid')));
+        $record = $DB->get_record('lti_submission', [], '*', MUST_EXIST);
+        $this->assertEquals(5, $record->ltiid);
+        $this->assertEquals(0, $record->ltiresourcelinkid);
+    }
+
+    /**
+     * The core step leaves the move to mod_lti only when mod_lti is installed, not when its code is on disk.
+     */
+    public function test_mod_lti_is_installed_follows_the_installed_version(): void {
+        $this->resetAfterTest();
+
+        set_config('version', 2026121600, 'mod_lti');
+        $this->assertTrue(upgrade_helper::mod_lti_is_installed());
+
+        unset_config('version', 'mod_lti');
+        $this->assertFalse(upgrade_helper::mod_lti_is_installed());
+    }
+
+    /**
+     * When mod_lti is not installed no later step moves the submissions, so the core step must finish the move and leave no
+     * ltiid for the next insert to fail on.
+     */
+    public function test_core_step_finishes_the_move_when_mod_lti_is_not_installed(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->make_submission_table_5_3_shape();
+        $this->insert_old_submission(5, $user->id);
+
+        unset_config('version', 'mod_lti');
+        // The same calls as the core upgrade step.
+        upgrade_helper::add_submission_resource_link_field();
+        if (!upgrade_helper::mod_lti_is_installed()) {
+            upgrade_helper::move_submissions_to_resource_links();
+        }
+
+        $this->assertFalse($DB->get_manager()->field_exists('lti_submission', new \xmldb_field('ltiid')));
+        $this->assertSame(0, $DB->count_records('lti_submission'));
+        $this->assertFalse($DB->get_columns('lti_submission')['ltiresourcelinkid']->has_default);
+        // A new submission can be inserted.
+        $DB->insert_record('lti_submission', [
+            'ltiresourcelinkid' => 9, 'userid' => $user->id, 'datesubmitted' => 1, 'dateupdated' => 1, 'gradepercent' => 0,
+            'originalgrade' => 0, 'launchid' => 1, 'state' => 1,
+        ]);
+    }
+
+    public function test_submission_core_upgrade_step_is_wired_to_the_helper(): void {
+        global $CFG;
+
+        $upgrade = file_get_contents($CFG->dirroot . '/lib/db/upgrade.php');
+        $version = '2026121600.01';
+        $this->assertMatchesRegularExpression(
+            '/if \(\$oldversion < ' . preg_quote($version, '/') . '\) \{.*?upgrade_helper::add_submission_resource_link_field\(\);'
+                . '.*?upgrade_main_savepoint\(true, ' . preg_quote($version, '/') . '\);/s',
+            $upgrade,
+        );
     }
 
     /**
@@ -439,9 +622,18 @@ final class table_upgrade_test extends \advanced_testcase {
         $this->assertGreaterThan(0, $typesconfigcount);
 
         // Activity owned rows that must go.
+        $link = \core_ltix\local\placement\service\resource_link_manager::create_resource_link(
+            'mod_lti',
+            'mod_lti:activityplacement',
+            \core\context\course::instance($course->id),
+            $this->typeid,
+            5,
+            'https://example.com/launch',
+            'Activity'
+        );
         $DB->insert_record('lti_submission', [
-            'ltiid' => 5, 'userid' => 2, 'datesubmitted' => $now, 'dateupdated' => $now, 'gradepercent' => 0,
-            'originalgrade' => 0, 'launchid' => 1, 'state' => 1,
+            'ltiresourcelinkid' => $link->get('id'), 'userid' => 2, 'datesubmitted' => $now, 'dateupdated' => $now,
+            'gradepercent' => 0, 'originalgrade' => 0, 'launchid' => 1, 'state' => 1,
         ]);
         $DB->insert_record('lti_tool_settings', [
             'typeid' => $this->typeid, 'course' => $course->id, 'coursemoduleid' => 5, 'settings' => '[]',

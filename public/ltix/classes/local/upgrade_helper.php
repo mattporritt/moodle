@@ -193,4 +193,105 @@ class upgrade_helper {
             ['newname' => 'ltixservice_gradesynchronization', 'oldname' => 'ltiservice_gradesynchronization']
         );
     }
+
+    /**
+     * Whether the mod_lti plugin is installed, as opposed to its code being present on disk.
+     *
+     * An installed mod_lti has an upgrade step that moves the submissions, once it has created the links. A plugin that is not
+     * installed has no upgrade step, even when its code is on disk, as it installs from its install.xml instead.
+     *
+     * @return bool
+     */
+    public static function mod_lti_is_installed(): bool {
+        return get_config('mod_lti', 'version') !== false;
+    }
+
+    /**
+     * Add the lti_submission.ltiresourcelinkid field and its index, if they do not exist.
+     *
+     * The field holds the id of the resource link the submission belongs to. It replaces ltiid, which holds the id of the mod_lti
+     * activity. Both fields exist until {@see self::move_submissions_to_resource_links()} drops ltiid. The field has a default
+     * of 0 until then, as a field that cannot be null needs one to be added to a table with rows.
+     */
+    public static function add_submission_resource_link_field(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('lti_submission');
+        $field = new \xmldb_field('ltiresourcelinkid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'id');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $index = new \xmldb_index('ltiresourcelinkid', XMLDB_INDEX_NOTUNIQUE, ['ltiresourcelinkid']);
+        if (!$dbman->index_exists($table, $index)) {
+            $dbman->add_index($table, $index);
+        }
+    }
+
+    /**
+     * Point each submission at the resource link of its activity, then drop lti_submission.ltiid.
+     *
+     * The link of an activity is found through its course module, as the link id is only equal to the activity id for links
+     * created by the upgrade that backfilled them. A submission with no link is deleted, as its activity no longer exists.
+     * The activity links must exist before this runs. Safe to run more than once: nothing changes once ltiid is dropped.
+     */
+    public static function move_submissions_to_resource_links(): void {
+        global $DB;
+
+        self::add_submission_resource_link_field();
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('lti_submission');
+        $field = new \xmldb_field('ltiid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null, 'id');
+        if (!$dbman->field_exists($table, $field)) {
+            self::remove_resource_link_field_default();
+            return;
+        }
+
+        if ($dbman->table_exists('lti')) {
+            $DB->execute(
+                "UPDATE {lti_submission}
+                    SET ltiresourcelinkid = COALESCE((SELECT rl.id
+                                                        FROM {lti} lti
+                                                        JOIN {course_modules} cm ON cm.instance = lti.id
+                                                        JOIN {modules} m ON m.id = cm.module AND m.name = :modulename
+                                                        JOIN {lti_resource_link} rl ON rl.component = :component
+                                                                                   AND rl.itemtype = :itemtype
+                                                                                   AND rl.itemid = cm.id
+                                                       WHERE lti.id = {lti_submission}.ltiid), 0)
+                  WHERE ltiresourcelinkid = 0",
+                ['modulename' => 'lti', 'component' => 'mod_lti', 'itemtype' => 'mod_lti:activityplacement']
+            );
+        }
+        $DB->delete_records('lti_submission', ['ltiresourcelinkid' => 0]);
+
+        $index = new \xmldb_index('ltiid', XMLDB_INDEX_NOTUNIQUE, ['ltiid']);
+        if ($dbman->index_exists($table, $index)) {
+            $dbman->drop_index($table, $index);
+        }
+        $dbman->drop_field($table, $field);
+        self::remove_resource_link_field_default();
+    }
+
+    /**
+     * Remove the temporary default of lti_submission.ltiresourcelinkid, so the field matches the install file.
+     */
+    private static function remove_resource_link_field_default(): void {
+        global $DB;
+
+        $columns = $DB->get_columns('lti_submission');
+        if (isset($columns['ltiresourcelinkid']) && $columns['ltiresourcelinkid']->has_default) {
+            $table = new \xmldb_table('lti_submission');
+            $field = new \xmldb_field('ltiresourcelinkid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null, 'id');
+            $index = new \xmldb_index('ltiresourcelinkid', XMLDB_INDEX_NOTUNIQUE, ['ltiresourcelinkid']);
+            $dbman = $DB->get_manager();
+
+            // The index must be dropped before the field can be changed, then restored.
+            if ($dbman->index_exists($table, $index)) {
+                $dbman->drop_index($table, $index);
+            }
+            $dbman->change_field_default($table, $field);
+            $dbman->add_index($table, $index);
+        }
+    }
 }

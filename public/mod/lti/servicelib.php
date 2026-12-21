@@ -141,7 +141,8 @@ function lti_set_session_user($userid) {
 )]
 function lti_update_grade($ltiinstance, $userid, $launchid, $gradeval) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
-    return service_helper::update_grade($ltiinstance, $userid, $launchid, $gradeval);
+    $resourcelink = service_helper::get_resource_link_by_activity((int) $ltiinstance->id);
+    return service_helper::update_grade($resourcelink, $userid, $launchid, $gradeval);
 }
 
 /**
@@ -154,7 +155,8 @@ function lti_update_grade($ltiinstance, $userid, $launchid, $gradeval) {
 )]
 function lti_read_grade($ltiinstance, $userid) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
-    return service_helper::read_grade($ltiinstance, $userid);
+    $resourcelink = service_helper::get_resource_link_by_activity((int) $ltiinstance->id);
+    return service_helper::read_grade($resourcelink, $userid);
 }
 
 /**
@@ -167,7 +169,8 @@ function lti_read_grade($ltiinstance, $userid) {
 )]
 function lti_delete_grade($ltiinstance, $userid) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
-    return service_helper::delete_grade($ltiinstance, $userid);
+    $resourcelink = service_helper::get_resource_link_by_activity((int) $ltiinstance->id);
+    return service_helper::delete_grade($resourcelink, $userid);
 }
 
 /**
@@ -198,7 +201,8 @@ function lti_verify_message($key, $sharedsecrets, $body, $headers = null) {
 )]
 function lti_verify_sourcedid($ltiinstance, $parsed) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
-    service_helper::verify_sourcedid($ltiinstance, $parsed);
+    $resourcelink = service_helper::get_resource_link_by_activity((int) $ltiinstance->id);
+    service_helper::verify_sourcedid($resourcelink, $parsed);
 }
 
 /**

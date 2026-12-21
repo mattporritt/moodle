@@ -58,7 +58,7 @@ class provider implements
      * @return contextlist the list of contexts containing user info for the user.
      */
     public static function get_contexts_for_userid(int $userid): contextlist {
-        $joinsql = \core_ltix\privacy\provider::get_join_sql($userid);
+        $joinsql = \core_ltix\privacy\provider::get_context_join_sql($userid);
 
         // Fetch all LTI submissions.
         $sql = "SELECT c.id
@@ -99,21 +99,8 @@ class provider implements
             return;
         }
 
-        // Find users with LTI submissions.
-        $sql = "SELECT lti.id
-                  FROM {context} c
-                  JOIN {course_modules} cm ON cm.id = c.instanceid AND c.contextlevel = :contextlevel
-                  JOIN {modules} m ON m.id = cm.module AND m.name = :modname
-                  JOIN {lti} lti ON lti.id = cm.instance
-                 WHERE c.id = :contextid";
-
-        $params = [
-            'modname' => 'lti',
-            'contextid' => $context->id,
-            'contextlevel' => CONTEXT_MODULE,
-        ];
-
-        \core_ltix\privacy\provider::get_users_in_context_from_sql($userlist, 'lti', $sql, $params);
+        // Find users with LTI submissions on the resource links in the context.
+        \core_ltix\privacy\provider::get_users_in_context_from_sql($userlist);
     }
 
     /**
@@ -122,7 +109,13 @@ class provider implements
      * @param approved_contextlist $contextlist a list of contexts approved for export.
      */
     public static function export_user_data(approved_contextlist $contextlist): void {
-        \core_ltix\privacy\provider::export_user_data_lti_submissions($contextlist);
+        $contextids = [];
+        foreach ($contextlist->get_contexts() as $context) {
+            if ($context instanceof \context_module) {
+                $contextids[] = $context->id;
+            }
+        }
+        \core_ltix\privacy\provider::export_lti_user_data($contextlist->get_user(), $contextids);
     }
 
     /**
@@ -135,9 +128,7 @@ class provider implements
             return;
         }
 
-        if ($cm = get_coursemodule_from_id('lti', $context->instanceid)) {
-            \core_ltix\privacy\provider::delete_instance_data($cm->instance);
-        }
+        \core_ltix\privacy\provider::delete_lti_user_data($context);
     }
 
     /**
@@ -146,19 +137,11 @@ class provider implements
      * @param approved_contextlist $contextlist a list of contexts approved for deletion.
      */
     public static function delete_data_for_user(approved_contextlist $contextlist): void {
-        global $DB;
-
-        if (empty($contextlist->count())) {
-            return;
-        }
-
         $userid = $contextlist->get_user()->id;
         foreach ($contextlist->get_contexts() as $context) {
-            if (!$context instanceof \context_module) {
-                continue;
+            if ($context instanceof \context_module) {
+                \core_ltix\privacy\provider::delete_lti_user_data($context, [$userid]);
             }
-            $instanceid = $DB->get_field('course_modules', 'instance', ['id' => $context->instanceid], MUST_EXIST);
-            \core_ltix\privacy\provider::delete_instance_data($instanceid, $userid);
         }
     }
 
@@ -168,13 +151,10 @@ class provider implements
      * @param approved_userlist $userlist The approved context and user information to delete information for.
      */
     public static function delete_data_for_users(approved_userlist $userlist): void {
-        global $DB;
-
         $context = $userlist->get_context();
 
         if ($context instanceof \context_module) {
-            $instanceid = $DB->get_field('course_modules', 'instance', ['id' => $context->instanceid], MUST_EXIST);
-            \core_ltix\privacy\provider::delete_instance_data($instanceid, $userlist->get_userids());
+            \core_ltix\privacy\provider::delete_lti_user_data($context, $userlist->get_userids());
         }
     }
 }

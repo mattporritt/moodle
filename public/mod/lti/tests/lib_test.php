@@ -25,6 +25,7 @@
  */
 namespace mod_lti;
 
+use mod_lti\local\activity_resource_link;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 defined('MOODLE_INTERNAL') || die();
@@ -634,5 +635,76 @@ final class lib_test extends \advanced_testcase {
         $this->assertContains($course1toolrecord->id + 1, $ids);
         $this->assertContains($course2toolrecord->id + 1, $ids);
         $this->assertNotContains($sitetoolrecordnonchooser->id + 1, $ids);
+    }
+
+    /**
+     * Test that lti_check_updates_since() reports the submissions on the link of the activity.
+     */
+    public function test_lti_check_updates_since_submissions(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $other = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $unrelated = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $this->setUser($student);
+        $cm = get_fast_modinfo($course, $student->id)->get_cm($lti->cmid);
+
+        $record = [
+            'datesubmitted' => time(), 'dateupdated' => time(), 'gradepercent' => 50, 'originalgrade' => 50, 'launchid' => 1,
+            'state' => 1,
+        ];
+        $linkid = activity_resource_link::get($lti->cmid)->get('id');
+        $mine = $DB->insert_record('lti_submission', ['ltiresourcelinkid' => $linkid, 'userid' => $student->id] + $record);
+        $DB->insert_record('lti_submission', ['ltiresourcelinkid' => $linkid, 'userid' => $other->id] + $record);
+        // A submission on another activity's link is not reported, whatever its id is.
+        $DB->insert_record('lti_submission', [
+            'ltiresourcelinkid' => activity_resource_link::get($unrelated->cmid)->get('id'), 'userid' => $student->id,
+        ] + $record);
+
+        $updates = lti_check_updates_since($cm, time() - 60);
+
+        $this->assertTrue($updates->submissions->updated);
+        $this->assertEquals([$mine], $updates->submissions->itemids);
+        // A student does not see the submissions of other users.
+        $this->assertFalse(isset($updates->usersubmissions));
+
+        // Nothing is reported since a later time.
+        $this->assertFalse(lti_check_updates_since($cm, time() + 60)->submissions->updated);
+
+        // A teacher sees the submissions of all users on the link.
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->setUser($teacher);
+        $cm = get_fast_modinfo($course, $teacher->id)->get_cm($lti->cmid);
+        $updates = lti_check_updates_since($cm, time() - 60);
+        $this->assertTrue($updates->usersubmissions->updated);
+        $this->assertCount(2, $updates->usersubmissions->itemids);
+    }
+
+    /**
+     * Test that deleting an activity deletes its submissions with its link, and only those.
+     */
+    public function test_lti_delete_instance_deletes_submissions(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $kept = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $record = [
+            'userid' => $user->id, 'datesubmitted' => 1, 'dateupdated' => 1, 'gradepercent' => 50, 'originalgrade' => 50,
+            'launchid' => 1, 'state' => 1,
+        ];
+        $DB->insert_record('lti_submission', ['ltiresourcelinkid' => activity_resource_link::get($lti->cmid)->get('id')] + $record);
+        $keptlinkid = activity_resource_link::get($kept->cmid)->get('id');
+        $DB->insert_record('lti_submission', ['ltiresourcelinkid' => $keptlinkid] + $record);
+
+        lti_delete_instance($lti->id);
+
+        $this->assertEquals(1, $DB->count_records('lti_submission'));
+        $this->assertEquals($keptlinkid, $DB->get_field('lti_submission', 'ltiresourcelinkid', []));
     }
 }

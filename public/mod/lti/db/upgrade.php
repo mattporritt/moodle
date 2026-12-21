@@ -127,5 +127,15 @@ function xmldb_lti_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026121600, 'lti');
     }
 
+    if ($oldversion < 2026121601) {
+        // Submissions belong to the resource link of their activity. Create any missing links first, as the move needs them.
+        require_once($CFG->dirroot . '/mod/lti/db/upgradelib.php');
+        mod_lti_create_resource_links();
+        \core_ltix\local\upgrade_helper::move_submissions_to_resource_links();
+
+        // Lti savepoint reached.
+        upgrade_mod_savepoint(true, 2026121601, 'lti');
+    }
+
     return true;
 }

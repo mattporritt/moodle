@@ -28,16 +28,16 @@ use PHPUnit\Framework\Attributes\CoversFunction;
 #[CoversFunction('xmldb_lti_uninstall')]
 final class uninstall_test extends \advanced_testcase {
     /**
-     * Test that uninstalling removes the links of mod_lti activities and keeps links owned by other components.
+     * Test that uninstalling removes the links and submissions of mod_lti activities and keeps those of other components.
      */
-    public function test_uninstall_removes_only_mod_lti_resource_links(): void {
+    public function test_uninstall_removes_only_mod_lti_links_and_submissions(): void {
         global $CFG, $DB;
         require_once($CFG->dirroot . '/mod/lti/db/uninstall.php');
         $this->resetAfterTest();
         $this->setAdminUser();
 
         $course = $this->getDataGenerator()->create_course();
-        $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
         $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
         $this->assertSame(2, $DB->count_records('lti_resource_link', ['component' => 'mod_lti']));
 
@@ -53,7 +53,18 @@ final class uninstall_test extends \advanced_testcase {
         ]);
         $other->save();
 
+        $record = [
+            'userid' => $this->getDataGenerator()->create_user()->id, 'datesubmitted' => 1, 'dateupdated' => 1,
+            'gradepercent' => 0, 'originalgrade' => 0, 'launchid' => 1, 'state' => 1,
+        ];
+        $mylinkid = \mod_lti\local\activity_resource_link::get($lti->cmid)->get('id');
+        $DB->insert_record('lti_submission', ['ltiresourcelinkid' => $mylinkid] + $record);
+        $DB->insert_record('lti_submission', ['ltiresourcelinkid' => $other->get('id')] + $record);
+
         $this->assertTrue(xmldb_lti_uninstall());
+
+        // Only the submissions of the links of mod_lti go.
+        $this->assertEquals([$other->get('id')], array_column($DB->get_records('lti_submission'), 'ltiresourcelinkid'));
 
         $this->assertSame(0, $DB->count_records('lti_resource_link', ['component' => 'mod_lti']));
         $this->assertSame(1, $DB->count_records('lti_resource_link', ['component' => 'mod_other']));

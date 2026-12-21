@@ -153,4 +153,72 @@ final class restore_resource_link_test extends \advanced_testcase {
             $this->assertEquals(module::instance($cm->id)->id, $link->get('contextid'));
         }
     }
+
+    /**
+     * Test that the submissions of an activity are backed up and restored onto the link of the restored activity.
+     */
+    public function test_restore_course_with_submissions(): void {
+        global $CFG, $DB, $USER;
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $user = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student');
+        $one = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'name' => 'One']);
+        $two = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'name' => 'Two']);
+        $onelinkid = activity_resource_link::get($one->cmid)->get('id');
+        $twolinkid = activity_resource_link::get($two->cmid)->get('id');
+        foreach ([$onelinkid => 70, $twolinkid => 40] as $linkid => $grade) {
+            $DB->insert_record('lti_submission', [
+                'ltiresourcelinkid' => $linkid, 'userid' => $user->id, 'datesubmitted' => 1000, 'dateupdated' => 2000,
+                'gradepercent' => $grade, 'originalgrade' => $grade, 'launchid' => 7, 'state' => 1,
+            ]);
+        }
+
+        $bc = new \backup_controller(
+            \backup::TYPE_1COURSE,
+            $course->id,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            $USER->id
+        );
+        $bc->execute_plan();
+        $backupid = $bc->get_backupid();
+        $file = $bc->get_results()['backup_destination'];
+        $file->extract_to_pathname(get_file_packer('application/vnd.moodle.backup'), "{$CFG->tempdir}/backup/{$backupid}");
+        $bc->destroy();
+
+        $newcourseid = \restore_dbops::create_new_course('Restored', 'restored', $course->category);
+        $rc = new \restore_controller(
+            $backupid,
+            $newcourseid,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            $USER->id,
+            \backup::TARGET_NEW_COURSE
+        );
+        $this->assertTrue($rc->execute_precheck());
+        $rc->execute_plan();
+        $rc->destroy();
+
+        // The original submissions are untouched, and each restored one is on the link of its restored activity.
+        $this->assertEquals(70, $DB->get_field('lti_submission', 'gradepercent', ['ltiresourcelinkid' => $onelinkid]));
+        $this->assertEquals(40, $DB->get_field('lti_submission', 'gradepercent', ['ltiresourcelinkid' => $twolinkid]));
+        $this->assertSame(4, $DB->count_records('lti_submission'));
+        $restored = $DB->get_records('lti', ['course' => $newcourseid], '', 'id, name');
+        $this->assertCount(2, $restored);
+        foreach ($restored as $lti) {
+            $cm = get_coursemodule_from_instance('lti', $lti->id);
+            $link = activity_resource_link::get($cm->id);
+            $submissions = $DB->get_records('lti_submission', ['ltiresourcelinkid' => $link->get('id')]);
+            $this->assertCount(1, $submissions);
+            $submission = reset($submissions);
+            $this->assertEquals($user->id, $submission->userid);
+            $this->assertEquals($lti->name === 'One' ? 70 : 40, $submission->gradepercent);
+        }
+    }
 }

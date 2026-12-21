@@ -419,7 +419,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $user = $this->getDataGenerator()->create_user();
         // A submission whose activity no longer exists, as after mod_lti has been uninstalled.
         $DB->insert_record('lti_submission', (object) [
-            'ltiid' => 12345,
+            'ltiresourcelinkid' => 12345,
             'userid' => $user->id,
             'datesubmitted' => time(),
             'dateupdated' => time(),

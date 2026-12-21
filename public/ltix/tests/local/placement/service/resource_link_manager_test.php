@@ -586,6 +586,46 @@ final class resource_link_manager_test extends \advanced_testcase {
     }
 
     /**
+     * Test that deleting a resource link deletes its submissions, and only its own.
+     */
+    public function test_delete_resource_link_deletes_its_submissions(): void {
+        global $DB, $SITE;
+
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $context = \core\context\course::instance($SITE->id);
+
+        $first = resource_link_manager::create_resource_link(
+            'core_ltix',
+            'core_ltix:validplacement',
+            $context,
+            0,
+            1,
+            'http://example.com/1',
+            'One'
+        );
+        $second = resource_link_manager::create_resource_link(
+            'core_ltix',
+            'core_ltix:validplacement',
+            $context,
+            0,
+            2,
+            'http://example.com/2',
+            'Two'
+        );
+        $record = [
+            'userid' => $user->id, 'datesubmitted' => 1, 'dateupdated' => 1, 'gradepercent' => 50, 'originalgrade' => 50,
+            'launchid' => 1, 'state' => 1,
+        ];
+        $DB->insert_record('lti_submission', ['ltiresourcelinkid' => $first->get('id')] + $record);
+        $DB->insert_record('lti_submission', ['ltiresourcelinkid' => $second->get('id')] + $record);
+
+        $this->assertTrue(resource_link_manager::delete_resource_link($first));
+
+        $this->assertEquals([$second->get('id')], array_column($DB->get_records('lti_submission'), 'ltiresourcelinkid'));
+    }
+
+    /**
      * Test that a created resource link has its timestamps and the user who modified it set.
      *
      * @return void

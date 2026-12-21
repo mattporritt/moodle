@@ -176,12 +176,17 @@ class resource_link_manager {
     }
 
     /**
-     * Deletes a resource link.
+     * Deletes a resource link and its submissions.
+     *
+     * The submissions belong to the link, so they are deleted with it for every component that owns links.
      *
      * @param resource_link $resourcelink The resource link to delete.
      * @return bool True on success, or false if no deletion was performed.
      */
     public static function delete_resource_link(resource_link $resourcelink): bool {
+        global $DB;
+
+        $DB->delete_records('lti_submission', ['ltiresourcelinkid' => $resourcelink->get('id')]);
         return $resourcelink->delete();
     }
 }

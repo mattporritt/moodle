@@ -289,4 +289,75 @@ final class basic_outcomes_test extends \advanced_testcase {
         $this->assertContains('php', stream_get_wrappers());
         $this->assertSame('', stream_get_contents(fopen('php://memory', 'r')));
     }
+
+    /**
+     * Give the activity a resource link whose id differs from the activity id, as links created after the backfill have.
+     *
+     * @param \stdClass $lti the activity.
+     * @return int the new id of the link.
+     */
+    private function move_link_id_away_from_activity_id(\stdClass $lti): int {
+        global $DB;
+
+        $link = \mod_lti\local\activity_resource_link::get($lti->cmid);
+        $newid = $lti->id + 5000;
+        $DB->set_field('lti_resource_link', 'id', $newid, ['id' => $link->get('id')]);
+        return $newid;
+    }
+
+    /**
+     * A tool replaces, reads and deletes a result with a sourcedid that holds the activity id, for an activity whose link has
+     * another id. The submission is kept on the link.
+     */
+    public function test_a_result_is_handled_for_a_link_with_an_id_other_than_the_activity_id(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->create_course_and_activity();
+        $linkid = $this->move_link_id_away_from_activity_id($this->lti);
+        $this->assertNotEquals($this->lti->id, $linkid);
+
+        [$answer, $thrown] = $this->post($this->lti_basic_outcomes_message('replaceResult', $this->sourcedid(), 0.8));
+        $this->assertNull($thrown);
+        $this->assertSame('success', $answer['codeMajor']);
+        $this->assertEquals(80, $this->gradebook_grade());
+        $submission = $DB->get_record('lti_submission', ['ltiresourcelinkid' => $linkid], '*', MUST_EXIST);
+        $this->assertEquals($this->student->id, $submission->userid);
+        $this->assertEquals(self::LAUNCH, $submission->launchid);
+        $this->assertEquals(1, $submission->state);
+
+        // The same launch updates the submission instead of adding another.
+        [$answer, $thrown] = $this->post($this->lti_basic_outcomes_message('replaceResult', $this->sourcedid(), 0.5));
+        $this->assertNull($thrown);
+        $this->assertSame('success', $answer['codeMajor']);
+        $this->assertEquals(1, $DB->count_records('lti_submission', ['ltiresourcelinkid' => $linkid]));
+        $this->assertEquals(50, $DB->get_field('lti_submission', 'gradepercent', ['ltiresourcelinkid' => $linkid]));
+        $this->assertEquals(2, $DB->get_field('lti_submission', 'state', ['ltiresourcelinkid' => $linkid]));
+
+        [$answer, $thrown] = $this->post($this->lti_basic_outcomes_message('readResult', $this->sourcedid()));
+        $this->assertNull($thrown);
+        $this->assertSame('0.5', $answer['score']);
+
+        [$answer, $thrown] = $this->post($this->lti_basic_outcomes_message('deleteResult', $this->sourcedid()));
+        $this->assertNull($thrown);
+        $this->assertSame('success', $answer['codeMajor']);
+        $this->assertNull($this->gradebook_grade());
+    }
+
+    /**
+     * A sourcedid for an activity that has no link is refused and no grade changes.
+     */
+    public function test_a_sourcedid_for_an_activity_without_a_link_is_refused(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->create_course_and_activity();
+        $DB->delete_records('lti_resource_link', ['id' => \mod_lti\local\activity_resource_link::get($this->lti->cmid)->get('id')]);
+
+        foreach (['replaceResult' => 0.5, 'readResult' => null, 'deleteResult' => null] as $type => $score) {
+            [$answer, $thrown] = $this->post($this->lti_basic_outcomes_message($type, $this->sourcedid(), $score));
+            $this->assertNull($answer);
+            $this->assertSame('The requested resource link does not exist', $thrown->getMessage());
+        }
+        $this->assertNull($this->gradebook_grade());
+        $this->assertEquals(0, $DB->count_records('lti_submission'));
+    }
 }

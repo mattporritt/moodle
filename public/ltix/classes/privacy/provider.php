@@ -156,28 +156,21 @@ class provider implements
     }
 
     /**
-     * Gets a list of users in the LTI submission and instance tables
-     * using the requested parameters.
+     * Gets the users with LTI submissions in the context of the userlist.
+     *
+     * A helper for the privacy providers of the components that own resource links, as core_ltix does not know their contexts.
      *
      * @param userlist $userlist List of users and context to check.
-     * @param string $alias Alias of the submission table.
-     * @param string $insql SQL list of item IDs.
-     * @param array $params SQL parameters
      * @return void
      */
-    public static function get_users_in_context_from_sql(
-        userlist $userlist,
-        string $alias,
-        string $insql,
-        array $params
-    ): void {
-        // TODO MDL-84653: Add handling for LTI instance table.
+    public static function get_users_in_context_from_sql(userlist $userlist): void {
+        $sql = "SELECT ltisub.userid
+                  FROM {lti_submission} ltisub
+                  JOIN {lti_resource_link} ltirl
+                    ON ltirl.id = ltisub.ltiresourcelinkid
+                 WHERE ltirl.contextid = :contextid";
 
-        $sql = "SELECT {$alias}.userid
-                FROM {lti_submission} {$alias}
-                WHERE {$alias}.ltiid IN ({$insql})";
-
-        $userlist->add_from_sql('userid', $sql, $params);
+        $userlist->add_from_sql('userid', $sql, ['contextid' => $userlist->get_context()->id]);
     }
 
     /**
@@ -210,16 +203,19 @@ class provider implements
     }
 
     /**
-     * Get SQL to retrieve all LTI instances/submissions where the user has been involved.
+     * Get SQL to retrieve the contexts that hold LTI submissions of a user.
+     *
+     * A helper for the privacy providers of the components that own resource links. The join expects the context table
+     * with the alias c.
      *
      * @param int $userid The user to search
      * @return array join/where/params SQL parts to include in queries
      */
-    public static function get_join_sql(int $userid): array {
-        // TODO MDL-84653: Add handling for LTI instance table.
-
-        $join = "INNER JOIN {lti_submission} ltisub
-                ON ltisub.ltiid = lti.id ";
+    public static function get_context_join_sql(int $userid): array {
+        $join = "INNER JOIN {lti_resource_link} ltirl
+                         ON ltirl.contextid = c.id
+                 INNER JOIN {lti_submission} ltisub
+                         ON ltisub.ltiresourcelinkid = ltirl.id";
 
         $where = "WHERE ltisub.userid = :userid";
 
@@ -324,37 +320,32 @@ class provider implements
     }
 
     /**
-     * Export personal data for the given approved_contextlist related to LTI submissions.
-     * TODO MDL-84653: This is tightly coupled to mod_lti. It needs to be rewritten and include the instance table too.
+     * Export the LTI submissions of a user in the given contexts.
      *
-     * @param approved_contextlist $contextlist a list of contexts approved for export.
+     * A helper for the privacy providers of the components that own resource links. Each context is exported with the
+     * submissions of the user on the resource links in it.
+     *
+     * @param \stdClass $user The user.
+     * @param int[] $contextids The ids of the contexts to export.
      * @return void
      */
-    public static function export_user_data_lti_submissions(approved_contextlist $contextlist): void {
+    public static function export_lti_user_data(\stdClass $user, array $contextids): void {
         global $DB;
 
-        // Filter out any contexts that are not related to modules.
-        $cmids = array_reduce($contextlist->get_contexts(), function ($carry, $context) {
-            if ($context->contextlevel == CONTEXT_MODULE) {
-                $carry[] = $context->instanceid;
-            }
-            return $carry;
-        }, []);
-
-        if (empty($cmids)) {
+        if (empty($contextids)) {
             return;
         }
 
-        $user = $contextlist->get_user();
-
-        // Get all the LTI activities associated with the above course modules.
-        $ltiidstocmids = self::get_lti_ids_to_cmids_from_cmids($cmids);
-        $ltiids = array_keys($ltiidstocmids);
-
-        [$insql, $inparams] = $DB->get_in_or_equal($ltiids, SQL_PARAMS_NAMED);
-        $params = array_merge($inparams, ['userid' => $user->id]);
-        $recordset = $DB->get_recordset_select('lti_submission', "ltiid $insql AND userid = :userid", $params, 'dateupdated, id');
-        self::recordset_loop_and_export($recordset, 'ltiid', [], function ($carry, $record) use ($user, $ltiidstocmids) {
+        [$insql, $inparams] = $DB->get_in_or_equal($contextids, SQL_PARAMS_NAMED);
+        $recordset = $DB->get_recordset_sql(
+            "SELECT s.id, s.ltiresourcelinkid, s.datesubmitted, s.dateupdated, s.gradepercent, s.originalgrade, rl.contextid
+               FROM {lti_submission} s
+               JOIN {lti_resource_link} rl ON rl.id = s.ltiresourcelinkid
+              WHERE rl.contextid {$insql} AND s.userid = :userid
+           ORDER BY rl.contextid, s.dateupdated, s.id",
+            array_merge($inparams, ['userid' => $user->id])
+        );
+        self::recordset_loop_and_export($recordset, 'contextid', [], function ($carry, $record) {
             $carry[] = [
                 'gradepercent' => $record->gradepercent,
                 'originalgrade' => $record->originalgrade,
@@ -362,8 +353,8 @@ class provider implements
                 'dateupdated' => transform::datetime($record->dateupdated),
             ];
             return $carry;
-        }, function ($ltiid, $data) use ($user, $ltiidstocmids) {
-            $context = \context_module::instance($ltiidstocmids[$ltiid]);
+        }, function ($contextid, $data) use ($user) {
+            $context = \context::instance_by_id($contextid);
             $contextdata = helper::get_context_data($context, $user);
             $finaldata = (object) array_merge((array) $contextdata, ['submissions' => $data]);
             helper::export_context_files($context, $user);
@@ -456,22 +447,25 @@ class provider implements
     }
 
     /**
-     * Deletes the data from the LTI submission and instance tables.
+     * Delete the LTI submissions in a context.
      *
-     * @param int $ltiid ID of the LTI submission.
-     * @param int|array|null $userids User ID or array of IDs to delete the data for.
+     * A helper for the privacy providers of the components that own resource links. Only the submissions on the resource
+     * links in the context are deleted.
+     *
+     * @param \context $context The context.
+     * @param int[]|null $userids The users to delete the submissions of, or null for all users.
      * @return void
      */
-    public static function delete_instance_data(int $ltiid, int|array|null $userids = null): void {
-        // TODO MDL-84653: Add handling for LTI instance table.
-
+    public static function delete_lti_user_data(\context $context, ?array $userids = null): void {
         global $DB;
 
-        $params = ['ltiid' => $ltiid];
-        $sql = "ltiid = :ltiid";
+        $sql = "ltiresourcelinkid IN (SELECT id FROM {lti_resource_link} WHERE contextid = :contextid)";
+        $params = ['contextid' => $context->id];
 
-        if (!is_null($userids)) {
-            $userids = (array) $userids;
+        if ($userids !== null) {
+            if (empty($userids)) {
+                return;
+            }
             [$insql, $inparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
             $sql .= " AND userid {$insql}";
             $params = array_merge($params, $inparams);
@@ -513,30 +507,5 @@ class provider implements
         if (!empty($lastid)) {
             $export($lastid, $data);
         }
-    }
-
-    /**
-     * Return a dict of LTI IDs mapped to their course module ID.
-     * TODO MDL-84653: This is used by export_user_data_lti_submissions() and shouldn't be here.
-     * Deal with this when export_user_data_lti_submissions() is fixed.
-     *
-     * @param array $cmids The course module IDs.
-     * @return array In the form of [$ltiid => $cmid].
-     */
-    protected static function get_lti_ids_to_cmids_from_cmids(array $cmids): array {
-        global $DB;
-
-        [$insql, $inparams] = $DB->get_in_or_equal($cmids, SQL_PARAMS_NAMED);
-        $sql = "SELECT lti.id, cm.id AS cmid
-                 FROM {lti} lti
-                 JOIN {modules} m
-                   ON m.name = :lti
-                 JOIN {course_modules} cm
-                   ON cm.instance = lti.id
-                  AND cm.module = m.id
-                WHERE cm.id $insql";
-        $params = array_merge($inparams, ['lti' => 'lti']);
-
-        return $DB->get_records_sql_menu($sql, $params);
     }
 }

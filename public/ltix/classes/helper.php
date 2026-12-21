@@ -4517,16 +4517,17 @@ class helper {
             case 'replaceResultRequest':
                 $parsed = service_helper::parse_grade_replace_message($xml);
 
-                $ltiinstance = $DB->get_record('lti', ['id' => $parsed->instanceid]);
+                // The sourcedid holds the id of the activity, which is not always the id of its resource link.
+                $resourcelink = service_helper::get_resource_link_by_activity($parsed->instanceid);
 
-                if (!service_helper::accepts_grades($ltiinstance)) {
+                if (!service_helper::resource_link_accepts_grades($resourcelink)) {
                     throw new Exception('Tool does not accept grades');
                 }
 
-                service_helper::verify_sourcedid($ltiinstance, $parsed);
+                service_helper::verify_sourcedid($resourcelink, $parsed);
                 service_helper::set_session_user($parsed->userid);
 
-                $gradestatus = service_helper::update_grade($ltiinstance, $parsed->userid, $parsed->launchid, $parsed->gradeval);
+                $gradestatus = service_helper::update_grade($resourcelink, $parsed->userid, $parsed->launchid, $parsed->gradeval);
 
                 if (!$gradestatus) {
                     throw new Exception('Grade replace response');
@@ -4546,19 +4547,20 @@ class helper {
             case 'readResultRequest':
                 $parsed = service_helper::parse_grade_read_message($xml);
 
-                $ltiinstance = $DB->get_record('lti', ['id' => $parsed->instanceid]);
+                // The sourcedid holds the id of the activity, which is not always the id of its resource link.
+                $resourcelink = service_helper::get_resource_link_by_activity($parsed->instanceid);
 
-                if (!service_helper::accepts_grades($ltiinstance)) {
+                if (!service_helper::resource_link_accepts_grades($resourcelink)) {
                     throw new Exception('Tool does not accept grades');
                 }
 
                 // Getting the grade requires the context is set.
-                $context = context_course::instance($ltiinstance->course);
+                $context = \context::instance_by_id($resourcelink->get('contextid'))->get_course_context();
                 $PAGE->set_context($context);
 
-                service_helper::verify_sourcedid($ltiinstance, $parsed);
+                service_helper::verify_sourcedid($resourcelink, $parsed);
 
-                $grade = service_helper::read_grade($ltiinstance, $parsed->userid);
+                $grade = service_helper::read_grade($resourcelink, $parsed->userid);
 
                 $responsexml = service_helper::get_response_xml(
                     'success', // Empty grade is also 'success'.
@@ -4579,16 +4581,17 @@ class helper {
             case 'deleteResultRequest':
                 $parsed = service_helper::parse_grade_delete_message($xml);
 
-                $ltiinstance = $DB->get_record('lti', ['id' => $parsed->instanceid]);
+                // The sourcedid holds the id of the activity, which is not always the id of its resource link.
+                $resourcelink = service_helper::get_resource_link_by_activity($parsed->instanceid);
 
-                if (!service_helper::accepts_grades($ltiinstance)) {
+                if (!service_helper::resource_link_accepts_grades($resourcelink)) {
                     throw new Exception('Tool does not accept grades');
                 }
 
-                service_helper::verify_sourcedid($ltiinstance, $parsed);
+                service_helper::verify_sourcedid($resourcelink, $parsed);
                 service_helper::set_session_user($parsed->userid);
 
-                $gradestatus = service_helper::delete_grade($ltiinstance, $parsed->userid);
+                $gradestatus = service_helper::delete_grade($resourcelink, $parsed->userid);
 
                 if (!$gradestatus) {
                     throw new Exception('Grade delete request');

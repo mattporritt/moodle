@@ -1,0 +1,21 @@
+issueNumber: MDL-91029
+notes:
+  core_ltix:
+    - message: >-
+        The `lti_submission.ltiid` field is now `ltiresourcelinkid`, the id of
+        the resource link of the submission. The
+        `\core_ltix\local\ltiservice\service_helper` methods `update_grade()`,
+        `read_grade()`, `delete_grade()` and `verify_sourcedid()` take a
+        `\core_ltix\local\lticore\models\resource_link` instead of the lti
+        activity. `get_resource_link_by_activity()` finds the link from the
+        activity id held in a `lis_result_sourcedid`. The submission helpers of
+        the core_ltix privacy provider work on the context of a resource link:
+        `get_users_in_context_from_sql()` takes only the userlist,
+        `get_join_sql()` is now `get_context_join_sql()`,
+        `delete_instance_data()` is now `delete_lti_user_data()` and
+        `export_user_data_lti_submissions()` is now `export_lti_user_data()`.
+        `resource_link_manager::delete_resource_link()` now also deletes the
+        submissions of the link.
+        The upgrade deletes the `lti_submission` rows that have no resource
+        link, which are the rows left behind by deleted activities.
+      type: changed

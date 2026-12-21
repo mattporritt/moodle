@@ -60,6 +60,9 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
     /** @var tool_restore The core_ltix helper that restores the tool and the resource link of the activity. */
     protected tool_restore $toolrestore;
 
+    /** @var int[] The ids of the submissions restored for the activity. */
+    protected array $newsubmissionids = [];
+
     protected function define_structure() {
 
         $this->toolrestore = new tool_restore($this);
@@ -204,7 +207,8 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
         $data = (object)$data;
         $oldid = $data->id;
 
-        $data->ltiid = $this->get_new_parentid('lti');
+        // The resource link may not be restored yet, so after_execute() sets the link of the submissions.
+        $data->ltiresourcelinkid = 0;
 
         $data->datesubmitted = $this->apply_date_offset($data->datesubmitted);
         $data->dateupdated = $this->apply_date_offset($data->dateupdated);
@@ -215,9 +219,28 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
         $newitemid = $DB->insert_record('lti_submission', $data);
 
         $this->set_mapping('ltisubmission', $oldid, $newitemid);
+        $this->newsubmissionids[] = $newitemid;
     }
 
     protected function after_execute() {
+        global $DB;
+
+        // Point the restored submissions at the resource link of the restored activity.
+        if ($this->newsubmissionids) {
+            [$insql, $inparams] = $DB->get_in_or_equal($this->newsubmissionids);
+            $link = $DB->get_record('lti_resource_link', [
+                'component' => activity_resource_link::COMPONENT,
+                'itemtype' => activity_resource_link::ITEMTYPE,
+                'itemid' => $this->task->get_moduleid(),
+            ], 'id');
+            if ($link) {
+                $DB->set_field_select('lti_submission', 'ltiresourcelinkid', $link->id, "id $insql", $inparams);
+            } else {
+                // Without a link the submissions belong to nothing.
+                $DB->delete_records_select('lti_submission', "id $insql", $inparams);
+            }
+        }
+
         // Add lti related files, no need to match by itemname (just internally handled context).
         $this->add_related_files('mod_lti', 'intro', null);
     }

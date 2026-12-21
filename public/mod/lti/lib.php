@@ -707,10 +707,14 @@ function lti_check_updates_since(cm_info $cm, $from, $filter = array()) {
 
     $updates = course_check_module_updates_since($cm, $from, array(), $filter);
 
+    // The submissions belong to the resource link of the activity.
+    $link = activity_resource_link::get($cm->id);
+    $linkid = $link ? $link->get('id') : 0;
+
     // Check if there is a new submission.
     $updates->submissions = (object) array('updated' => false);
-    $select = 'ltiid = :id AND userid = :userid AND (datesubmitted > :since1 OR dateupdated > :since2)';
-    $params = array('id' => $cm->instance, 'userid' => $USER->id, 'since1' => $from, 'since2' => $from);
+    $select = 'ltiresourcelinkid = :id AND userid = :userid AND (datesubmitted > :since1 OR dateupdated > :since2)';
+    $params = ['id' => $linkid, 'userid' => $USER->id, 'since1' => $from, 'since2' => $from];
     $submissions = $DB->get_records_select('lti_submission', $select, $params, '', 'id');
     if (!empty($submissions)) {
         $updates->submissions->updated = true;
@@ -719,8 +723,8 @@ function lti_check_updates_since(cm_info $cm, $from, $filter = array()) {
 
     // Now, teachers should see other students updates.
     if (has_capability('moodle/ltix:manage', $cm->context)) {
-        $select = 'ltiid = :id AND (datesubmitted > :since1 OR dateupdated > :since2)';
-        $params = array('id' => $cm->instance, 'since1' => $from, 'since2' => $from);
+        $select = 'ltiresourcelinkid = :id AND (datesubmitted > :since1 OR dateupdated > :since2)';
+        $params = ['id' => $linkid, 'since1' => $from, 'since2' => $from];
 
         if (groups_get_activity_groupmode($cm) == SEPARATEGROUPS) {
             $groupusers = array_keys(groups_get_activity_shared_group_members($cm));

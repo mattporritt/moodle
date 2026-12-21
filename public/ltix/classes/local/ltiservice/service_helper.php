@@ -22,6 +22,8 @@ use Exception;
 use coding_exception;
 use core_ltix\helper;
 use core_ltix\local\legacy_plugin_helper;
+use core_ltix\local\lticore\models\resource_link;
+use core_ltix\local\placement\service\resource_link_manager;
 use core_ltix\oauth_helper;
 
 /**
@@ -167,25 +169,89 @@ class service_helper {
     }
 
     /**
-     * Accepts grades.
+     * Get the resource link of a mod_lti activity.
+     *
+     * The lis_result_sourcedid issued to tools holds the id of the activity, not of its resource link, and the two differ for
+     * links created after the upgrade that backfilled them. The link is found through the course module of the activity.
+     *
+     * @param int $activityid The id of the lti activity.
+     * @return resource_link The resource link of the activity.
+     * @throws Exception If the activity or its link does not exist.
+     */
+    public static function get_resource_link_by_activity(int $activityid): resource_link {
+        $cm = get_coursemodule_from_instance('lti', $activityid, 0, false, IGNORE_MISSING);
+        $resourcelink = null;
+        if ($cm) {
+            $resourcelink = resource_link_manager::get_resource_link_by_item('mod_lti', 'mod_lti:activityplacement', $cm->id);
+        }
+        if (!$resourcelink) {
+            // The tool may hold a sourcedid for an activity that has been deleted.
+            throw new Exception('The requested resource link does not exist');
+        }
+        return $resourcelink;
+    }
+
+    /**
+     * Get the activity that holds a resource link, for the grade functions.
+     *
+     * @param resource_link $resourcelink The resource link.
+     * @return stdClass The lti activity record.
+     */
+    private static function get_activity(resource_link $resourcelink): stdClass {
+        global $DB;
+
+        $context = \context::instance_by_id($resourcelink->get('contextid'));
+        if ($context->contextlevel !== CONTEXT_MODULE) {
+            throw new Exception('The resource link is not in an activity.');
+        }
+        $cm = get_coursemodule_from_id('lti', $context->instanceid, 0, false, MUST_EXIST);
+        return $DB->get_record('lti', ['id' => $cm->instance], '*', MUST_EXIST);
+    }
+
+    /**
+     * Whether the tool of an instance accepts grades.
+     *
+     * @param \stdClass $ltiinstance The lti instance.
+     * @return bool True when grades are accepted.
      */
     public static function accepts_grades($ltiinstance) {
+        return self::tool_accepts_grades(
+            (int) $ltiinstance->typeid,
+            $ltiinstance->instructorchoiceacceptgrades == \core_ltix\constants::LTI_SETTING_ALWAYS
+        );
+    }
+
+    /**
+     * Whether the tool of a resource link accepts grades.
+     *
+     * @param resource_link $resourcelink The resource link.
+     * @return bool True when grades are accepted.
+     */
+    public static function resource_link_accepts_grades(resource_link $resourcelink): bool {
+        return self::tool_accepts_grades($resourcelink->get('typeid'), (bool) $resourcelink->get('gradable'));
+    }
+
+    /**
+     * Whether a tool accepts grades.
+     *
+     * @param int $typeid The tool type id, 0 for a manually configured tool.
+     * @param bool $gradable Whether the instructor chose to accept grades for the activity or link.
+     * @return bool True when grades are accepted.
+     */
+    private static function tool_accepts_grades(int $typeid, bool $gradable): bool {
         global $DB;
 
         $acceptsgrades = true;
-        $ltitype = $DB->get_record('lti_types', ['id' => $ltiinstance->typeid]);
+        $ltitype = $DB->get_record('lti_types', ['id' => $typeid]);
 
         if (empty($ltitype->toolproxyid)) {
-            $typeconfig = helper::get_config($ltiinstance);
+            $typeconfig = helper::get_type_config($typeid);
 
-            $typeacceptgrades = isset($typeconfig['acceptgrades'])
-                ? $typeconfig['acceptgrades']
-                : \core_ltix\constants::LTI_SETTING_DELEGATE;
+            $typeacceptgrades = $typeconfig['acceptgrades'] ?? \core_ltix\constants::LTI_SETTING_DELEGATE;
 
             if (
                 !($typeacceptgrades == \core_ltix\constants::LTI_SETTING_ALWAYS ||
-                ($typeacceptgrades == \core_ltix\constants::LTI_SETTING_DELEGATE &&
-                    $ltiinstance->instructorchoiceacceptgrades == \core_ltix\constants::LTI_SETTING_ALWAYS))
+                ($typeacceptgrades == \core_ltix\constants::LTI_SETTING_DELEGATE && $gradable))
             ) {
                 $acceptsgrades = false;
             }
@@ -213,10 +279,18 @@ class service_helper {
 
     /**
      * Update grade.
+     *
+     * @param resource_link $resourcelink The resource link of the activity.
+     * @param int $userid The user the grade is for.
+     * @param int $launchid The launch the grade is for.
+     * @param float $gradeval The grade as a fraction of the maximum grade.
+     * @return bool True when the grade was updated.
      */
-    public static function update_grade($ltiinstance, $userid, $launchid, $gradeval) {
+    public static function update_grade(resource_link $resourcelink, $userid, $launchid, $gradeval) {
         global $CFG, $DB;
         require_once($CFG->libdir . '/gradelib.php');
+
+        $ltiinstance = self::get_activity($resourcelink);
 
         $params = [];
         $params['itemname'] = $ltiinstance->name;
@@ -238,7 +312,7 @@ class service_helper {
             $params
         );
 
-        $record = $DB->get_record('lti_submission', ['ltiid' => $ltiinstance->id, 'userid' => $userid,
+        $record = $DB->get_record('lti_submission', ['ltiresourcelinkid' => $resourcelink->get('id'), 'userid' => $userid,
             'launchid' => $launchid], 'id');
         if ($record) {
             $id = $record->id;
@@ -255,7 +329,7 @@ class service_helper {
             ]);
         } else {
             $DB->insert_record('lti_submission', [
-                'ltiid' => $ltiinstance->id,
+                'ltiresourcelinkid' => $resourcelink->get('id'),
                 'userid' => $userid,
                 'datesubmitted' => time(),
                 'dateupdated' => time(),
@@ -271,10 +345,16 @@ class service_helper {
 
     /**
      * Read grade.
+     *
+     * @param resource_link $resourcelink The resource link of the activity.
+     * @param int $userid The user.
+     * @return float|null The grade as a fraction of the maximum grade, or null when there is none.
      */
-    public static function read_grade($ltiinstance, $userid) {
+    public static function read_grade(resource_link $resourcelink, $userid) {
         global $CFG;
         require_once($CFG->libdir . '/gradelib.php');
+
+        $ltiinstance = self::get_activity($resourcelink);
 
         $grades = grade_get_grades(
             $ltiinstance->course,
@@ -298,10 +378,16 @@ class service_helper {
 
     /**
      * Delete grade.
+     *
+     * @param resource_link $resourcelink The resource link of the activity.
+     * @param int $userid The user.
+     * @return bool True when the grade was deleted.
      */
-    public static function delete_grade($ltiinstance, $userid) {
+    public static function delete_grade(resource_link $resourcelink, $userid) {
         global $CFG;
         require_once($CFG->libdir . '/gradelib.php');
+
+        $ltiinstance = self::get_activity($resourcelink);
 
         $grade = new stdClass();
         $grade->userid   = $userid;
@@ -346,15 +432,15 @@ class service_helper {
     /**
      * Validate source ID from external request
      *
-     * @param object $ltiinstance
+     * @param resource_link $resourcelink The resource link of the activity.
      * @param object $parsed
      * @throws Exception
      */
-    public static function verify_sourcedid($ltiinstance, $parsed) {
+    public static function verify_sourcedid(resource_link $resourcelink, $parsed) {
         $sourceid = \core_ltix\helper::build_sourcedid(
             $parsed->instanceid,
             $parsed->userid,
-            $ltiinstance->servicesalt,
+            $resourcelink->get('servicesalt'),
             $parsed->typeid,
             $parsed->launchid
         );

@@ -26,6 +26,7 @@ namespace mod_lti\privacy;
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\approved_userlist;
+use mod_lti\local\activity_resource_link;
 use mod_lti\privacy\provider;
 
 defined('MOODLE_INTERNAL') || die();
@@ -68,7 +69,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         // Create a user which will make a submission.
         $user = $this->getDataGenerator()->create_user();
 
-        $this->create_lti_submission($lti->id, $user->id);
+        $this->create_lti_submission($lti->cmid, $user->id);
 
         // Check the contexts supplied are correct.
         $contextlist = provider::get_contexts_for_userid($user->id);
@@ -98,8 +99,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $user1 = $this->getDataGenerator()->create_user();
         $user2 = $this->getDataGenerator()->create_user();
 
-        $this->create_lti_submission($lti1->id, $user1->id);
-        $this->create_lti_submission($lti1->id, $user2->id);
+        $this->create_lti_submission($lti1->cmid, $user1->id);
+        $this->create_lti_submission($lti1->cmid, $user2->id);
 
         $context = \context_module::instance($lti1->cmid);
         $userlist = new \core_privacy\local\request\userlist($context, $component);
@@ -134,9 +135,9 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $user1 = $this->getDataGenerator()->create_user();
         $user2 = $this->getDataGenerator()->create_user();
 
-        $this->create_lti_submission($lti->id, $user1->id);
-        $this->create_lti_submission($lti->id, $user1->id);
-        $this->create_lti_submission($lti->id, $user2->id);
+        $this->create_lti_submission($lti->cmid, $user1->id);
+        $this->create_lti_submission($lti->cmid, $user1->id);
+        $this->create_lti_submission($lti->cmid, $user2->id);
 
         // Export all of the data for the context for user 1.
         $cmcontext = \context_module::instance($lti->cmid);
@@ -165,11 +166,11 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $user1 = $this->getDataGenerator()->create_user();
         $user2 = $this->getDataGenerator()->create_user();
 
-        $this->create_lti_submission($lti->id, $user1->id);
-        $this->create_lti_submission($lti->id, $user2->id);
+        $this->create_lti_submission($lti->cmid, $user1->id);
+        $this->create_lti_submission($lti->cmid, $user2->id);
 
         // Before deletion, we should have 2 responses.
-        $count = $DB->count_records('lti_submission', ['ltiid' => $lti->id]);
+        $count = $DB->count_records('lti_submission', ['ltiresourcelinkid' => $this->get_link_id($lti->cmid)]);
         $this->assertEquals(2, $count);
 
         // Delete data based on context.
@@ -177,7 +178,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         provider::delete_data_for_all_users_in_context($cmcontext);
 
         // After deletion, the lti submissions for that lti activity should have been deleted.
-        $count = $DB->count_records('lti_submission', ['ltiid' => $lti->id]);
+        $count = $DB->count_records('lti_submission', ['ltiresourcelinkid' => $this->get_link_id($lti->cmid)]);
         $this->assertEquals(0, $count);
     }
 
@@ -197,11 +198,11 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $user1 = $this->getDataGenerator()->create_user();
         $user2 = $this->getDataGenerator()->create_user();
 
-        $this->create_lti_submission($lti->id, $user1->id);
-        $this->create_lti_submission($lti->id, $user2->id);
+        $this->create_lti_submission($lti->cmid, $user1->id);
+        $this->create_lti_submission($lti->cmid, $user2->id);
 
         // Before deletion we should have 2 responses.
-        $count = $DB->count_records('lti_submission', ['ltiid' => $lti->id]);
+        $count = $DB->count_records('lti_submission', ['ltiresourcelinkid' => $this->get_link_id($lti->cmid)]);
         $this->assertEquals(2, $count);
 
         $context = \context_module::instance($lti->cmid);
@@ -213,7 +214,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         provider::delete_data_for_user($contextlist);
 
         // After deletion the lti submission for the first user should have been deleted.
-        $count = $DB->count_records('lti_submission', ['ltiid' => $lti->id, 'userid' => $user1->id]);
+        $linkid = $this->get_link_id($lti->cmid);
+        $count = $DB->count_records('lti_submission', ['ltiresourcelinkid' => $linkid, 'userid' => $user1->id]);
         $this->assertEquals(0, $count);
 
         // Check the submission for the other user is still there.
@@ -241,12 +243,12 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $user2 = $this->getDataGenerator()->create_user();
         $user3 = $this->getDataGenerator()->create_user();
 
-        $this->create_lti_submission($lti->id, $user1->id);
-        $this->create_lti_submission($lti->id, $user2->id);
-        $this->create_lti_submission($lti->id, $user3->id);
+        $this->create_lti_submission($lti->cmid, $user1->id);
+        $this->create_lti_submission($lti->cmid, $user2->id);
+        $this->create_lti_submission($lti->cmid, $user3->id);
 
         // Before deletion we should have 2 responses.
-        $count = $DB->count_records('lti_submission', ['ltiid' => $lti->id]);
+        $count = $DB->count_records('lti_submission', ['ltiresourcelinkid' => $this->get_link_id($lti->cmid)]);
         $this->assertEquals(3, $count);
 
         $context = \context_module::instance($lti->cmid);
@@ -256,8 +258,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
 
         // After deletion the lti submission for the first two users should have been deleted.
         [$insql, $inparams] = $DB->get_in_or_equal($approveduserids, SQL_PARAMS_NAMED);
-        $sql = "ltiid = :ltiid AND userid {$insql}";
-        $params = array_merge($inparams, ['ltiid' => $lti->id]);
+        $sql = "ltiresourcelinkid = :ltiresourcelinkid AND userid {$insql}";
+        $params = array_merge($inparams, ['ltiresourcelinkid' => $this->get_link_id($lti->cmid)]);
         $count = $DB->count_records_select('lti_submission', $sql, $params);
         $this->assertEquals(0, $count);
 
@@ -269,19 +271,29 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
     }
 
     /**
+     * Get the id of the resource link of an activity.
+     *
+     * @param int $cmid The course module id of the activity.
+     * @return int
+     */
+    protected function get_link_id(int $cmid): int {
+        return activity_resource_link::get($cmid)->get('id');
+    }
+
+    /**
      * Mimicks the creation of an LTI submission.
      *
      * There is no API we can use to insert an LTI submission, so we
      * will simply insert directly into the database.
      *
-     * @param int $ltiid
+     * @param int $cmid The course module id of the activity the submission is for.
      * @param int $userid
      */
-    protected function create_lti_submission(int $ltiid, int $userid) {
+    protected function create_lti_submission(int $cmid, int $userid) {
         global $DB;
 
         $ltisubmissiondata = [
-            'ltiid' => $ltiid,
+            'ltiresourcelinkid' => $this->get_link_id($cmid),
             'userid' => $userid,
             'datesubmitted' => time(),
             'dateupdated' => time(),

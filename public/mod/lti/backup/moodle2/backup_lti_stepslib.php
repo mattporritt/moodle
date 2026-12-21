@@ -120,7 +120,18 @@ class backup_lti_activity_structure_step extends backup_activity_structure_step 
 
         // All the rest of elements only happen if we are including user info.
         if ($userinfo) {
-            $ltisubmission->set_source_table('lti_submission', array('ltiid' => backup::VAR_ACTIVITYID));
+            // The submissions of the activity are those of its resource link.
+            $ltisubmission->set_source_sql(
+                "SELECT s.id, s.userid, s.datesubmitted, s.dateupdated, s.gradepercent, s.originalgrade, s.launchid, s.state
+                   FROM {lti_submission} s
+                   JOIN {lti_resource_link} rl ON rl.id = s.ltiresourcelinkid
+                  WHERE rl.component = ? AND rl.itemtype = ? AND rl.itemid = ?",
+                [
+                    backup_helper::is_sqlparam(activity_resource_link::COMPONENT),
+                    backup_helper::is_sqlparam(activity_resource_link::ITEMTYPE),
+                    backup::VAR_MODID,
+                ]
+            );
         }
 
         // Define id annotations
