@@ -17,25 +17,27 @@
 namespace core_ltix\local\placement;
 
 use core\tests\fake_plugins_test_trait;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
- * Placements helper tests.
+ * Placements manager tests.
  *
- * @covers \core_ltix\local\placement\placements_manager
  * @package    core_ltix
  * @copyright  2025 Jake Dallimore <jrhdallimore@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[CoversClass(placements_manager::class)]
 final class placements_manager_test extends \advanced_testcase {
-
     use fake_plugins_test_trait;
 
     /**
      * Test registration of component placement types during install/upgrade, via the update_placement_types() method.
      *
      * @return void
-     * @runInSeparateProcess
      */
+    #[RunInSeparateProcess]
     public function test_update_placement_types(): void {
         $this->resetAfterTest();
         global $CFG, $DB;
@@ -51,9 +53,9 @@ final class placements_manager_test extends \advanced_testcase {
         // 1. incorrectly formatted string. Must match "component:name".
         // 2. correctly formatted string, but with invalid (mismatched) component.
         $this->assertdebuggingcalledcount(2, [
-            "Invalid placement type name 'fake/fullfeatured_invalidplacementtypestring'. Should be of the format: ".
+            "Invalid placement type name 'fake/fullfeatured_invalidplacementtypestring'. Should be of the format: " .
             "'frankenstyle_component:placementname'. Loading of this placement type has been skipped.",
-            "Invalid placement type name 'core_ltix:placementtypestring' for component 'fake_fullfeatured'. The component prefix ".
+            "Invalid placement type name 'core_ltix:placementtypestring' for component 'fake_fullfeatured'. The component prefix " .
             "must match the component providing the placement. Loading of this placement type has been skipped.",
         ]);
 
@@ -62,19 +64,21 @@ final class placements_manager_test extends \advanced_testcase {
         // Next, mock the situation where a placement type has already been registered, and is now removed from lti.php config.
         $placementtypeid = $DB->insert_record('lti_placement_type', [
             'component' => 'fake_fullfeatured',
-            'type' => 'fake_fullfeatured:thisonetobedeleted'
+            'type' => 'fake_fullfeatured:thisonetobedeleted',
         ]);
         $DB->insert_record('lti_placement', ['placementtypeid' => $placementtypeid, 'toolid' => 101]);
-        $this->assertEquals(1, $DB->count_records('lti_placement_type',
-            ['component' => 'fake_fullfeatured', 'type' => 'fake_fullfeatured:thisonetobedeleted']));
+        $this->assertEquals(1, $DB->count_records(
+            'lti_placement_type',
+            ['component' => 'fake_fullfeatured', 'type' => 'fake_fullfeatured:thisonetobedeleted']
+        ));
         $this->assertEquals(1, $DB->count_records('lti_placement', ['toolid' => 101]));
 
         // The placement type and any placements using it should have been deleted.
         placements_manager::update_placement_types('fake_fullfeatured');
         $this->assertdebuggingcalledcount(2, [
-            "Invalid placement type name 'fake/fullfeatured_invalidplacementtypestring'. Should be of the format: ".
+            "Invalid placement type name 'fake/fullfeatured_invalidplacementtypestring'. Should be of the format: " .
             "'frankenstyle_component:placementname'. Loading of this placement type has been skipped.",
-            "Invalid placement type name 'core_ltix:placementtypestring' for component 'fake_fullfeatured'. The component prefix ".
+            "Invalid placement type name 'core_ltix:placementtypestring' for component 'fake_fullfeatured'. The component prefix " .
             "must match the component providing the placement. Loading of this placement type has been skipped.",
         ]);
         $placementtypes = $DB->get_records_menu('lti_placement_type', ['component' => 'fake_fullfeatured']);
@@ -82,17 +86,19 @@ final class placements_manager_test extends \advanced_testcase {
         $this->assertContains('fake_fullfeatured:myfirstplacementtype', $placementtypes);
         $this->assertContains('fake_fullfeatured:anotherplacementtype', $placementtypes);
         $this->assertContains('fake_fullfeatured:thirdplacementtype', $placementtypes);
-        $this->assertEquals(0, $DB->count_records('lti_placement_type',
-            ['component' => 'fake_fullfeatured', 'type' => 'fake_fullfeatured:thisonetobedeleted']));
+        $this->assertEquals(0, $DB->count_records(
+            'lti_placement_type',
+            ['component' => 'fake_fullfeatured', 'type' => 'fake_fullfeatured:thisonetobedeleted']
+        ));
         $this->assertEquals(0, $DB->count_records('lti_placement', ['toolid' => 101]));
     }
 
     /**
      * Test updating the placementtype strings for a deprecated component, in which case type loading is prevented.
      *
-     * @runInSeparateProcess
      * @return void
      */
+    #[RunInSeparateProcess]
     public function test_update_placement_types_deprecated_component(): void {
         $this->resetAfterTest();
         global $CFG, $DB;
@@ -103,7 +109,7 @@ final class placements_manager_test extends \advanced_testcase {
         $this->add_mocked_plugin('fake', 'fullfeatured', "{$CFG->dirroot}/lib/tests/fixtures/fakeplugins/fake/fullfeatured");
 
         placements_manager::update_placement_types('fake_fullfeatured');
-        $this->assertDebuggingCalled("Skipping LTI placement type loading for component 'fake_fullfeatured'. ".
+        $this->assertDebuggingCalled("Skipping LTI placement type loading for component 'fake_fullfeatured'. " .
             "This component is in deprecation.");
         $this->assertEquals(0, $DB->count_records('lti_placement_type', ['component' => 'fake_fullfeatured']));
     }
@@ -112,8 +118,8 @@ final class placements_manager_test extends \advanced_testcase {
      * Test fetching a deep linking placements component implementation.
      *
      * @return void
-     * @runInSeparateProcess
      */
+    #[RunInSeparateProcess]
     public function test_get_deeplinking_placement_handler(): void {
         $this->resetAfterTest();
         global $CFG;
@@ -127,9 +133,9 @@ final class placements_manager_test extends \advanced_testcase {
         // 1. incorrectly formatted string. Must match "component:name".
         // 2. correctly formatted string, but with invalid (mismatched) component.
         $this->assertdebuggingcalledcount(2, [
-            "Invalid placement type name 'fake/fullfeatured_invalidplacementtypestring'. Should be of the format: ".
+            "Invalid placement type name 'fake/fullfeatured_invalidplacementtypestring'. Should be of the format: " .
             "'frankenstyle_component:placementname'. Loading of this placement type has been skipped.",
-            "Invalid placement type name 'core_ltix:placementtypestring' for component 'fake_fullfeatured'. The component prefix ".
+            "Invalid placement type name 'core_ltix:placementtypestring' for component 'fake_fullfeatured'. The component prefix " .
             "must match the component providing the placement. Loading of this placement type has been skipped.",
         ]);
 
@@ -137,9 +143,9 @@ final class placements_manager_test extends \advanced_testcase {
         $placementinstance = placements_manager::get_instance()
             ->get_deeplinking_placement_instance('fake_fullfeatured:myfirstplacementtype');
         $this->assertdebuggingcalledcount(2, [
-            "Invalid placement type name 'fake/fullfeatured_invalidplacementtypestring'. Should be of the format: ".
+            "Invalid placement type name 'fake/fullfeatured_invalidplacementtypestring'. Should be of the format: " .
             "'frankenstyle_component:placementname'. Loading of this placement type has been skipped.",
-            "Invalid placement type name 'core_ltix:placementtypestring' for component 'fake_fullfeatured'. The component prefix ".
+            "Invalid placement type name 'core_ltix:placementtypestring' for component 'fake_fullfeatured'. The component prefix " .
             "must match the component providing the placement. Loading of this placement type has been skipped.",
         ]);
         $this->assertInstanceOf(\core_ltix\local\placement\deeplinking_placement_handler::class, $placementinstance);
@@ -171,71 +177,124 @@ final class placements_manager_test extends \advanced_testcase {
     }
 
     /**
-     * Test the placementtype string validation.
+     * Test is_valid_placement_type().
      *
-     * @dataProvider placement_string_provider
-     * @param string $placementtype the placementtype string to check
-     * @param bool $expected whether the result is expected to be valid or not.
+     * @param string $placementtype The placement type to check.
+     * @param string $component The name of the component.
+     * @param bool $isinsystem Whether the placement type is supported by the system.
+     * @param bool $expected The expected result.
      * @return void
      */
-    public function test_is_valid_placement_type_string(string $placementtype, bool $expected): void {
-        $this->assertEquals($expected, placements_manager::is_valid_placement_type_string($placementtype));
+    #[DataProvider('is_valid_placement_type_provider')]
+    public function test_is_valid_placement_type(
+        string $placementtype,
+        string $component,
+        bool $isinsystem,
+        bool $expected
+    ): void {
+
+        if ($isinsystem) {
+            $this->resetAfterTest();
+            $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
+            $ltigenerator->create_placement_type(['component' => $component, 'placementtype' => $placementtype]);
+        }
+
+        $this->assertEquals($expected, placements_manager::is_valid_placement_type($placementtype));
     }
 
     /**
-     * Provider for testing is_valid_placement_type_string().
+     * Data provider for test_is_valid_placement_type().
+     *
      * @return array
      */
-    public static function placement_string_provider(): array {
+    public static function is_valid_placement_type_provider(): array {
         return [
-            'valid placement type - frankenstyle component' => [
+            'Valid placement type string format (frankenstyle component), supported by the system' => [
                 'placementtype' => 'core_ltix:cat',
-                'expected' => true
+                'component' => 'core_ltix',
+                'isinsystem' => true,
+                'expected' => true,
             ],
-            'valid placement type - core component' => [
+            'Valid placement type string format (core component), supported by the system' => [
                 'placementtype' => 'core:cat',
-                'expected' => true
+                'component' => 'core',
+                'isinsystem' => true,
+                'expected' => true,
             ],
-            'valid placement type, underscore and numbers' => [
+            'Valid placement type string format (underscore and numbers), supported by the system' => [
                 'placementtype' => 'core:cat_dog09',
-                'expected' => true
+                'component' => 'core',
+                'isinsystem' => true,
+                'expected' => true,
             ],
-            'invalid example 1 - missing delimiter and placement string' => [
+            'Valid placement type string format (underscore and numbers), not supported by the system' => [
+                'placementtype' => 'core_ltix:unsupported',
+                'component' => 'core_ltix',
+                'isinsystem' => false,
+                'expected' => false,
+            ],
+            'Invalid placement type string format (missing delimiter and placement string), not supported by the system ' => [
                 'placementtype' => 'core_ltix',
-                'expected' => false
+                'component' => 'core_ltix',
+                'isinsystem' => false,
+                'expected' => false,
             ],
-            'invalid example 2 - invalid component name' => [
+            // NOTE: The following test scenarios are not real-world cases, but are used solely for testing purposes.
+            // An invalid placement type string format would never be supported by the system in practice.
+            'Invalid placement type string format (missing delimiter and placement string), supported by the system' => [
+                'placementtype' => 'core_ltix',
+                'component' => 'core_ltix',
+                'isinsystem' => true,
+                'expected' => false,
+            ],
+            'Invalid placement type string format (invalid component name), supported by the system' => [
                 'placementtype' => 'x_z:y',
-                'expected' => false
+                'component' => 'x_z',
+                'isinsystem' => true,
+                'expected' => false,
             ],
-            'invalid example 3 - empty placement string' => [
+            'Invalid placement type string format (empty placement string), supported by the system' => [
                 'placementtype' => 'core_ltix:',
-                'expected' => false
+                'component' => 'core_ltix',
+                'isinsystem' => true,
+                'expected' => false,
             ],
-            'invalid example 4 - invalid delimiter' => [
+            'Invalid placement type string format (invalid delimiter), supported by the system' => [
                 'placementtype' => 'core_ltix/cat',
-                'expected' => false
+                'component' => 'core_ltix',
+                'isinsystem' => true,
+                'expected' => false,
             ],
-            'invalid example 5 - too many colons' => [
+            'Invalid placement type string format (too many colons), supported by the system' => [
                 'placementtype' => 'core::cat',
-                'expected' => false
+                'component' => 'core',
+                'isinsystem' => true,
+                'expected' => false,
             ],
-            'invalid example 6 - too many colons and components' => [
+            'Invalid placement type string format (too many colons and components), supported by the system' => [
                 'placementtype' => 'core:ltix:cat',
-                'expected' => false
+                'component' => 'core',
+                'isinsystem' => true,
+                'expected' => false,
             ],
-            'invalid example 7 - leading colon' => [
+            'Invalid placement type string format (leading colon), supported by the system' => [
                 'placementtype' => ':cat',
-                'expected' => false
+                'component' => '',
+                'isinsystem' => true,
+                'expected' => false,
             ],
-            'invalid example 8 - slash in placement string' => [
+            'Invalid placement type string format (slash in placement string), supported by the system' => [
                 'placementtype' => 'core:cat/dog',
-                'expected' => false
+                'component' => 'core',
+                'isinsystem' => true,
+                'expected' => false,
             ],
-            'invalid example 9 - uppercase in placement string' => [
+            'Invalid placement type string format (uppercase in placement string), supported by the system' => [
                 'placementtype' => 'core:Cat',
-                'expected' => false
-            ]
+                'component' => 'core',
+                'isinsystem' => true,
+                'expected' => false,
+            ],
         ];
     }
 }
