@@ -25,6 +25,10 @@
 
 namespace ltixservice_gradebookservices\local\service;
 
+use core\attribute\deprecated;
+use core\deprecation;
+use core_ltix\local\lticore\models\resource_link;
+use core_ltix\local\placement\service\resource_link_manager;
 use ltixservice_gradebookservices\local\resources\lineitem;
 use ltixservice_gradebookservices\local\resources\lineitems;
 use ltixservice_gradebookservices\local\resources\results;
@@ -350,17 +354,12 @@ class gradebookservices extends service_base {
                         && (!isset($ltilinkid) || (isset($ltilinkid)
                         && $lineitem->iteminstance == $ltilinkid)))
                 ) {
-                    // We will need to check if the activity related belongs to our tool proxy.
-                    $ltiactivity = $DB->get_record('lti', ['id' => $lineitem->iteminstance]);
-                    if (($ltiactivity) && (isset($ltiactivity->typeid))) {
-                        if ($ltiactivity->typeid != 0) {
-                            $tool = $DB->get_record('lti_types', ['id' => $ltiactivity->typeid]);
-                        } else {
-                            $tool = \core_ltix\helper::get_tool_by_url_match($ltiactivity->toolurl, $courseid);
-                            if (!$tool) {
-                                $tool = \core_ltix\helper::get_tool_by_url_match($ltiactivity->securetoolurl, $courseid);
-                            }
-                        }
+                    // This fallback returns line items for links with no gbs row, which only exist if they were
+                    // created before MDL-60416. The grade item then relates to a mod_lti activity, and the link
+                    // identifier is still the activity id. Check that the link belongs to our tool.
+                    $resourcelink = self::get_lti_link($lineitem->iteminstance, $courseid);
+                    if ($resourcelink) {
+                        $tool = self::get_link_tool($resourcelink, $courseid);
                         if (is_null($typeid)) {
                             if (($tool) && ($this->get_tool_proxy()->id == $tool->toolproxyid)) {
                                 array_push($lineitemstoreturn, $lineitem);
@@ -403,17 +402,11 @@ class gradebookservices extends service_base {
         if ($lineitem) {
             $gbs = $this->find_ltiservice_gradebookservice_for_lineitem($itemid);
             if (!$gbs) {
-                // We will need to check if the activity related belongs to our tool proxy.
-                $ltiactivity = $DB->get_record('lti', ['id' => $lineitem->iteminstance]);
-                if (($ltiactivity) && (isset($ltiactivity->typeid))) {
-                    if ($ltiactivity->typeid != 0) {
-                        $tool = $DB->get_record('lti_types', ['id' => $ltiactivity->typeid]);
-                    } else {
-                        $tool = \core_ltix\helper::get_tool_by_url_match($ltiactivity->toolurl, $courseid);
-                        if (!$tool) {
-                            $tool = \core_ltix\helper::get_tool_by_url_match($ltiactivity->securetoolurl, $courseid);
-                        }
-                    }
+                // This fallback returns a line item for a link with no gbs row, which only exists if it was created
+                // before MDL-60416. Check that the link belongs to our tool.
+                $resourcelink = self::get_lti_link($lineitem->iteminstance, $courseid);
+                if ($resourcelink) {
+                    $tool = self::get_link_tool($resourcelink, $courseid);
                     if (is_null($typeid)) {
                         if (!(($tool) && ($this->get_tool_proxy()->id == $tool->toolproxyid))) {
                             return false;
@@ -615,6 +608,8 @@ class gradebookservices extends service_base {
                 $lineitem->submissionReview = $submissionreview;
             }
         } else {
+            // Links with no gbs row are only those created before MDL-60416. Their grade item is the activity's, and
+            // the link identifier sent to tools is still the activity id.
             $lineitem->tag = '';
             if (isset($item->iteminstance)) {
                 $lineitem->resourceLinkId = strval($item->iteminstance);
@@ -661,100 +656,80 @@ class gradebookservices extends service_base {
     }
 
     /**
-     * Check if an LTI id is valid.
+     * Get the resource link of an LTI activity in a course.
      *
-     * @param string $linkid             The lti id
-     * @param string  $course            The course
-     * @param string  $toolproxy         The tool proxy id
-     * @param \stdClass|null $ltiactivity The LTI activity record, if already fetched with get_lti_link().
-     *
-     * @return boolean
-     */
-    public static function check_lti_id($linkid, $course, $toolproxy, ?\stdClass $ltiactivity = null) {
-        global $DB;
-        // Check if lti type is zero or not (comes from a backup).
-        if ($ltiactivity === null) {
-            $ltiactivity = self::get_lti_link($linkid, $course);
-        }
-        if (!$ltiactivity) {
-            return false;
-        }
-        if ($ltiactivity->typeid == 0) {
-            $tool = \core_ltix\helper::get_tool_by_url_match($ltiactivity->toolurl, $course);
-            if (!$tool) {
-                $tool = \core_ltix\helper::get_tool_by_url_match($ltiactivity->securetoolurl, $course);
-            }
-            return (($tool) && ($toolproxy == $tool->toolproxyid));
-        } else {
-            $sqlparams2 = [];
-            $sqlparams2['linkid'] = $linkid;
-            $sqlparams2['course'] = $course;
-            $sqlparams2['toolproxy'] = $toolproxy;
-            $sql = 'SELECT lti.*
-                      FROM {lti} lti
-                INNER JOIN {lti_types} typ ON lti.typeid = typ.id
-                     WHERE lti.id = ?
-                           AND lti.course = ?
-                           AND typ.toolproxyid = ?';
-            return $DB->record_exists_sql($sql, $sqlparams2);
-        }
-    }
-
-    /**
-     * Get an LTI link (activity) record from a course.
-     *
+     * The link identifier tools use is still the activity id, so the link is found through the activity's placement.
      * This only checks that the link exists in the course. It does NOT check that the calling tool owns the link,
      * so it must not be used in place of {@see self::check_lti_id()} or {@see self::check_lti_1x_id()}.
      *
-     * @param mixed $linkid The LTI link (lti activity) id.
+     * @param mixed $linkid The link identifier used by tools (the lti activity id).
      * @param int $course The course id.
-     * @return \stdClass|null The lti record, or null if the link does not exist in the course.
+     * @return resource_link|null The resource link, or null if the link does not exist in the course.
      */
-    public static function get_lti_link($linkid, $course): ?\stdClass {
-        global $DB;
-        $record = $DB->get_record('lti', ['id' => $linkid, 'course' => $course]);
-        return $record ?: null;
+    public static function get_lti_link($linkid, $course): ?resource_link {
+        $cm = get_coursemodule_from_instance('lti', (int) $linkid, (int) $course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return null;
+        }
+        return resource_link_manager::get_resource_link_by_item(
+            component: 'mod_lti',
+            itemtype: 'mod_lti:activityplacement',
+            itemid: (int) $cm->id,
+        );
     }
 
     /**
-     * Check if an LTI id is valid when we are in a LTI 1.x case
+     * Get the tool a resource link launches.
      *
-     * @param string $linkid             The lti id
-     * @param string  $course            The course
-     * @param string  $typeid            The lti type id
-     * @param \stdClass|null $ltiactivity The LTI activity record, if already fetched with get_lti_link().
+     * @param resource_link $link The resource link.
+     * @param int $course The course id.
+     * @return \stdClass|false|null The tool, or a falsy value if none matches.
+     */
+    protected static function get_link_tool(resource_link $link, $course) {
+        global $DB;
+        if ($link->get('typeid') != 0) {
+            return $DB->get_record('lti_types', ['id' => $link->get('typeid')]);
+        }
+        // The link has no tool (for example it came from a backup), so match by URL.
+        return \core_ltix\helper::get_tool_by_url_match($link->get('url'), $course);
+    }
+
+    /**
+     * Check if an LTI link is valid for the tool proxy.
+     *
+     * @param string $linkid The link identifier used by tools (the lti activity id).
+     * @param string $course The course.
+     * @param string $toolproxy The tool proxy id.
+     * @param resource_link|null $link The resource link, if already fetched with get_lti_link().
      *
      * @return boolean
      */
-    public static function check_lti_1x_id($linkid, $course, $typeid, ?\stdClass $ltiactivity = null) {
-        global $DB;
-        // Check if lti type is zero or not (comes from a backup).
-        if ($ltiactivity === null) {
-            $ltiactivity = self::get_lti_link($linkid, $course);
-        }
-        if ($ltiactivity) {
-            if ($ltiactivity->typeid == 0) {
-                $tool = \core_ltix\helper::get_tool_by_url_match($ltiactivity->toolurl, $course);
-                if (!$tool) {
-                    $tool = \core_ltix\helper::get_tool_by_url_match($ltiactivity->securetoolurl, $course);
-                }
-                return (($tool) && ($typeid == $tool->id));
-            } else {
-                $sqlparams2 = [];
-                $sqlparams2['linkid'] = $linkid;
-                $sqlparams2['course'] = $course;
-                $sqlparams2['typeid'] = $typeid;
-                $sql = 'SELECT lti.*
-                          FROM {lti} lti
-                    INNER JOIN {lti_types} typ ON lti.typeid = typ.id
-                         WHERE lti.id = ?
-                               AND lti.course = ?
-                               AND typ.id = ?';
-                return $DB->record_exists_sql($sql, $sqlparams2);
-            }
-        } else {
+    public static function check_lti_id($linkid, $course, $toolproxy, ?resource_link $link = null) {
+        $link ??= self::get_lti_link($linkid, $course);
+        if (!$link) {
             return false;
         }
+        $tool = self::get_link_tool($link, $course);
+        return $tool && $toolproxy == $tool->toolproxyid;
+    }
+
+    /**
+     * Check if an LTI link is valid when we are in a LTI 1.x case.
+     *
+     * @param string $linkid The link identifier used by tools (the lti activity id).
+     * @param string $course The course.
+     * @param string $typeid The lti type id.
+     * @param resource_link|null $link The resource link, if already fetched with get_lti_link().
+     *
+     * @return boolean
+     */
+    public static function check_lti_1x_id($linkid, $course, $typeid, ?resource_link $link = null) {
+        $link ??= self::get_lti_link($linkid, $course);
+        if (!$link) {
+            return false;
+        }
+        $tool = self::get_link_tool($link, $course);
+        return $tool && $typeid == $tool->id;
     }
 
     /**
@@ -767,6 +742,11 @@ class gradebookservices extends service_base {
      * @param string|null $subreviewparams The submission review custom parameters.
      *
      */
+    #[deprecated(
+        replacement: 'gradebookservices::update_coupled_lineitem()',
+        since: '6.0',
+        mdl: 'MDL-86034',
+    )]
     public static function update_coupled_gradebookservices(
         object $ltiinstance,
         ?string $resourceid,
@@ -774,39 +754,147 @@ class gradebookservices extends service_base {
         ?\moodle_url $subreviewurl,
         ?string $subreviewparams
     ): void {
+        deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);
+        self::save_instance_lineitem($ltiinstance, $resourceid, $tag, $subreviewurl, $subreviewparams);
+    }
+
+    /**
+     * Updates the tag, resourceid and submission review values for the grade item of a resource link.
+     *
+     * The $link parameter is a plain object with the following shape:
+     *   - resourcelink: resource_link
+     *   - lineitem: object with the following properties:
+     *       - resourceid: string|null
+     *       - tag: string|null
+     *       - subreviewurl: string|null
+     *       - subreviewparams: string|null
+     *       - gradeitem: object|null (optional; the grade_items record for this link)
+     *
+     * @param object $link The link data object.
+     */
+    public static function update_coupled_lineitem(object $link): void {
         global $DB;
 
-        if ($ltiinstance && $ltiinstance->typeid) {
-            $gradeitem = $DB->get_record('grade_items', ['itemmodule' => 'lti', 'iteminstance' => $ltiinstance->id]);
-            if ($gradeitem) {
-                $resourceid = (isset($resourceid) && empty(trim($resourceid))) ? null : $resourceid;
-                $subreviewurlstr = $subreviewurl ? $subreviewurl->out(false) : null;
-                $tag = (isset($tag) && empty(trim($tag))) ? null : $tag;
-                $gbs = self::find_ltiservice_gradebookservice_for_lineitem($gradeitem->id);
-                if ($gbs) {
-                    $gbs->resourceid = $resourceid;
-                    $gbs->tag = $tag;
-                    $gbs->subreviewurl = $subreviewurlstr;
-                    $gbs->subreviewparams = $subreviewparams;
-                    $DB->update_record('ltixservice_gradebookservices', $gbs);
-                } else if ($DB->record_exists('lti_types', ['id' => $ltiinstance->typeid])) {
-                    // Only create the row while the tool still exists. Deleting a tool removes its rows, and an
-                    // activity left behind must not recreate one that points at the deleted tool.
-                    $baseurl = \core_ltix\helper::get_type_type_config($ltiinstance->typeid)->lti_toolurl;
-                    $DB->insert_record('ltixservice_gradebookservices', (object)[
-                        'gradeitemid' => $gradeitem->id,
-                        'courseid' => $gradeitem->courseid,
-                        'typeid' => $ltiinstance->typeid,
-                        'baseurl' => $baseurl,
-                        'ltilinkid' => $ltiinstance->id,
-                        'resourceid' => $resourceid,
-                        'tag' => $tag,
-                        'subreviewurl' => $subreviewurlstr,
-                        'subreviewparams' => $subreviewparams,
-                    ]);
-                }
-            }
+        $resourcelink = $link->resourcelink;
+        $gradeitem = $link->lineitem->gradeitem ?? null;
+        $typeid = (int) $resourcelink->get('typeid');
+        if (empty($gradeitem) || !$typeid) {
+            // No grade item, or no tool to say whether the service applies, so there is no gbs row to update.
+            return;
         }
+
+        $subreviewurl = !empty($link->lineitem->subreviewurl)
+            ? (new moodle_url($link->lineitem->subreviewurl))->out(false)
+            : null;
+        self::save_lineitem_data(
+            $gradeitem,
+            $typeid,
+            $link->lineitem->resourceid ?? null,
+            $link->lineitem->tag ?? null,
+            $subreviewurl,
+            $link->lineitem->subreviewparams ?? null
+        );
+    }
+
+    /**
+     * Save the line item data of an lti activity record, for the deprecated instance methods.
+     *
+     * @param object $lti The lti record.
+     * @param string|null $resourceid The resourceid to apply to the lineitem.
+     * @param string|null $tag The tag to apply to the lineitem.
+     * @param moodle_url|null $subreviewurl The submission review target link URL.
+     * @param string|null $subreviewparams The submission review custom parameters.
+     */
+    private static function save_instance_lineitem(
+        object $lti,
+        ?string $resourceid,
+        ?string $tag,
+        ?moodle_url $subreviewurl,
+        ?string $subreviewparams
+    ): void {
+        global $DB;
+
+        if (empty($lti->typeid)) {
+            return;
+        }
+        $gradeitem = $DB->get_record('grade_items', ['itemmodule' => 'lti', 'iteminstance' => $lti->id]);
+        if ($gradeitem) {
+            self::save_lineitem_data(
+                $gradeitem,
+                (int) $lti->typeid,
+                $resourceid,
+                $tag,
+                $subreviewurl?->out(false),
+                $subreviewparams
+            );
+        }
+    }
+
+    /**
+     * Create or update the gbs row of an activity's grade item.
+     *
+     * @param object $gradeitem The grade_items record.
+     * @param int $typeid The tool type id.
+     * @param string|null $resourceid The line item resource id.
+     * @param string|null $tag The line item tag.
+     * @param string|null $subreviewurl The submission review target link URL.
+     * @param string|null $subreviewparams The submission review custom parameters.
+     */
+    private static function save_lineitem_data(
+        object $gradeitem,
+        int $typeid,
+        ?string $resourceid,
+        ?string $tag,
+        ?string $subreviewurl,
+        ?string $subreviewparams
+    ): void {
+        global $DB;
+
+        $resourceid = (isset($resourceid) && empty(trim($resourceid))) ? null : $resourceid;
+        $tag = (isset($tag) && empty(trim($tag))) ? null : $tag;
+
+        $gbs = self::find_ltiservice_gradebookservice_for_lineitem($gradeitem->id);
+        if ($gbs) {
+            $gbs->resourceid = $resourceid;
+            $gbs->tag = $tag;
+            $gbs->subreviewurl = $subreviewurl;
+            $gbs->subreviewparams = $subreviewparams;
+            $DB->update_record('ltixservice_gradebookservices', $gbs);
+        } else if ($DB->record_exists('lti_types', ['id' => $typeid])) {
+            // Only create the row while the tool still exists. Deleting a tool removes its rows, and an
+            // activity left behind must not recreate one that points at the deleted tool.
+            $baseurl = \core_ltix\helper::get_type_type_config($typeid)->lti_toolurl;
+            $DB->insert_record('ltixservice_gradebookservices', (object) [
+                'gradeitemid' => $gradeitem->id,
+                'courseid' => $gradeitem->courseid,
+                'typeid' => $typeid,
+                'baseurl' => $baseurl,
+                // The link identifier tools use is still the activity id, which is the grade item's instance.
+                'ltilinkid' => $gradeitem->iteminstance,
+                'resourceid' => $resourceid,
+                'tag' => $tag,
+                'subreviewurl' => $subreviewurl,
+                'subreviewparams' => $subreviewparams,
+            ]);
+        }
+    }
+
+    /**
+     * Called after a resource link is added.
+     *
+     * @param object $link The link data object. See {@see self::update_coupled_lineitem()}.
+     */
+    public function link_added(object $link): void {
+        self::update_coupled_lineitem($link);
+    }
+
+    /**
+     * Called after a resource link is updated.
+     *
+     * @param object $link The link data object. See {@see self::update_coupled_lineitem()}.
+     */
+    public function link_updated(object $link): void {
+        self::update_coupled_lineitem($link);
     }
 
     /**
@@ -814,8 +902,14 @@ class gradebookservices extends service_base {
      *
      * @param object $lti LTI Instance.
      */
+    #[deprecated(
+        replacement: 'gradebookservices::link_added()',
+        since: '6.0',
+        mdl: 'MDL-86034',
+    )]
     public function instance_added(object $lti): void {
-        self::update_coupled_gradebookservices(
+        deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);
+        self::save_instance_lineitem(
             $lti,
             $lti->lineitemresourceid ?? null,
             $lti->lineitemtag ?? null,
@@ -829,8 +923,14 @@ class gradebookservices extends service_base {
      *
      * @param object $lti LTI Instance.
      */
+    #[deprecated(
+        replacement: 'gradebookservices::link_updated()',
+        since: '6.0',
+        mdl: 'MDL-86034',
+    )]
     public function instance_updated(object $lti): void {
-        self::update_coupled_gradebookservices(
+        deprecation::emit_deprecation_if_present([self::class, __FUNCTION__]);
+        self::save_instance_lineitem(
             $lti,
             $lti->lineitemresourceid ?? null,
             $lti->lineitemtag ?? null,
@@ -849,8 +949,9 @@ class gradebookservices extends service_base {
         $defaultvalues->lineitemtag = '';
         $defaultvalues->subreviewurl = '';
         $defaultvalues->subreviewparams = '';
-        if (is_object($defaultvalues) && $defaultvalues->instance) {
-            $gbs = self::find_ltiservice_gradebookservice_for_lti($defaultvalues->instance);
+        if (is_object($defaultvalues) && !empty($defaultvalues->resourcelinkid)) {
+            $link = resource_link_manager::get_resource_link_by_id((int) $defaultvalues->resourcelinkid);
+            $gbs = $link ? self::find_ltiservice_gradebookservice_for_lti($link) : null;
             if ($gbs) {
                 $defaultvalues->lineitemresourceid = $gbs->resourceid;
                 $defaultvalues->lineitemtag = $gbs->tag;
@@ -906,20 +1007,24 @@ class gradebookservices extends service_base {
     }
 
     /**
-     * Find the right element in the ltixservice_gradebookservices table for an lti instance
+     * Find the right element in the ltixservice_gradebookservices table for a resource link.
      *
-     * @param string $instanceid The LTI module instance id
-     * @return object gradebookservice for this line item
+     * A row whose grade item no longer exists is stale and is not returned.
+     *
+     * @param resource_link $link The resource link of an LTI activity.
+     * @return object|null gradebookservice for this link, if there is one.
      */
-    public static function find_ltiservice_gradebookservice_for_lti($instanceid) {
+    public static function find_ltiservice_gradebookservice_for_lti(resource_link $link): ?object {
         global $DB;
 
-        if ($instanceid) {
-            $gradeitem = $DB->get_record('grade_items', ['itemmodule' => 'lti', 'iteminstance' => $instanceid]);
-            if ($gradeitem) {
-                return self::find_ltiservice_gradebookservice_for_lineitem($gradeitem->id);
-            }
-        }
+        // The link identifier tools use is still the activity id, which is the instance of the link's course module.
+        $sql = "SELECT gbs.*
+                  FROM {ltixservice_gradebookservices} gbs
+                  JOIN {grade_items} gi ON gi.id = gbs.gradeitemid
+                  JOIN {course_modules} cm ON cm.instance = gi.iteminstance
+                 WHERE cm.id = :cmid AND gi.itemtype = 'mod' AND gi.itemmodule = 'lti'";
+        $gbs = $DB->get_record_sql($sql, ['cmid' => $link->get('itemid')], IGNORE_MULTIPLE);
+        return $gbs ?: null;
     }
 
     /**

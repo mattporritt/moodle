@@ -206,6 +206,7 @@ class lineitem extends resource_base {
                         $upgradegradebookservices = true;
                     }
                 } else {
+                    // Only links created before MDL-60416 have no gbs row. Their grade item is the activity's.
                     if (intval($item->iteminstance) !== intval($json->resourceLinkId)) {
                         $item->iteminstance = intval($json->resourceLinkId);
                         $updategradeitem = true;
@@ -223,6 +224,7 @@ class lineitem extends resource_base {
                         $upgradegradebookservices = true;
                     }
                 } else {
+                    // Only links created before MDL-60416 have no gbs row. Their grade item is the activity's.
                     if (intval($item->iteminstance) !== intval($json->ltiLinkId)) {
                         $item->iteminstance = intval($json->ltiLinkId);
                         $updategradeitem = true;
@@ -233,17 +235,17 @@ class lineitem extends resource_base {
             }
         }
         if ($ltilinkid != null) {
-            $ltiactivity = gradebookservices::get_lti_link($ltilinkid, $item->courseid);
-            if (!$ltiactivity) {
+            $resourcelink = gradebookservices::get_lti_link($ltilinkid, $item->courseid);
+            if (!$resourcelink) {
                 throw new \Exception('Not Found: LTI link does not exist', 404);
             }
             if (is_null($typeid)) {
                 $toolproxyid = $this->get_service()->get_tool_proxy()->id;
-                if (!gradebookservices::check_lti_id($ltilinkid, $item->courseid, $toolproxyid, $ltiactivity)) {
+                if (!gradebookservices::check_lti_id($ltilinkid, $item->courseid, $toolproxyid, $resourcelink)) {
                     throw new \Exception('', 403);
                 }
             } else {
-                if (!gradebookservices::check_lti_1x_id($ltilinkid, $item->courseid, $typeid, $ltiactivity)) {
+                if (!gradebookservices::check_lti_1x_id($ltilinkid, $item->courseid, $typeid, $resourcelink)) {
                     throw new \Exception('', 403);
                 }
             }

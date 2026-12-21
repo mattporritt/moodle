@@ -1,0 +1,32 @@
+issueNumber: MDL-86034
+notes:
+  core_ltix:
+    - message: >-
+        The `\core_ltix\local\ltiservice\service_base::instance_added()` and
+        `instance_updated()` methods are deprecated.
+        LTI services are now told when a resource link is added or updated
+        through the new `link_added(object $link)` and
+        `link_updated(object $link)` methods. `$link` has a `resourcelink`
+        (a `resource_link`) and a `lineitem` object with `resourceid`, `tag`,
+        `subreviewurl`, `subreviewparams` and, when there is one, `gradeitem`.
+        Services that override only the old methods are still called, with a
+        debugging message, until those methods are removed.
+      type: deprecated
+  ltixservice_gradebookservices:
+    - message: >-
+        `\ltixservice_gradebookservices\local\service\gradebookservices::update_coupled_gradebookservices()`,
+        `instance_added()` and `instance_updated()` are deprecated. Use
+        `update_coupled_lineitem()`, `link_added()` and `link_updated()`.
+      type: deprecated
+    - message: >-
+        `gradebookservices::get_lti_link()` now returns a `resource_link`
+        instead of an `lti` record, and `check_lti_id()` and
+        `check_lti_1x_id()` take a `resource_link` as their optional fourth
+        argument. `find_ltiservice_gradebookservice_for_lti()` now takes a
+        `resource_link` instead of an activity id.
+      type: changed
+    - message: >-
+        For an activity with no tool type, line item requests now match the
+        tool by the resource link URL only. The activity's `securetoolurl`
+        is no longer used.
+      type: changed

@@ -46,6 +46,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use core_ltix\local\lticore\models\resource_link;
+use core_ltix\local\ltiservice\service_base;
 use mod_lti\local\activity_resource_link;
 
 defined('MOODLE_INTERNAL') || die;
@@ -129,15 +131,13 @@ function lti_add_instance($lti, $mform) {
             lti_grade_item_update($lti);
         }
 
-        $services = \core_ltix\helper::get_services();
-        foreach ($services as $service) {
-            $service->instance_added($lti);
-        }
-
         $completiontimeexpected = !empty($lti->completionexpected) ? $lti->completionexpected : null;
         \core_completion\api::update_completion_date_event($lti->coursemodule, 'lti', $lti->id, $completiontimeexpected);
 
-        activity_resource_link::save($lti, $lti->coursemodule);
+        $resourcelink = activity_resource_link::save($lti, $lti->coursemodule);
+
+        // Services are told once the link exists, and the grade item has already been created above.
+        lti_notify_services($lti, $resourcelink, 'added');
 
         $transaction->allow_commit();
     } catch (\Throwable $e) {
@@ -145,6 +145,61 @@ function lti_add_instance($lti, $mform) {
     }
 
     return $lti->id;
+}
+
+/**
+ * Tell the LTI services that an activity's resource link has been added or updated.
+ *
+ * A service which only overrides the deprecated instance_added() or instance_updated() is still told through that method,
+ * until the method is removed.
+ *
+ * @param stdClass $lti The lti record, including any line item form data.
+ * @param resource_link $resourcelink The saved resource link.
+ * @param string $event Either 'added' or 'updated'.
+ */
+function lti_notify_services(stdClass $lti, resource_link $resourcelink, string $event): void {
+    $link = lti_build_service_link($lti, $resourcelink);
+    $newmethod = "link_{$event}";
+    $oldmethod = "instance_{$event}";
+
+    foreach (\core_ltix\helper::get_services() as $service) {
+        $overrides = fn(string $method): bool =>
+            (new ReflectionMethod($service, $method))->getDeclaringClass()->getName() !== service_base::class;
+
+        if (!$overrides($newmethod) && $overrides($oldmethod)) {
+            debugging(get_class($service) . "::{$oldmethod}() is deprecated, override {$newmethod}() instead.", DEBUG_DEVELOPER);
+            $service->$oldmethod($lti);
+        } else {
+            $service->$newmethod($link);
+        }
+    }
+}
+
+/**
+ * Build the link data object passed to the services when an activity's resource link is added or updated.
+ *
+ * @param stdClass $lti The lti record, including any line item form data.
+ * @param resource_link $resourcelink The saved resource link.
+ * @return stdClass The link object. See {@see \core_ltix\local\ltiservice\service_base::link_added()}.
+ */
+function lti_build_service_link(stdClass $lti, resource_link $resourcelink): stdClass {
+    global $DB;
+
+    $link = (object) [
+        'resourcelink' => $resourcelink,
+        'lineitem' => (object) [
+            'resourceid' => $lti->lineitemresourceid ?? null,
+            'tag' => $lti->lineitemtag ?? null,
+            'subreviewurl' => $lti->lineitemsubreviewurl ?? null,
+            'subreviewparams' => $lti->lineitemsubreviewparams ?? null,
+        ],
+    ];
+    // The grade item is passed in so services do not need to find it from the activity.
+    $gradeitem = $DB->get_record('grade_items', ['itemtype' => 'mod', 'itemmodule' => 'lti', 'iteminstance' => $lti->id]);
+    if ($gradeitem) {
+        $link->lineitem->gradeitem = $gradeitem;
+    }
+    return $link;
 }
 
 /**
@@ -195,16 +250,13 @@ function lti_update_instance($lti, $mform) {
             $lti->typeid = $lti->urlmatchedtypeid;
         }
 
-        $services = \core_ltix\helper::get_services();
-        foreach ($services as $service) {
-            $service->instance_updated($lti);
-        }
-
         $completiontimeexpected = !empty($lti->completionexpected) ? $lti->completionexpected : null;
         \core_completion\api::update_completion_date_event($lti->coursemodule, 'lti', $lti->id, $completiontimeexpected);
 
         $result = $DB->update_record('lti', $lti);
-        activity_resource_link::save($lti, $lti->coursemodule);
+        $resourcelink = activity_resource_link::save($lti, $lti->coursemodule);
+
+        lti_notify_services($lti, $resourcelink, 'updated');
 
         $transaction->allow_commit();
     } catch (\Throwable $e) {

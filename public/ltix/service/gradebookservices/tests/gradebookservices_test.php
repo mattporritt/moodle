@@ -16,6 +16,7 @@
 
 namespace ltixservice_gradebookservices;
 
+use mod_lti\local\activity_resource_link;
 use ltixservice_gradebookservices\local\service\gradebookservices;
 
 /**
@@ -54,7 +55,7 @@ final class gradebookservices_test extends \advanced_testcase {
         \core_ltix\helper::delete_type($typeid);
         $this->assertEquals(0, $DB->count_records('ltixservice_gradebookservices', ['typeid' => $typeid]));
 
-        gradebookservices::update_coupled_gradebookservices($ltiinstance, 'resource2', 'tag2', null, null);
+        gradebookservices::update_coupled_lineitem($this->get_service_link($ltiinstance, 'resource2', 'tag2'));
 
         $this->assertEquals(0, $DB->count_records('ltixservice_gradebookservices', ['typeid' => $typeid]));
     }
@@ -81,7 +82,7 @@ final class gradebookservices_test extends \advanced_testcase {
 
         $this->assertNotNull($ltiinstance);
 
-        $gbs = gradebookservices::find_ltiservice_gradebookservice_for_lti($ltiinstance->id);
+        $gbs = gradebookservices::find_ltiservice_gradebookservice_for_lti(activity_resource_link::get($ltiinstance->cmid));
 
         $this->assertNotNull($gbs);
         $this->assertEquals($resourceid, $gbs->resourceid);
@@ -120,7 +121,7 @@ final class gradebookservices_test extends \advanced_testcase {
 
         $this->assertNotNull($ltiinstance);
 
-        $gbs = gradebookservices::find_ltiservice_gradebookservice_for_lti($ltiinstance->id);
+        $gbs = gradebookservices::find_ltiservice_gradebookservice_for_lti(activity_resource_link::get($ltiinstance->cmid));
 
         $this->assertNotNull($gbs);
         $this->assertEquals('DEFAULT', $gbs->subreviewurl);
@@ -376,7 +377,7 @@ final class gradebookservices_test extends \advanced_testcase {
         $typeid = $this->create_type();
         $lti = $this->create_graded_lti($typeid, $course, null, null);
 
-        $this->assertEquals($lti->id, gradebookservices::get_lti_link($lti->id, $course->id)->id);
+        $this->assertEquals($lti->cmid, gradebookservices::get_lti_link($lti->id, $course->id)->get('itemid'));
         $this->assertNull(gradebookservices::get_lti_link(999999, $course->id));
         $this->assertNull(gradebookservices::get_lti_link($lti->id, $course->id + 1));
 
@@ -386,6 +387,60 @@ final class gradebookservices_test extends \advanced_testcase {
         // Tool proxy (LTI 2) check: a missing link and a link without a tool proxy are both refused.
         $this->assertFalse(gradebookservices::check_lti_id(999999, $course->id, 1));
         $this->assertFalse(gradebookservices::check_lti_id($lti->id, $course->id, 1));
+    }
+
+    /**
+     * Build the link object services receive when an activity's resource link is added or updated.
+     *
+     * @param object $lti The lti activity, as created by the generator.
+     * @param string|null $resourceid The line item resource id.
+     * @param string|null $tag The line item tag.
+     * @return \stdClass
+     */
+    private function get_service_link(object $lti, ?string $resourceid, ?string $tag): \stdClass {
+        global $DB;
+        $link = (object) [
+            'resourcelink' => activity_resource_link::get($lti->cmid),
+            'lineitem' => (object) ['resourceid' => $resourceid, 'tag' => $tag],
+        ];
+        $gradeitem = $DB->get_record('grade_items', ['itemmodule' => 'lti', 'iteminstance' => $lti->id]);
+        if ($gradeitem) {
+            $link->lineitem->gradeitem = $gradeitem;
+        }
+        return $link;
+    }
+
+    /**
+     * Test updating an activity changes its line item data, and saving it never loses the grade item (MDL-88067).
+     */
+    public function test_update_activity_keeps_grade_item_and_updates_lineitem(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $typeid = $this->create_type();
+        $course = $this->getDataGenerator()->create_course();
+        $lti = $this->create_graded_lti($typeid, $course, 'res1', 'tag1');
+        $this->assertTrue(activity_resource_link::get($lti->cmid)->get('gradable'));
+
+        // Save the activity again, as the edit form does, with a point grade of 100.
+        $update = $DB->get_record('lti', ['id' => $lti->id]);
+        $update->instance = $lti->id;
+        $update->coursemodule = $lti->cmid;
+        $update->cmidnumber = '';
+        $update->grade = 100;
+        $update->instructorchoiceacceptgrades = \core_ltix\constants::LTI_SETTING_ALWAYS;
+        $update->lineitemresourceid = 'res2';
+        $update->lineitemtag = 'tag2';
+        lti_update_instance($update, null);
+
+        $this->assertEquals(1, $DB->count_records('grade_items', ['itemmodule' => 'lti', 'iteminstance' => $lti->id]));
+        $this->assertTrue(activity_resource_link::get($lti->cmid)->get('gradable'));
+        $gbs = gradebookservices::find_ltiservice_gradebookservice_for_lti(activity_resource_link::get($lti->cmid));
+        $this->assertEquals('res2', $gbs->resourceid);
+        $this->assertEquals('tag2', $gbs->tag);
+        // The link identifier tools use is still the activity id.
+        $this->assertEquals($lti->id, $gbs->ltilinkid);
     }
 
     /**
@@ -483,5 +538,38 @@ final class gradebookservices_test extends \advanced_testcase {
         $config = new \stdClass();
         $config->ltixservice_gradesynchronization = 2;
         return \core_ltix\helper::add_type($type, $config);
+    }
+
+    /**
+     * Test that the deprecated service methods still run and report that they are deprecated.
+     */
+    public function test_deprecated_instance_methods(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        // The base methods, as inherited by a service which does not override them.
+        $service = new \ltixservice_memberships\local\service\memberships();
+        $service->instance_added(new \stdClass());
+        $this->assertDebuggingCalled();
+        $service->instance_updated(new \stdClass());
+        $this->assertDebuggingCalled();
+
+        $course = $this->getDataGenerator()->create_course();
+        $lti = $this->create_graded_lti($this->create_type(), $course, 'res1', 'tag1');
+        $record = $DB->get_record('lti', ['id' => $lti->id]);
+        $record->lineitemresourceid = 'res2';
+        $record->lineitemtag = 'tag2';
+        $gradebookservices = new gradebookservices();
+        foreach (['instance_added', 'instance_updated'] as $method) {
+            $gradebookservices->$method($record);
+            $this->assertDebuggingCalled();
+        }
+        gradebookservices::update_coupled_gradebookservices($record, 'res3', 'tag3', null, null);
+        $this->assertDebuggingCalled();
+
+        $gbs = gradebookservices::find_ltiservice_gradebookservice_for_lti(activity_resource_link::get($lti->cmid));
+        $this->assertEquals('res3', $gbs->resourceid);
+        $this->assertEquals('tag3', $gbs->tag);
     }
 }

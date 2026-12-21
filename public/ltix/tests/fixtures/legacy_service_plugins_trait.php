@@ -32,7 +32,7 @@ trait legacy_service_plugins_trait {
      *
      * The plugin list is put back, and the notices forgotten, when the test ends.
      *
-     * @param string[] $names The names of the plugins, `legacyfixture` or `profile`.
+     * @param string[] $names The names of the plugins, `legacyfixture`, `legacyinstance` or `profile`.
      */
     protected function install_legacy_service_plugins(array $names): void {
         global $CFG;
