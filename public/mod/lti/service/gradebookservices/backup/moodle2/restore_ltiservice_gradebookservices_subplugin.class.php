@@ -220,6 +220,10 @@ class restore_ltiservice_gradebookservices_subplugin extends restore_subplugin {
             }
         }
         // Pre 3.9 backups did not include a gradebookservices record. Adding one here if missing for the restored instance.
+        // Later backups do: a missing record is intentional (for example a manual tool URL) and must not be recreated.
+        if (!$this->task->backup_release_compare('3.9', '<')) {
+            return;
+        }
         $gi = $DB->get_record('grade_items', array('itemtype' => 'mod', 'itemmodule' => 'lti', 'courseid' => $courseid,
             'iteminstance' => $this->task->get_activityid()));
         if ($gi) {
