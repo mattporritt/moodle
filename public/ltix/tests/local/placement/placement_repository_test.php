@@ -650,162 +650,6 @@ final class placement_repository_test extends \advanced_testcase {
     }
 
     /**
-     * Test the delete_tool_placements_by_type() method.
-     *
-     * @param array $placementsdata Data used for pre-creating tool placements and respective configs.
-     * @param array $placementtypeids An array of placement type IDs associated with the tool placements to delete.
-     */
-    #[DataProvider('delete_tool_placements_by_type_provider')]
-    public function test_delete_tool_placements_by_type(array $placementsdata, array $placementtypeids): void {
-        global $DB;
-
-        $this->resetAfterTest();
-
-        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
-
-        // Array storing the placement IDs of placements to be deleted, for easier validation post-deletion.
-        $placementstodelete = [];
-        // Array storing the placement IDs of placements that should not be deleted, for easier validation after deletion.
-        $remainingplacements = [];
-
-        foreach ($placementsdata as $placementdata) {
-            $data = [
-                'toolid' => 1,
-                'placementtypeid' => $placementdata['placementtypeid'],
-            ];
-
-            foreach ($placementdata['configdata'] as $configname => $configvalue) {
-                $data["config_{$configname}"] = $configvalue;
-            }
-
-            $placement = $ltigenerator->create_tool_placements($data);
-
-            // If the created placement is supposed to be deleted later, include its ID to the $placementstodelete array.
-            if (in_array($placementdata['placementtypeid'], $placementtypeids)) {
-                $placementstodelete[] = $placement->id;
-            } else { // Otherwise include its ID to the $remainingplacements array.
-                $remainingplacements[] = $placement->id;
-            }
-        }
-
-        placement_repository::delete_tool_placements_by_type(1, $placementtypeids);
-
-        // Verify that the placements and their associated configs have been successfully removed.
-        foreach ($placementstodelete as $placementid) {
-            $placement = $DB->get_record('lti_placement', ['id' => $placementid]);
-            $placementconfigs = $DB->get_records('lti_placement_config', ['placementid' => $placementid]);
-
-            $this->assertEmpty($placement);
-            $this->assertEmpty($placementconfigs);
-        }
-
-        // Verify that the placements and their associated configs that should not have been removed are still present.
-        foreach ($remainingplacements as $placementid) {
-            $placement = $DB->get_record('lti_placement', ['id' => $placementid]);
-            $placementconfigs = $DB->get_records('lti_placement_config', ['placementid' => $placementid]);
-
-            $this->assertNotEmpty($placement);
-            $this->assertNotEmpty($placementconfigs);
-        }
-    }
-
-    /**
-     * Data provider for testing delete_tool_placements_by_type().
-     *
-     * @return array[] the test case data.
-     */
-    public static function delete_tool_placements_by_type_provider(): array {
-        return [
-            'Delete all pre-existing tool placements and their configurations (one available)' =>
-                [
-                    [
-                        [
-                            'placementtypeid' => 1,
-                            'configdata' => [
-                                'deep_linking_url' => 'http://deeplink.example.com',
-                                'icon_url' => 'https://icon.example.com',
-                            ],
-                        ],
-                    ],
-                    [1],
-                ],
-            'Delete all pre-existing tool placements and their configurations (multiple available)' =>
-                [
-                    [
-                        [
-                            'placementtypeid' => 1,
-                            'configdata' => [
-                                'deep_linking_url' => 'http://deeplink.example.com',
-                                'icon_url' => 'https://icon.example.com',
-                            ],
-                        ],
-                        [
-                            'placementtypeid' => 2,
-                            'configdata' => [
-                                'resource_linking_url' => 'http://resourcelink.example.com',
-                                'icon_url' => 'https://icon2.example.com',
-                                'text' => 'Example text',
-                            ],
-                        ],
-                        [
-                            'placementtypeid' => 3,
-                            'configdata' => [
-                                'deep_linking_url' => 'http://deeplink3.example.com',
-                                'resource_linking_url' => 'http://resourcelink3.example.com',
-                                'icon_url' => 'https://icon3.example.com',
-                                'text' => 'Example text 3',
-                            ],
-                        ],
-                    ],
-                    [1, 2, 3],
-                ],
-            'Delete some pre-existing tool placements and their configurations' =>
-                [
-                    [
-                        [
-                            'placementtypeid' => 1,
-                            'configdata' => [
-                                'deep_linking_url' => 'http://deeplink.example.com',
-                                'icon_url' => 'https://icon.example.com',
-                            ],
-                        ],
-                        [
-                            'placementtypeid' => 2,
-                            'configdata' => [
-                                'resource_linking_url' => 'http://resourcelink.example.com',
-                                'icon_url' => 'https://icon2.example.com',
-                                'text' => 'Example text',
-                            ],
-                        ],
-                        [
-                            'placementtypeid' => 3,
-                            'configdata' => [
-                                'deep_linking_url' => 'http://deeplink3.example.com',
-                                'resource_linking_url' => 'http://resourcelink3.example.com',
-                                'icon_url' => 'https://icon3.example.com',
-                                'text' => 'Example text 3',
-                            ],
-                        ],
-                    ],
-                    [1, 3],
-                ],
-            'Attempt deleting non-existing tool placements' =>
-                [
-                    [
-                        [
-                            'placementtypeid' => 1,
-                            'configdata' => [
-                                'deep_linking_url' => 'http://deeplink.example.com',
-                                'icon_url' => 'https://icon.example.com',
-                            ],
-                        ],
-                    ],
-                    [2],
-                ],
-        ];
-    }
-
-    /**
      * Test the update_placement_config() method, including placements being added and removed.
      */
     public function test_update_placement_config(): void {
@@ -847,5 +691,210 @@ final class placement_repository_test extends \advanced_testcase {
             'id, placementtypeid'
         )));
         $this->assertEquals(2, $DB->count_records('lti_placement_config'));
+    }
+
+    /**
+     * Test the delete_tool_placements() method.
+     *
+     * @param array $placementsdata Data used for pre-creating tool placements and respective configs.
+     * @param array $placementtypeids An array of placement type IDs associated with the tool placements to delete.
+     */
+    #[DataProvider('delete_tool_placements_provider')]
+    public function test_delete_tool_placements(array $placementsdata, array $placementtypeids): void {
+        global $DB;
+
+        $this->resetAfterTest();
+
+        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
+
+        // Array storing the placement IDs of placements to be deleted, for easier validation post-deletion.
+        $placementstodelete = [];
+        // Array storing the placement IDs of placements that should not be deleted, for easier validation after deletion.
+        $remainingplacements = [];
+
+        foreach ($placementsdata as $placementdata) {
+            $data = [
+                'toolid' => 1,
+                'placementtypeid' => $placementdata['placementtypeid'],
+            ];
+
+            foreach ($placementdata['configdata'] as $configname => $configvalue) {
+                $data["config_{$configname}"] = $configvalue;
+            }
+
+            $placement = $ltigenerator->create_tool_placements($data);
+
+            $ltigenerator->create_placement_status_in_context(
+                $placement->id,
+                $placementdata['statusoverride'],
+                \core\context\system::instance()->id
+            );
+
+            // If the created placement is supposed to be deleted later, include its ID to the $placementstodelete array.
+            if (empty($placementtypeids) || in_array($placementdata['placementtypeid'], $placementtypeids)) {
+                $placementstodelete[] = $placement->id;
+            } else { // Otherwise include its ID to the $remainingplacements array.
+                $remainingplacements[] = $placement->id;
+            }
+        }
+
+        placement_repository::delete_tool_placements(1, $placementtypeids);
+
+        // Verify that the placements data has been successfully removed.
+        foreach ($placementstodelete as $placementid) {
+            $placement = $DB->get_record('lti_placement', ['id' => $placementid]);
+            $this->assertFalse($placement);
+            $placementconfigs = $DB->get_records('lti_placement_config', ['placementid' => $placementid]);
+            $this->assertEmpty($placementconfigs);
+            $placementstatusoverrides = $DB->get_records('lti_placement_status', ['placementid' => $placementid]);
+            $this->assertEmpty($placementstatusoverrides);
+        }
+
+        // Verify that the placements data that should not have been removed is still present.
+        foreach ($remainingplacements as $placementid) {
+            $placement = $DB->get_record('lti_placement', ['id' => $placementid]);
+            $this->assertIsObject($placement);
+            $placementconfigs = $DB->get_records('lti_placement_config', ['placementid' => $placementid]);
+            $this->assertNotEmpty($placementconfigs);
+            $placementstatusoverrides = $DB->get_records('lti_placement_status', ['placementid' => $placementid]);
+            $this->assertNotEmpty($placementstatusoverrides);
+        }
+    }
+
+    /**
+     * Data provider for testing delete_tool_placements().
+     *
+     * @return array[] the test case data.
+     */
+    public static function delete_tool_placements_provider(): array {
+        return [
+            'Delete all existing tool placements (multiple available) and config without passing placement type IDs' =>
+                [
+                    [
+                        [
+                            'placementtypeid' => 1,
+                            'configdata' => [
+                                'deep_linking_url' => 'http://deeplink.example.com',
+                                'icon_url' => 'https://icon.example.com',
+                            ],
+                            'statusoverride' => placement_status::DISABLED,
+                        ],
+                        [
+                            'placementtypeid' => 2,
+                            'configdata' => [
+                                'resource_linking_url' => 'http://resourcelink.example.com',
+                                'icon_url' => 'https://icon2.example.com',
+                                'text' => 'Example text',
+                            ],
+                            'statusoverride' => placement_status::DISABLED,
+                        ],
+                        [
+                            'placementtypeid' => 3,
+                            'configdata' => [
+                                'deep_linking_url' => 'http://deeplink3.example.com',
+                                'resource_linking_url' => 'http://resourcelink3.example.com',
+                                'icon_url' => 'https://icon3.example.com',
+                                'text' => 'Example text 3',
+                            ],
+                            'statusoverride' => placement_status::ENABLED,
+                        ],
+                    ],
+                    [],
+                ],
+            'Delete all existing tool placements (one available) and data by passing placement type ID' =>
+                [
+                    [
+                        [
+                            'placementtypeid' => 1,
+                            'configdata' => [
+                                'deep_linking_url' => 'http://deeplink.example.com',
+                                'icon_url' => 'https://icon.example.com',
+                            ],
+                            'statusoverride' => placement_status::ENABLED,
+                        ],
+                    ],
+                    [1],
+                ],
+            'Delete all existing tool placements (multiple available) and config by passing placement type IDs' =>
+                [
+                    [
+                        [
+                            'placementtypeid' => 1,
+                            'configdata' => [
+                                'deep_linking_url' => 'http://deeplink.example.com',
+                                'icon_url' => 'https://icon.example.com',
+                            ],
+                            'statusoverride' => placement_status::DISABLED,
+                        ],
+                        [
+                            'placementtypeid' => 2,
+                            'configdata' => [
+                                'resource_linking_url' => 'http://resourcelink.example.com',
+                                'icon_url' => 'https://icon2.example.com',
+                                'text' => 'Example text',
+                            ],
+                            'statusoverride' => placement_status::DISABLED,
+                        ],
+                        [
+                            'placementtypeid' => 3,
+                            'configdata' => [
+                                'deep_linking_url' => 'http://deeplink3.example.com',
+                                'resource_linking_url' => 'http://resourcelink3.example.com',
+                                'icon_url' => 'https://icon3.example.com',
+                                'text' => 'Example text 3',
+                            ],
+                            'statusoverride' => placement_status::ENABLED,
+                        ],
+                    ],
+                    [1, 2, 3],
+                ],
+            'Delete only a few of the existing tool placements and config by passing placement type IDs' =>
+                [
+                    [
+                        [
+                            'placementtypeid' => 1,
+                            'configdata' => [
+                                'deep_linking_url' => 'http://deeplink.example.com',
+                                'icon_url' => 'https://icon.example.com',
+                            ],
+                            'statusoverride' => placement_status::ENABLED,
+                        ],
+                        [
+                            'placementtypeid' => 2,
+                            'configdata' => [
+                                'resource_linking_url' => 'http://resourcelink.example.com',
+                                'icon_url' => 'https://icon2.example.com',
+                                'text' => 'Example text',
+                            ],
+                            'statusoverride' => placement_status::DISABLED,
+                        ],
+                        [
+                            'placementtypeid' => 3,
+                            'configdata' => [
+                                'deep_linking_url' => 'http://deeplink3.example.com',
+                                'resource_linking_url' => 'http://resourcelink3.example.com',
+                                'icon_url' => 'https://icon3.example.com',
+                                'text' => 'Example text 3',
+                            ],
+                            'statusoverride' => placement_status::ENABLED,
+                        ],
+                    ],
+                    [1, 3],
+                ],
+            'Attempt deleting non-existing tool placements' =>
+                [
+                    [
+                        [
+                            'placementtypeid' => 1,
+                            'configdata' => [
+                                'deep_linking_url' => 'http://deeplink.example.com',
+                                'icon_url' => 'https://icon.example.com',
+                            ],
+                            'statusoverride' => placement_status::ENABLED,
+                        ],
+                    ],
+                    [2],
+                ],
+        ];
     }
 }
