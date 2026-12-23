@@ -137,5 +137,12 @@ function xmldb_lti_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026121601, 'lti');
     }
 
+    if ($oldversion < 2026121602) {
+        // Nothing to change here. The new version makes existing sites register the placement types in db/lti.php.
+
+        // Lti savepoint reached.
+        upgrade_mod_savepoint(true, 2026121602, 'lti');
+    }
+
     return true;
 }

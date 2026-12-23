@@ -151,34 +151,55 @@ class core_ltix_generator extends testing_module_generator {
     }
 
     /**
-     * Create a tool placement of the given type for testing.
+     * Create a tool placement.
      *
-     * @param int $toolid the tool id.
-     * @param int $placementtypeid the id of the placement type.
-     * @param array $placementconfig the array of placement config in the form of ['configname' => 'configvalue'].
-     * @return stdClass the placement record.
+     * Note:
+     * - The toolid and placementtypeid keys are required. A placement cannot be created without these.
+     * - Placement config can be provided using a 'config_' prefix on any config array keys.
+     * e.g. 'config_mykey' => 'test' would set 'mykey' to the value 'test'.
+     * - The default_usage config key can be omitted and will be defaulted to 'enabled' in such cases.
+     * - If the tool already has a placement of the type, its configuration is replaced.
+     *
+     * @param array $data the tool placement data, including config.
+     * @return stdClass the tool placement, including config which can be accessed via the 'config' property.
      */
-    public function create_placement(int $toolid, int $placementtypeid, array $placementconfig = []): stdClass {
+    public function create_tool_placements(array $data): stdClass {
         global $DB;
 
-        $placement = (object) [
-            'toolid' => $toolid,
-            'placementtypeid' => $placementtypeid,
-        ];
-        $placement->id = $DB->insert_record('lti_placement', $placement);
+        // Sensible defaults, permitting the placement to be enabled in all courses without the need for state overrides.
+        $data['config_default_usage'] = $data['config_default_usage'] ?? 'enabled';
 
-        if (empty($placementconfig)) {
-            $placementconfig = ['default_usage' => 'disabled'];
+        $placement = array_filter(
+            $data,
+            fn($val, $key) => !str_contains($key, 'config_'),
+            ARRAY_FILTER_USE_BOTH
+        );
+        $placementconfig = array_diff_key($data, $placement);
+        $placement = (object) $placement;
+        // Creating a tool can already have created the placement, so reuse it and replace its configuration.
+        $existingid = $DB->get_field('lti_placement', 'id', [
+            'toolid' => $placement->toolid,
+            'placementtypeid' => $placement->placementtypeid,
+        ]);
+        if ($existingid) {
+            $placement->id = $existingid;
+            $DB->delete_records('lti_placement_config', ['placementid' => $existingid]);
+        } else {
+            $placement->id = $DB->insert_record('lti_placement', $placement);
         }
 
+        $setconfig = [];
         foreach ($placementconfig as $name => $value) {
+            $configname = substr($name, strlen('config_'));
             $configrow = (object) [
                 'placementid' => $placement->id,
-                'name' => $name,
+                'name' => $configname,
                 'value' => $value,
             ];
             $DB->insert_record('lti_placement_config', $configrow);
+            $setconfig[$configname] = $value;
         }
+        $placement->config = $setconfig;
 
         return $placement;
     }
@@ -201,21 +222,5 @@ class core_ltix_generator extends testing_module_generator {
         $placementstatusrow->id = $DB->insert_record('lti_placement_status', $placementstatusrow);
 
         return $placementstatusrow;
-    }
-
-    /**
-     * Create the legacy lti_coursevisible record, signifying the value of "Show in activity chooser" at course level.
-     *
-     * @param int $toolid the tool to set the value for
-     * @param int $courseid the course in which to set the value
-     * @param int $coursevisible LTI_COURSEVISIBLE_ const from \core_ltix\constants, e.g. LTI_COURSEVISIBLE_PRECONFIGURED.
-     * @return stdClass the inserted record.
-     */
-    public function create_legacy_lti_coursevisible(int $toolid, int $courseid, int $coursevisible): stdClass {
-        global $DB;
-        $rec = (object) ['typeid' => $toolid, 'courseid' => $courseid, 'coursevisible' => $coursevisible];
-        $rec->id = $DB->insert_record('lti_coursevisible', $rec);
-
-        return $rec;
     }
 }

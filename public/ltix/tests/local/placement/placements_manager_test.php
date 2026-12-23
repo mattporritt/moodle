@@ -17,6 +17,7 @@
 namespace core_ltix\local\placement;
 
 use core\tests\fake_plugins_test_trait;
+use mod_lti\lti\placement\activityplacement;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -66,7 +67,15 @@ final class placements_manager_test extends \advanced_testcase {
             'component' => 'fake_fullfeatured',
             'type' => 'fake_fullfeatured:thisonetobedeleted',
         ]);
-        $DB->insert_record('lti_placement', ['placementtypeid' => $placementtypeid, 'toolid' => 101]);
+        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
+        $placement = $ltigenerator->create_tool_placements(['toolid' => 101, 'placementtypeid' => $placementtypeid]);
+        $ltigenerator->create_placement_status_in_context($placement->id, placement_status::ENABLED, SYSCONTEXTID);
+
+        // A placement of a type which is being kept, to verify only the removed type's data is deleted.
+        $keptplacementtypeid = $DB->get_field('lti_placement_type', 'id', ['type' => 'fake_fullfeatured:myfirstplacementtype']);
+        $keptplacement = $ltigenerator->create_tool_placements(['toolid' => 102, 'placementtypeid' => $keptplacementtypeid]);
+        $ltigenerator->create_placement_status_in_context($keptplacement->id, placement_status::ENABLED, SYSCONTEXTID);
+
         $this->assertEquals(1, $DB->count_records(
             'lti_placement_type',
             ['component' => 'fake_fullfeatured', 'type' => 'fake_fullfeatured:thisonetobedeleted']
@@ -91,6 +100,117 @@ final class placements_manager_test extends \advanced_testcase {
             ['component' => 'fake_fullfeatured', 'type' => 'fake_fullfeatured:thisonetobedeleted']
         ));
         $this->assertEquals(0, $DB->count_records('lti_placement', ['toolid' => 101]));
+        $this->assertEquals(0, $DB->count_records('lti_placement_config', ['placementid' => $placement->id]));
+        $this->assertEquals(0, $DB->count_records('lti_placement_status', ['placementid' => $placement->id]));
+        $this->assertEquals(1, $DB->count_records('lti_placement', ['id' => $keptplacement->id]));
+        $this->assertEquals(1, $DB->count_records('lti_placement_config', ['placementid' => $keptplacement->id]));
+        $this->assertEquals(1, $DB->count_records('lti_placement_status', ['placementid' => $keptplacement->id]));
+    }
+
+    /**
+     * Test that 'moodle', as passed by core install and upgrade, is treated as 'core'.
+     *
+     * Core declares no placement types, so a stale type registered against 'core' is removed.
+     *
+     * @return void
+     */
+    public function test_update_placement_types_moodle_is_core(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
+        $ltigenerator->create_placement_type(['component' => 'core', 'placementtype' => 'core:removedplacement']);
+
+        placements_manager::update_placement_types('moodle');
+
+        $this->assertFalse($DB->record_exists('lti_placement_type', ['type' => 'core:removedplacement']));
+    }
+
+    /**
+     * Test that placement types are registered when a component is installed or upgraded.
+     *
+     * @return void
+     */
+    public function test_upgrade_component_updated_registers_placement_types(): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/upgradelib.php');
+        $this->resetAfterTest();
+
+        $DB->delete_records('lti_placement_type', ['component' => 'mod_lti']);
+
+        upgrade_component_updated('mod_lti');
+        upgrade_component_updated('mod_lti');
+
+        $this->assertEquals(
+            ['mod_lti:activityplacement'],
+            array_values($DB->get_records_menu('lti_placement_type', ['component' => 'mod_lti'], '', 'id, type'))
+        );
+    }
+
+    /**
+     * Test that uninstalling a plugin removes its placement types and all of the data hanging off them.
+     *
+     * @return void
+     */
+    public function test_uninstall_plugin_deletes_placement_data(): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/adminlib.php');
+        $this->resetAfterTest();
+
+        // The plugin has no files on disk, which also covers the removal of a plugin that is missing.
+        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
+        $type = $ltigenerator->create_placement_type(['component' => 'local_gone', 'placementtype' => 'local_gone:placement']);
+        $placement = $ltigenerator->create_tool_placements(['toolid' => 101, 'placementtypeid' => $type->id]);
+        $ltigenerator->create_placement_status_in_context($placement->id, placement_status::ENABLED, SYSCONTEXTID);
+
+        ob_start();
+        uninstall_plugin('local', 'gone');
+        ob_end_clean();
+
+        $this->assertFalse($DB->record_exists('lti_placement_type', ['component' => 'local_gone']));
+        $this->assertFalse($DB->record_exists('lti_placement', ['id' => $placement->id]));
+        $this->assertFalse($DB->record_exists('lti_placement_config', ['placementid' => $placement->id]));
+        $this->assertFalse($DB->record_exists('lti_placement_status', ['placementid' => $placement->id]));
+        // Other components are unaffected.
+        $this->assertTrue($DB->record_exists('lti_placement_type', ['type' => 'mod_lti:activityplacement']));
+    }
+
+    /**
+     * Test that the handlers are cached, that the cache is used and that updating placement types discards them.
+     *
+     * @return void
+     */
+    public function test_placement_type_handlers_cache(): void {
+        $this->resetAfterTest();
+        $cache = \cache::make('core', 'ltix_placementtype_handlers');
+
+        // Start from a clean state, as other tests may have loaded the handlers already.
+        placements_manager::update_placement_types('mod_lti');
+        $this->assertFalse($cache->get('handlers'));
+
+        $instance = placements_manager::get_instance();
+        $this->assertSame($instance, placements_manager::get_instance());
+        $this->assertEquals(
+            ['handler' => activityplacement::class, 'component' => 'mod_lti'],
+            $cache->get('handlers')['mod_lti:activityplacement']
+        );
+
+        // Updating discards both the instance and the cache entry.
+        placements_manager::update_placement_types('mod_lti');
+        $this->assertFalse($cache->get('handlers'));
+
+        // A new instance reads from the cache, rather than from disk.
+        $cache->set('handlers', [
+            'mod_lti:cachedonly' => ['handler' => activityplacement::class, 'component' => 'mod_lti'],
+        ]);
+        $this->assertNotSame($instance, placements_manager::get_instance());
+        $this->assertInstanceOf(
+            activityplacement::class,
+            placements_manager::get_instance()->get_deeplinking_placement_instance('mod_lti:cachedonly')
+        );
+
+        // Leave no trace of the fake entry for later tests.
+        placements_manager::update_placement_types('mod_lti');
     }
 
     /**

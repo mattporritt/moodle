@@ -24,8 +24,8 @@ namespace core_ltix\local\placement;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class placements_manager {
-    /** @var placements_manager $instance the singleton instance. */
-    private static placements_manager $instance;
+    /** @var placements_manager|null $instance the singleton instance. */
+    private static ?placements_manager $instance = null;
 
     /** @var array $placementtypehandlers list of all registered handlers, indexed by placementtype string. */
     private array $placementtypehandlers = [];
@@ -57,13 +57,18 @@ final class placements_manager {
      * @param string $component the frankenstyle component name.
      * @return void
      */
-    public static function update_placement_types(string $component = 'moodle'): void {
+    public static function update_placement_types(string $component = 'core'): void {
         global $DB;
+
+        // Core install and upgrade use 'moodle', but placement types are always registered against 'core'.
+        if ($component === 'moodle') {
+            $component = 'core';
+        }
 
         $fileplacementtypes = self::load_placement_types($component);
         $fileplacementtypesnames = array_keys($fileplacementtypes);
 
-        $registeredplacementtypes = $DB->get_records_menu('lti_placement_type', ['component' => $component]);
+        $registeredplacementtypes = $DB->get_records_menu('lti_placement_type', ['component' => $component], '', 'id, type');
 
         $newplacementtypes = array_diff($fileplacementtypesnames, $registeredplacementtypes);
         foreach ($newplacementtypes as $newplacementtype) {
@@ -71,9 +76,31 @@ final class placements_manager {
         }
 
         $deletedplacementtypes = array_diff($registeredplacementtypes, $fileplacementtypesnames);
-        self::placement_types_cleanup($component, $deletedplacementtypes);
+        self::placement_types_cleanup($deletedplacementtypes);
 
-        \cache::make('core', 'ltix_placementtype_handlers')->delete('handlers');
+        self::reset_handlers();
+    }
+
+    /**
+     * Removes all of a component's placement types, along with any placements using them.
+     *
+     * This is used when the component is uninstalled, so it does not rely on the component's files being present.
+     *
+     * @param string $component the frankenstyle component name.
+     * @return void
+     */
+    public static function delete_placement_types(string $component): void {
+        global $DB;
+
+        // Core upgrade steps uninstall plugins, and can do so before the placement tables have been created.
+        if (!$DB->get_manager()->table_exists('lti_placement_type')) {
+            return;
+        }
+
+        $placementtypes = $DB->get_records_menu('lti_placement_type', ['component' => $component], '', 'id, type');
+        self::placement_types_cleanup($placementtypes);
+
+        self::reset_handlers();
     }
 
     /**
@@ -136,27 +163,36 @@ final class placements_manager {
     }
 
     /**
-     * Handle removal of a placement type from a component's lti.php.
+     * Delete placement types, along with their placements and the config and status of those placements.
      *
-     * @param string $component the frankenstyle component name.
-     * @param array $deletedplacementtypes array of deleted placement types, indexed by record id.
+     * @param array $placementtypes array of placement types to delete, indexed by record id.
      * @return void
      */
-    private static function placement_types_cleanup(string $component, array $deletedplacementtypes): void {
+    private static function placement_types_cleanup(array $placementtypes): void {
         global $DB;
-        if (empty($deletedplacementtypes)) {
+        if (empty($placementtypes)) {
             return;
         }
 
         // Note: while lti_resource_link records have an association with placements, they are usable without the placement that
         // created them. As such, they will not be removed here as part of a placement type removal.
 
-        [$insql, $inparams] = $DB->get_in_or_equal(array_keys($deletedplacementtypes), SQL_PARAMS_NAMED);
+        [$insql, $inparams] = $DB->get_in_or_equal(array_keys($placementtypes), SQL_PARAMS_NAMED);
+        $placementssql = "SELECT id FROM {lti_placement} WHERE placementtypeid $insql";
+        $DB->delete_records_select('lti_placement_config', "placementid IN ($placementssql)", $inparams);
+        $DB->delete_records_select('lti_placement_status', "placementid IN ($placementssql)", $inparams);
         $DB->delete_records_select('lti_placement', "placementtypeid $insql", $inparams);
+        $DB->delete_records_list('lti_placement_type', 'id', array_keys($placementtypes));
+    }
 
-        foreach ($deletedplacementtypes as $deletedplacementtype) {
-            $DB->delete_records('lti_placement_type', ['component' => $component, 'type' => $deletedplacementtype]);
-        }
+    /**
+     * Discard the cached placement type handlers, so that they are reloaded from disk on next use.
+     *
+     * @return void
+     */
+    private static function reset_handlers(): void {
+        self::$instance = null;
+        \cache::make('core', 'ltix_placementtype_handlers')->delete('handlers');
     }
 
     /**
@@ -218,7 +254,7 @@ final class placements_manager {
      * @return bool true if successfully loaded from cache, false otherwise.
      */
     private function load_placement_type_handlers_from_cache(): bool {
-        if (!PHPUNIT_TEST && !CACHE_DISABLE_ALL) {
+        if (!CACHE_DISABLE_ALL) {
             $cache = \cache::make('core', 'ltix_placementtype_handlers');
             $handlers = $cache->get('handlers');
 

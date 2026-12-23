@@ -15,6 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace core_ltix\local\placement;
+
 /**
  * Interface for component placements handlers.
  *
