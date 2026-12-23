@@ -128,6 +128,18 @@ final class placement_repository_test extends \advanced_testcase {
                 'core_ltix:validplacement',
                 false,
             ],
+            'Tool is shown in the activity chooser' => [
+                [
+                    'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
+                    'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
+                ],
+                [
+                    'default_usage' => 'enabled',
+                    'course_usage_override' => null,
+                ],
+                'core_ltix:validplacement',
+                true,
+            ],
             'Tool is pending' => [
                 [
                     'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
@@ -337,6 +349,13 @@ final class placement_repository_test extends \advanced_testcase {
                 'placementoverride' => placement_status::DISABLED,
                 'expectedcount' => 0,
             ],
+            'Tool is shown in the activity chooser' => [
+                'toolcoursevisible' => constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
+                'toolstate' => constants::LTI_TOOL_STATE_CONFIGURED,
+                'placementdefault' => 'enabled',
+                'placementoverride' => null,
+                'expectedcount' => 1,
+            ],
             'Tool is hidden' => [
                 'toolcoursevisible' => constants::LTI_COURSEVISIBLE_NO,
                 'toolstate' => constants::LTI_TOOL_STATE_CONFIGURED,
@@ -352,6 +371,86 @@ final class placement_repository_test extends \advanced_testcase {
                 'expectedcount' => 0,
             ],
         ];
+    }
+
+    /**
+     * A tool restricted to course categories is only available in courses of those categories.
+     */
+    public function test_availability_respects_category_restriction(): void {
+        $this->resetAfterTest();
+
+        /** @var \core_ltix_generator $ltigenerator */
+        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
+        $category = $this->getDataGenerator()->create_category();
+        $othercategory = $this->getDataGenerator()->create_category();
+        $course = $this->getDataGenerator()->create_course(['category' => $category->id]);
+        $type = $ltigenerator->create_placement_type(['component' => 'core_ltix', 'placementtype' => 'core_ltix:myplacement']);
+
+        $restrictions = [
+            'Allowed' => "{$othercategory->id},{$category->id}",
+            'Not allowed' => (string) $othercategory->id,
+        ];
+        $toolids = [];
+        foreach ($restrictions as $name => $categories) {
+            $toolids[$name] = $ltigenerator->create_tool_types([
+                'name' => $name,
+                'baseurl' => 'http://example.com/tool',
+                'state' => constants::LTI_TOOL_STATE_CONFIGURED,
+                'lti_coursevisible' => constants::LTI_COURSEVISIBLE_PRECONFIGURED,
+                'lti_coursecategories' => $categories,
+            ]);
+            $ltigenerator->create_tool_placements(['toolid' => $toolids[$name], 'placementtypeid' => $type->id]);
+        }
+
+        $tools = placement_repository::get_tools_with_enabled_placement_in_course($type->type, $course->id);
+
+        $this->assertEquals([$toolids['Allowed']], array_keys($tools));
+        $this->assertTrue(
+            placement_repository::is_placement_enabled_for_tool_in_course($type->type, $toolids['Allowed'], $course->id)
+        );
+        $this->assertFalse(
+            placement_repository::is_placement_enabled_for_tool_in_course($type->type, $toolids['Not allowed'], $course->id)
+        );
+    }
+
+    /**
+     * Site tools are available in every course, but course tools only in their own course.
+     */
+    public function test_availability_respects_tool_course(): void {
+        $this->resetAfterTest();
+
+        /** @var \core_ltix_generator $ltigenerator */
+        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
+        $course = $this->getDataGenerator()->create_course();
+        $othercourse = $this->getDataGenerator()->create_course();
+        $type = $ltigenerator->create_placement_type(['component' => 'core_ltix', 'placementtype' => 'core_ltix:myplacement']);
+
+        $sitetoolid = $ltigenerator->create_tool_types([
+            'name' => 'Site tool',
+            'baseurl' => 'http://example.com/site',
+            'state' => constants::LTI_TOOL_STATE_CONFIGURED,
+            'lti_coursevisible' => constants::LTI_COURSEVISIBLE_PRECONFIGURED,
+        ]);
+        $coursetoolid = $ltigenerator->create_course_tool_types([
+            'name' => 'Own course tool',
+            'baseurl' => 'http://example.com/own',
+            'course' => $course->id,
+        ]);
+        $othertoolid = $ltigenerator->create_course_tool_types([
+            'name' => 'Other course tool',
+            'baseurl' => 'http://example.com/other',
+            'course' => $othercourse->id,
+        ]);
+        foreach ([$sitetoolid, $coursetoolid, $othertoolid] as $toolid) {
+            $ltigenerator->create_tool_placements(['toolid' => $toolid, 'placementtypeid' => $type->id]);
+        }
+
+        $tools = placement_repository::get_tools_with_enabled_placement_in_course($type->type, $course->id);
+
+        $this->assertEqualsCanonicalizing([$sitetoolid, $coursetoolid], array_keys($tools));
+        $this->assertFalse(
+            placement_repository::is_placement_enabled_for_tool_in_course($type->type, $othertoolid, $course->id)
+        );
     }
 
     /**
@@ -691,6 +790,85 @@ final class placement_repository_test extends \advanced_testcase {
             'id, placementtypeid'
         )));
         $this->assertEquals(2, $DB->count_records('lti_placement_config'));
+    }
+
+    /**
+     * A stored default usage is kept when a later save does not pass one.
+     */
+    public function test_update_placement_config_keeps_stored_default_usage(): void {
+        $this->resetAfterTest();
+
+        /** @var \core_ltix_generator $ltigenerator */
+        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
+        $first = $ltigenerator->create_placement_type(['component' => 'core_ltix', 'placementtype' => 'core_ltix:first']);
+        $second = $ltigenerator->create_placement_type(['component' => 'core_ltix', 'placementtype' => 'core_ltix:second']);
+        $tool = (object) ['id' => 101];
+        $getconfig = fn(string $type) => (array) placement_repository::get_placement_config_by_placement_type($tool->id, $type);
+
+        placement_repository::update_placement_config($tool, (object) [
+            'toolplacements' => [$first->id, $second->id],
+            "default_usage_placementconfig{$first->id}" => 'disabled',
+            "default_usage_placementconfig{$second->id}" => 'enabled',
+        ]);
+        placement_repository::update_placement_config($tool, (object) [
+            'toolplacements' => [$first->id, $second->id],
+            "text_placementconfig{$first->id}" => 'Text',
+        ]);
+
+        $this->assertEquals(['default_usage' => 'disabled', 'text' => 'Text'], $getconfig($first->type));
+        $this->assertEquals(['default_usage' => 'enabled'], $getconfig($second->type));
+    }
+
+    /**
+     * An unknown placement type id is rejected before anything is written.
+     */
+    public function test_update_placement_config_rejects_unknown_placement_type(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        /** @var \core_ltix_generator $ltigenerator */
+        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
+        $type = $ltigenerator->create_placement_type(['component' => 'core_ltix', 'placementtype' => 'core_ltix:first']);
+        $unknownid = $type->id + 1000;
+
+        try {
+            placement_repository::update_placement_config((object) ['id' => 101], (object) [
+                'toolplacements' => [$type->id, $unknownid],
+            ]);
+            $this->fail('An exception was expected.');
+        } catch (\core\exception\coding_exception $e) {
+            $this->assertStringContainsString("Invalid placement type id: {$unknownid}", $e->getMessage());
+        }
+        $this->assertEquals(0, $DB->count_records('lti_placement'));
+    }
+
+    /**
+     * A failure part way through a save leaves nothing behind.
+     */
+    public function test_update_placement_config_is_atomic(): void {
+        global $DB;
+        $this->resetAfterTest();
+        // Use real transactions, so that the rollback can be observed.
+        $this->preventResetByRollback();
+
+        /** @var \core_ltix_generator $ltigenerator */
+        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
+        $first = $ltigenerator->create_placement_type(['component' => 'core_ltix', 'placementtype' => 'core_ltix:first']);
+        $second = $ltigenerator->create_placement_type(['component' => 'core_ltix', 'placementtype' => 'core_ltix:second']);
+
+        try {
+            // The second placement fails, as a config value cannot be null.
+            placement_repository::update_placement_config((object) ['id' => 101], (object) [
+                'toolplacements' => [$first->id, $second->id],
+                "text_placementconfig{$second->id}" => null,
+            ]);
+            $this->fail('An exception was expected.');
+        } catch (\dml_exception $e) {
+            $DB->force_transaction_rollback();
+        }
+
+        $this->assertEquals(0, $DB->count_records('lti_placement'));
+        $this->assertEquals(0, $DB->count_records('lti_placement_config'));
     }
 
     /**

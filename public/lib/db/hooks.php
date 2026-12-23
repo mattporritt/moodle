@@ -78,6 +78,10 @@ $callbacks = [
         'callback' => \core_communication\hook_listener::class . '::delete_course_communication',
     ],
     [
+        'hook' => \core_course\hook\before_course_deleted::class,
+        'callback' => \core_ltix\hook_listener::class . '::delete_course_placement_statuses',
+    ],
+    [
         'hook' => \core_user\hook\before_user_updated::class,
         'callback' => \core_communication\hook_listener::class . '::update_user_room_memberships',
     ],

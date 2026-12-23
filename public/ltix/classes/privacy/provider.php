@@ -381,10 +381,12 @@ class provider implements
                 // The site course holds the site-wide tools, which other courses use, so only anonymise them.
                 $DB->set_field('lti_types', 'createdby', 0, ['course' => SITEID]);
             } else {
+                $transaction = $DB->start_delegated_transaction();
                 foreach ($DB->get_fieldset('lti_types', 'id', ['course' => $context->instanceid]) as $typeid) {
                     placement_repository::delete_tool_placements($typeid);
                 }
                 $DB->delete_records('lti_types', ['course' => $context->instanceid]);
+                $transaction->allow_commit();
             }
         }
     }

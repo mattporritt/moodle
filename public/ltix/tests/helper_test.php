@@ -34,8 +34,6 @@
 
 namespace core_ltix;
 
-use core_ltix\local\placement\placement_status;
-
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
@@ -1551,15 +1549,37 @@ final class helper_test extends lti_testcase {
         $this->resetAfterTest();
 
         $course = $this->getDataGenerator()->create_course();
+        $coursecontext = \core\context\course::instance($course->id);
         $generator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
+        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
         $tables = ['lti_coursevisible', 'lti_access_tokens', 'lti_tool_settings', 'ltixservice_gradebookservices'];
+        $placementtype = $ltigenerator->create_placement_type(
+            ['component' => 'core_ltix', 'placementtype' => 'core_ltix:myplacement']
+        );
 
         $typeids = [];
+        $placementids = [];
         foreach ([1, 2] as $i) {
             $typeid = $generator->create_tool_types([
                 'name' => "Tool $i",
                 'baseurl' => "https://example.com/tool/$i",
                 'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
+            ]);
+            $placement = $ltigenerator->create_tool_placements(['toolid' => $typeid, 'placementtypeid' => $placementtype->id]);
+            $ltigenerator->create_placement_status_in_context(
+                $placement->id,
+                \core_ltix\local\placement\placement_status::DISABLED,
+                $coursecontext->id
+            );
+            $placementids[$i] = $placement->id;
+            $DB->insert_record('lti_resource_link', [
+                'typeid' => $typeid,
+                'component' => 'core_ltix',
+                'itemtype' => 'test',
+                'itemid' => $i,
+                'contextid' => $coursecontext->id,
+                'url' => "https://example.com/tool/$i",
+                'title' => "Link $i",
             ]);
             $DB->insert_record('lti_coursevisible', ['typeid' => $typeid, 'courseid' => $course->id, 'coursevisible' => 1]);
             $DB->insert_record('lti_access_tokens', [
@@ -1595,6 +1615,18 @@ final class helper_test extends lti_testcase {
         }
         $this->assertFalse($DB->record_exists('lti_types', ['id' => $typeids[1]]));
         $this->assertTrue($DB->record_exists('lti_types', ['id' => $typeids[2]]));
+
+        // The placement data goes with the tool.
+        $this->assertFalse($DB->record_exists('lti_placement', ['id' => $placementids[1]]));
+        $this->assertTrue($DB->record_exists('lti_placement', ['id' => $placementids[2]]));
+        foreach (['lti_placement_config', 'lti_placement_status'] as $table) {
+            $this->assertFalse($DB->record_exists($table, ['placementid' => $placementids[1]]), "Rows left in $table");
+            $this->assertTrue($DB->record_exists($table, ['placementid' => $placementids[2]]), "Rows removed from $table");
+        }
+
+        // Resource links are kept, so that activities survive the deletion of their tool.
+        $this->assertTrue($DB->record_exists('lti_resource_link', ['typeid' => $typeids[1]]));
+        $this->assertTrue($DB->record_exists('lti_resource_link', ['typeid' => $typeids[2]]));
     }
 
     /**
@@ -1776,98 +1808,5 @@ final class helper_test extends lti_testcase {
             $this->assertStringContainsString('tool proxy id', $e->getMessage());
         }
         $this->assertEquals(0, $DB->count_records('lti_tool_settings'));
-    }
-
-    /**
-     * Test the delete_type() helper function.
-     */
-    public function test_delete_type(): void {
-        global $DB;
-
-        $this->resetAfterTest();
-
-        $ltigenerator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
-
-        // Create some courses.
-        $course1 = $this->getDataGenerator()->create_course();
-        $course1context = \core\context\course::instance($course1->id);
-        $course2 = $this->getDataGenerator()->create_course();
-        $course2context = \core\context\course::instance($course2->id);
-
-        // Create a placement type.
-        $placementtype = $ltigenerator->create_placement_type(
-            ['component' => 'core_ltix', 'placementtype' => 'core_ltix:myplacement']
-        );
-
-        // Create a site tool.
-        $sitetoolid = $ltigenerator->create_tool_types([
-            'name' => 'Example tool',
-            'baseurl' => 'http://example.com/tool/1',
-            'coursevisible' => constants::LTI_COURSEVISIBLE_PRECONFIGURED,
-        ]);
-
-        // Create a placement for the site tool.
-        $sitetoolplacement = $ltigenerator->create_tool_placements([
-            'toolid' => $sitetoolid,
-            'placementtypeid' => $placementtype->id,
-            'config_default_usage' => 'enabled',
-            'config_supports_deep_linking' => 0,
-        ]);
-
-        // Create a course tool in course2.
-        $coursetoolid = $ltigenerator->create_course_tool_types([
-            'name' => 'Example tool',
-            'baseurl' => 'http://example.com/tool/1',
-            'course' => $course2->id,
-            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
-        ]);
-
-        // Create a placement for the course tool.
-        $coursetoolplacement = $ltigenerator->create_tool_placements([
-            'toolid' => $coursetoolid,
-            'placementtypeid' => $placementtype->id,
-            'config_default_usage' => 'enabled',
-            'config_supports_deep_linking' => 0,
-        ]);
-
-        // Set a placement status override for the site tool placement in course 1.
-        $ltigenerator->create_placement_status_in_context(
-            $sitetoolplacement->id,
-            placement_status::DISABLED,
-            $course1context->id
-        );
-        // Set a placement status override for the course tool placement.
-        $ltigenerator->create_placement_status_in_context(
-            $coursetoolplacement->id,
-            placement_status::DISABLED,
-            $course2context->id
-        );
-
-        // Attempt to delete the site tool.
-        helper::delete_type($sitetoolid);
-
-        // Verify that the site tool and its associated placement configuration data have been removed.
-        $this->assertEmpty(helper::get_type($sitetoolid));
-        $this->assertEmpty(helper::get_type_config($sitetoolid));
-        $this->assertFalse($DB->get_record('lti_placement', ['id' => $sitetoolplacement->id]));
-        $this->assertEmpty($DB->get_records('lti_placement_config', ['placementid' => $sitetoolplacement->id]));
-        $this->assertEmpty($DB->get_records('lti_placement_status', ['placementid' => $sitetoolplacement->id]));
-
-        // Verify that the course tool placement and its associated data still exist.
-        $this->assertNotEmpty(helper::get_type($coursetoolid));
-        $this->assertNotEmpty(helper::get_type_config($coursetoolid));
-        $this->assertNotFalse($DB->get_record('lti_placement', ['id' => $coursetoolplacement->id]));
-        $this->assertNotEmpty($DB->get_records('lti_placement_config', ['placementid' => $coursetoolplacement->id]));
-        $this->assertNotEmpty($DB->get_records('lti_placement_status', ['placementid' => $coursetoolplacement->id]));
-
-        // Attempt to delete the course tool.
-        helper::delete_type($coursetoolid);
-
-        // Verify that the course tool and its associated placement configuration data have been removed.
-        $this->assertEmpty(helper::get_type($coursetoolid));
-        $this->assertEmpty(helper::get_type_config($coursetoolid));
-        $this->assertFalse($DB->get_record('lti_placement', ['id' => $coursetoolplacement->id]));
-        $this->assertEmpty($DB->get_records('lti_placement_config', ['placementid' => $coursetoolplacement->id]));
-        $this->assertEmpty($DB->get_records('lti_placement_status', ['placementid' => $coursetoolplacement->id]));
     }
 }
