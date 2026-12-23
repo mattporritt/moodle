@@ -23,6 +23,7 @@
  */
 namespace core_ltix\privacy;
 
+use core_ltix\local\placement\placement_status;
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\approved_userlist;
@@ -249,9 +250,14 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         // Create users that will make LTI tools.
         $user1 = $this->getDataGenerator()->create_user();
         $this->setUser($user1);
-        $ltigenerator->create_tool_types(['baseurl' => 'https://www.moodle.org', 'course' => $course->id]);
-        $ltigenerator->create_tool_types(['baseurl' => 'https://www.moodle.org', 'course' => $othercourse->id]);
+        $toolid = $ltigenerator->create_tool_types(['baseurl' => 'https://www.moodle.org', 'course' => $course->id]);
+        $othertoolid = $ltigenerator->create_tool_types(['baseurl' => 'https://www.moodle.org', 'course' => $othercourse->id]);
         $ltigenerator->create_tool_types(['baseurl' => 'https://www.moodle.org', 'course' => SITEID]);
+        $type = $ltigenerator->create_placement_type(['component' => 'core_ltix', 'placementtype' => 'core_ltix:myplacement']);
+        foreach ([$toolid, $othertoolid] as $id) {
+            $placement = $ltigenerator->create_tool_placements(['toolid' => $id, 'placementtypeid' => $type->id]);
+            $ltigenerator->create_placement_status_in_context($placement->id, placement_status::ENABLED, SYSCONTEXTID);
+        }
         $ltigenerator->create_tool_proxies([]);
 
         $user2 = $this->getDataGenerator()->create_user();
@@ -271,6 +277,10 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->assertEquals(0, $DB->count_records('lti_types', ['course' => $course->id]));
         $this->assertEquals(1, $DB->count_records('lti_types', ['course' => $othercourse->id]));
         $this->assertEquals(1, $DB->count_records('lti_types', ['course' => SITEID]));
+        // So is their placement data.
+        $this->assertEquals([$othertoolid], array_values($DB->get_fieldset('lti_placement', 'toolid')));
+        $this->assertEquals(1, $DB->count_records('lti_placement_config'));
+        $this->assertEquals(1, $DB->count_records('lti_placement_status'));
 
         // Deleting the site course context keeps the site wide tools but anonymises them.
         provider::delete_data_for_all_users_in_context(\context_course::instance(SITEID));
