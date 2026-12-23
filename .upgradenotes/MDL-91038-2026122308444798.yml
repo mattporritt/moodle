@@ -1,0 +1,8 @@
+issueNumber: MDL-91038
+notes:
+  core_ltix:
+    - message: >-
+        New \core_ltix\local\placement\placement_repository reads and writes
+        placement data for tools. \core_ltix\helper::delete_type() now also
+        deletes the tool's placement data.
+      type: improved
