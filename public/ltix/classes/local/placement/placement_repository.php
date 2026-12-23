@@ -40,53 +40,11 @@ class placement_repository {
      * @throws \dml_exception
      */
     public static function is_placement_enabled_for_tool_in_course(string $placementtype, int $toolid, int $courseid): bool {
-        global $DB, $SITE;
+        global $DB;
 
-        if (!placements_manager::is_valid_placement_type($placementtype)) {
-            throw new coding_exception("Invalid placement type.");
-        }
+        [$fromwhere, $params] = self::get_enabled_placement_sql($placementtype, $courseid);
 
-        $coursecontext = \core\context\course::instance($courseid);
-        $coursecategory = $DB->get_field('course', 'category', ['id' => $courseid]);
-
-        [$visiblesql, $visibleparams] = $DB->get_in_or_equal(
-            [\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED],
-            SQL_PARAMS_NAMED
-        );
-
-        $sql = <<<EOF
-            SELECT p.id
-            FROM {lti_types} t
-            JOIN {lti_placement} p ON t.id = p.toolid
-            JOIN {lti_placement_type} pt ON p.placementtypeid = pt.id AND pt.type = :placementtype
-            LEFT JOIN {lti_placement_config} pc ON p.id = pc.placementid AND pc.name = :placementconfigname
-            LEFT JOIN {lti_placement_status} ps ON p.id = ps.placementid AND ps.contextid = :contextid
-            LEFT JOIN {lti_types_categories} tc ON t.id = tc.typeid
-            WHERE t.state = :active
-                AND t.course IN (:courseid, :siteid)
-                AND (tc.id IS NULL OR tc.categoryid = :categoryid)
-                AND t.coursevisible $visiblesql
-                AND (
-                    ps.status = :placementenabledstatus
-                    OR (ps.status IS NULL AND pc.value = :placementconfigvalue)
-                )
-                AND p.toolid = :toolid
-        EOF;
-
-        $params = [
-                'placementtype' => $placementtype,
-                'contextid' => $coursecontext->id,
-                'active' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
-                'siteid' => $SITE->id,
-                'courseid' => $courseid,
-                'categoryid' => $coursecategory,
-                'placementenabledstatus' => placement_status::ENABLED->value,
-                'placementconfigname' => 'default_usage',
-                'placementconfigvalue' => 'enabled',
-                'toolid' => $toolid,
-            ] + $visibleparams;
-
-        return $DB->record_exists_sql($sql, $params);
+        return $DB->record_exists_sql("SELECT p.id $fromwhere AND t.id = :toolid", $params + ['toolid' => $toolid]);
     }
 
     /**
@@ -100,6 +58,25 @@ class placement_repository {
      * @throws coding_exception if the placement type is invalid.
      */
     public static function get_tools_with_enabled_placement_in_course(string $placementtype, int $courseid): array {
+        global $DB;
+
+        [$fromwhere, $params] = self::get_enabled_placement_sql($placementtype, $courseid);
+
+        return $DB->get_records_sql("SELECT t.* $fromwhere", $params);
+    }
+
+    /**
+     * Get the SQL finding the tools which are available in a course and have a placement of the given type enabled there.
+     *
+     * The tool is aliased as 't' and its placement as 'p'. Further conditions can be appended with AND.
+     *
+     * @param string $placementtype the placement type string.
+     * @param int $courseid the course id.
+     * @return array the FROM and WHERE clauses, and their parameters.
+     * @throws coding_exception if the placement type is invalid.
+     * @throws \dml_exception
+     */
+    private static function get_enabled_placement_sql(string $placementtype, int $courseid): array {
         global $DB, $SITE;
 
         if (!placements_manager::is_valid_placement_type($placementtype)) {
@@ -109,13 +86,16 @@ class placement_repository {
         $coursecontext = \core\context\course::instance($courseid);
         $coursecategory = $DB->get_field('course', 'category', ['id' => $courseid]);
 
+        // Until MDL-91039 migrates them to 'preconfigured', tools shown in the activity chooser are available too.
         [$visiblesql, $visibleparams] = $DB->get_in_or_equal(
-            [\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED],
+            [
+                \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
+                \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
+            ],
             SQL_PARAMS_NAMED
         );
 
         $sql = <<<EOF
-            SELECT t.*
             FROM {lti_types} t
             JOIN {lti_placement} p ON t.id = p.toolid
             JOIN {lti_placement_type} pt ON p.placementtypeid = pt.id AND pt.type = :placementtype
@@ -131,19 +111,20 @@ class placement_repository {
                     OR (ps.status IS NULL AND pc.value = :placementconfigvalue)
                 )
         EOF;
-        $params = [
-                'placementtype' => $placementtype,
-                'contextid' => $coursecontext->id,
-                'active' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
-                'siteid' => $SITE->id,
-                'courseid' => $courseid,
-                'categoryid' => $coursecategory,
-                'placementenabledstatus' => placement_status::ENABLED->value,
-                'placementconfigname' => 'default_usage',
-                'placementconfigvalue' => 'enabled',
-            ] + $visibleparams;
 
-        return $DB->get_records_sql($sql, $params);
+        $params = [
+            'placementtype' => $placementtype,
+            'contextid' => $coursecontext->id,
+            'active' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
+            'siteid' => $SITE->id,
+            'courseid' => $courseid,
+            'categoryid' => $coursecategory,
+            'placementenabledstatus' => placement_status::ENABLED->value,
+            'placementconfigname' => 'default_usage',
+            'placementconfigvalue' => 'enabled',
+        ] + $visibleparams;
+
+        return [$sql, $params];
     }
 
     /**
@@ -151,7 +132,9 @@ class placement_repository {
      *
      * @param int $toolid The tool ID to get placement config for
      * @param string $placementtype The placement type string
-     * @return stdClass Object containing placement configuration
+     * @return \stdClass Object containing placement configuration
+     * @throws coding_exception if the placement type is invalid.
+     * @throws \dml_exception
      */
     public static function get_placement_config_by_placement_type(int $toolid, string $placementtype): \stdClass {
         global $DB;
@@ -185,7 +168,8 @@ class placement_repository {
      * Load the placement configuration from the database.
      *
      * @param int $toolid The tool id.
-     * @return object The placement configuration.
+     * @return object The placement configuration, in the form described by {@see self::update_placement_config()}.
+     * @throws \dml_exception
      */
     public static function load_placement_config(int $toolid): object {
         global $DB;
@@ -213,35 +197,50 @@ class placement_repository {
     /**
      * Save the placement configuration for a tool type.
      *
-     * @param object $type The tool type object.
+     * The tool ends up with exactly the placements listed in $config->toolplacements: missing ones are created, and any
+     * others are deleted along with their configuration and status.
+     *
+     * $config has these properties:
+     * - toolplacements: int[] ids of the placement types (lti_placement_type.id) the tool has a placement for.
+     * - <name>_placementconfig<placementtypeid>: the value of the setting <name> for the placement of that type. For
+     *   example, default_usage_placementconfig3 sets 'default_usage' ('enabled' or 'disabled') for placement type 3.
+     *
+     * Other properties are ignored. Settings which are not passed keep their stored value. A default_usage which is
+     * neither passed nor stored is 'enabled' if other settings are passed for the placement, and 'disabled' if not.
+     *
+     * @param object $type The tool type object, of which only the id is used.
      * @param object $config The placement configuration.
      * @return void
+     * @throws coding_exception if a listed placement type does not exist.
+     * @throws \dml_exception
      */
     public static function update_placement_config(object $type, object $config): void {
         global $DB;
 
-        // Update placement type config.
         $placementtypeids = $config->toolplacements;
-
         $registeredplacementtypes = $DB->get_records('lti_placement_type');
 
-        foreach ($placementtypeids as $pid) {
-            // Get the placement type record.
-            $placementtype = $registeredplacementtypes[$pid];
+        // Check every listed type before writing anything.
+        $unknownids = array_diff($placementtypeids, array_keys($registeredplacementtypes));
+        if (!empty($unknownids)) {
+            throw new coding_exception('Invalid placement type id: ' . implode(', ', $unknownids));
+        }
+
+        $transaction = $DB->start_delegated_transaction();
+
+        foreach ($placementtypeids as $placementtypeid) {
             $placementdata = [
                 'toolid' => $type->id,
-                'placementtypeid' => $placementtype->id,
+                'placementtypeid' => $placementtypeid,
             ];
 
-            // Check if the record already exists.
-            $existingrecord = $DB->get_record('lti_placement', $placementdata);
-
             // Use the existing placement ID if found; otherwise, insert a new record and return its ID.
-            $placementid = $existingrecord ? $existingrecord->id : $DB->insert_record('lti_placement', $placementdata);
+            $placementid = $DB->get_field('lti_placement', 'id', $placementdata)
+                ?: $DB->insert_record('lti_placement', $placementdata);
 
             // Now save the placement config for this placement.
             // Suffix used for the config element names in $config.
-            $elementsuffix = "_placementconfig{$placementtype->id}";
+            $elementsuffix = "_placementconfig{$placementtypeid}";
 
             // Get config for this placement type from $config.
             $placementconfig = array_filter(
@@ -250,8 +249,12 @@ class placement_repository {
                 ARRAY_FILTER_USE_BOTH
             );
 
-            // If not passed in, the placement is disabled when it has no config, and enabled otherwise.
-            $placementconfig["default_usage{$elementsuffix}"] ??= empty($placementconfig) ? 'disabled' : 'enabled';
+            // If not passed in, keep the stored default usage. A new placement is disabled when it has no config.
+            $placementconfig["default_usage{$elementsuffix}"] ??= $DB->get_field(
+                'lti_placement_config',
+                'value',
+                ['placementid' => $placementid, 'name' => 'default_usage']
+            ) ?: (empty($placementconfig) ? 'disabled' : 'enabled');
 
             // Save the config values.
             foreach ($placementconfig as $name => $value) {
@@ -271,6 +274,8 @@ class placement_repository {
         if (!empty($idstoremove)) {
             self::delete_tool_placements($type->id, $idstoremove);
         }
+
+        $transaction->allow_commit();
     }
 
     /**
@@ -278,6 +283,7 @@ class placement_repository {
      *
      * @param object $record Placement config record.
      * @return void
+     * @throws \dml_exception
      */
     public static function insert_or_update_placement_config(object $record): void {
         global $DB;
@@ -304,6 +310,7 @@ class placement_repository {
      * @param array $placementtypeids (optional) Array of placement type IDs used to specify only specific tool placements
      *                                to delete. If not specified, all tool placements will be deleted.
      * @return void
+     * @throws \dml_exception
      */
     public static function delete_tool_placements(int $toolid, array $placementtypeids = []): void {
         global $DB;
@@ -321,6 +328,8 @@ class placement_repository {
         // Build subquery used for both placement config and placement status deletions.
         $subquery = "placementid IN (SELECT id FROM {lti_placement} WHERE $wheresql)";
 
+        $transaction = $DB->start_delegated_transaction();
+
         // Delete related placement configs.
         $DB->delete_records_select('lti_placement_config', $subquery, $sqlparams);
 
@@ -329,5 +338,20 @@ class placement_repository {
 
         // Delete the placements.
         $DB->delete_records_select('lti_placement', $wheresql, $sqlparams);
+
+        $transaction->allow_commit();
+    }
+
+    /**
+     * Removes the placement status overrides set in a context.
+     *
+     * @param int $contextid The context ID.
+     * @return void
+     * @throws \dml_exception
+     */
+    public static function delete_placement_statuses_in_context(int $contextid): void {
+        global $DB;
+
+        $DB->delete_records('lti_placement_status', ['contextid' => $contextid]);
     }
 }

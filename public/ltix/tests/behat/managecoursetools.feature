@@ -288,3 +288,20 @@ Feature: Manage course tools
     And I should see "Show in activity chooser" in the "Teaching Tool 1" "table_row"
     And I should see "Don't show in activity chooser" in the "Teaching Tool 2" "table_row"
     And I should see "Show in activity chooser" in the "Course Tool 1" "table_row"
+
+  @javascript
+  Scenario: Delete a course tool which has a placement
+    Given the following "mod_lti > course tools" exist:
+      | name      | description         | baseurl                  | course |
+      | Test tool | Example description | https://example.com/tool | C1     |
+    And the following "core_ltix > tool placements" exist:
+      | tool      | placementtype             | config_default_usage |
+      | Test tool | mod_lti:activityplacement | enabled              |
+    And I am on the "Course 1" course page logged in as teacher1
+    And I navigate to "LTI External tools" in current page administration
+    When I open the action menu in "Test tool" "table_row"
+    And I choose "Delete" in the open action menu
+    And I click on "Delete" "button" in the "Delete Test tool" "dialogue"
+    Then I should see "Test tool deleted"
+    And I reload the page
+    And I should see "There are no LTI External tools yet."
