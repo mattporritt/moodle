@@ -235,6 +235,9 @@ function uninstall_plugin($type, $name) {
     // delete the capabilities that were defined by this module
     capabilities_cleanup($component);
 
+    // Delete the LTI placement types declared by this plugin, and any placements using them.
+    \core_ltix\local\placement\placements_manager::delete_placement_types($component);
+
     // Delete all remaining files in the filepool owned by the component.
     $fs = get_file_storage();
     $fs->delete_component_files($component);

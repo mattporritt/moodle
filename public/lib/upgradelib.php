@@ -634,7 +634,6 @@ function upgrade_stale_php_files_present(): bool {
  */
 function upgrade_component_updated(string $component, string $messageplug = '',
         bool $coreinstall = false): void {
-
     if (!$coreinstall) {
         update_capabilities($component);
         core_upgrade_time::record_detail('update_capabilities');
