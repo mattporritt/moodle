@@ -16,6 +16,7 @@
 
 namespace core_ltix\privacy;
 
+use core_ltix\local\placement\placement_repository;
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\contextlist;
@@ -380,6 +381,9 @@ class provider implements
                 // The site course holds the site-wide tools, which other courses use, so only anonymise them.
                 $DB->set_field('lti_types', 'createdby', 0, ['course' => SITEID]);
             } else {
+                foreach ($DB->get_fieldset('lti_types', 'id', ['course' => $context->instanceid]) as $typeid) {
+                    placement_repository::delete_tool_placements($typeid);
+                }
                 $DB->delete_records('lti_types', ['course' => $context->instanceid]);
             }
         }
