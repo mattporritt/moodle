@@ -21,6 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 
 use core_ltix\local\legacy_plugin_helper;
 use core_ltix\local\ltiopenid\registration_helper;
+use core_ltix\local\placement\placement_repository;
 use core_component;
 use core_text;
 use core_useragent;
@@ -1524,7 +1525,7 @@ class helper {
     }
 
     /**
-     * Delete a Basic LTI configuration
+     * Delete a Basic LTI configuration and its placement data.
      *
      * @param int $id Configuration id
      */
@@ -1538,6 +1539,7 @@ class helper {
         // settings (resource id, tag, submission review) which gradebookservices holds against the type id: the tool can
         // no longer be launched or called, so nothing can reach those rows, and keeping them would only leave orphans.
         $transaction = $DB->start_delegated_transaction();
+        placement_repository::delete_tool_placements($id);
         $DB->delete_records('lti_types', ['id' => $id]);
         $DB->delete_records('lti_types_config', ['typeid' => $id]);
         $DB->delete_records('lti_types_categories', ['typeid' => $id]);
