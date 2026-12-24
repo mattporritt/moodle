@@ -648,6 +648,78 @@ final class lib_test extends \advanced_testcase {
     }
 
     /**
+     * Test that all content items follow the switch of a course tool in its course, but not the switch of a site tool.
+     */
+    public function test_all_content_items_follow_course_tool_switch(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $context = \core\context\course::instance($course->id);
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
+        $tools = [];
+        foreach (['on' => 2, 'off' => 1] as $name => $coursevisible) {
+            $tools["course$name"] = $generator->create_course_tool_types([
+                'name' => "Course tool $name",
+                'baseurl' => "https://example.com/course$name",
+                'course' => $course->id,
+                'coursevisible' => $coursevisible,
+            ]);
+            $tools["site$name"] = $generator->create_tool_types([
+                'name' => "Site tool $name",
+                'baseurl' => "https://example.com/site$name",
+                'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
+                'coursevisible' => $coursevisible,
+            ]);
+        }
+        $listed = function () use ($tools): array {
+            $items = mod_lti_get_all_content_items(new \core_course\local\entity\content_item(
+                1,
+                'lti',
+                new \core_course\local\entity\string_title('External tool'),
+                new \moodle_url(''),
+                'icon',
+                'help',
+                MOD_ARCHETYPE_OTHER,
+                'mod_lti',
+                MOD_PURPOSE_CONTENT
+            ));
+            $ids = array_map(fn($item) => $item->get_id() - 1, $items);
+            return array_keys(array_intersect($tools, $ids));
+        };
+        $this->assertEqualsCanonicalizing(['courseon', 'siteon'], $listed());
+
+        foreach ($tools as $name => $id) {
+            \core_ltix\helper::override_type_showinactivitychooser($id, $course->id, $context, str_ends_with($name, 'off'));
+        }
+        $this->assertEqualsCanonicalizing(['courseoff', 'siteon'], $listed());
+    }
+
+    /**
+     * Test that the activity chooser lets the theme colour the default icon, but not the icon a tool brings.
+     */
+    public function test_course_content_items_icon_filter(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/lti/locallib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
+        foreach (['Default icon' => '', 'Own icon' => 'https://example.com/icon.png'] as $name => $icon) {
+            $generator->create_course_tool_types([
+                'name' => $name,
+                'baseurl' => 'https://example.com',
+                'course' => $course->id,
+                'icon' => $icon,
+            ]);
+        }
+
+        $icons = array_column(lti_get_configured_types($course->id), 'icon', 'title');
+
+        $this->assertStringNotContainsString('nofilter', $icons['Default icon']);
+        $this->assertStringContainsString('nofilter', $icons['Own icon']);
+    }
+
+    /**
      * Test that lti_check_updates_since() reports the submissions on the link of the activity.
      */
     public function test_lti_check_updates_since_submissions(): void {

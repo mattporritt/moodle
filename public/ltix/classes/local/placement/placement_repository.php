@@ -348,14 +348,17 @@ class placement_repository {
     }
 
     /**
-     * Get the tools which have a placement of the given type enabled by default, whatever any course says.
+     * Get the tools which have a placement of the given type enabled, without looking at any one course.
+     *
+     * A site tool is included when the placement is enabled by default, whatever any course says. A course tool can only be used
+     * in its own course, so the status set there is used first.
      *
      * @param string $placementtype the placement type string.
      * @return array the tool records, keyed by id.
      * @throws coding_exception if the placement type is invalid.
      * @throws \dml_exception
      */
-    public static function get_tools_with_default_enabled_placement(string $placementtype): array {
+    public static function get_tools_with_enabled_placement(string $placementtype): array {
         global $DB;
 
         if (!placements_manager::is_valid_placement_type($placementtype)) {
@@ -366,14 +369,21 @@ class placement_repository {
                   FROM {lti_types} t
                   JOIN {lti_placement} p ON p.toolid = t.id
                   JOIN {lti_placement_type} pt ON pt.id = p.placementtypeid
-                  JOIN {lti_placement_config} pc ON pc.placementid = p.id AND pc.name = :configname
-                 WHERE pt.type = :placementtype AND pc.value = :configvalue AND t.coursevisible = :coursevisible
+             LEFT JOIN {lti_placement_config} pc ON pc.placementid = p.id AND pc.name = :configname
+             LEFT JOIN {context} ctx ON ctx.instanceid = t.course AND ctx.contextlevel = :contextlevel AND t.course <> :siteid
+             LEFT JOIN {lti_placement_status} ps ON ps.placementid = p.id AND ps.contextid = ctx.id
+                 WHERE pt.type = :placementtype
+                       AND t.coursevisible = :coursevisible
+                       AND (ps.status = :enabledstatus OR (ps.status IS NULL AND pc.value = :configvalue))
               ORDER BY t.state DESC, t.timemodified DESC";
 
         return $DB->get_records_sql($sql, [
             'placementtype' => $placementtype,
             'configname' => 'default_usage',
             'configvalue' => 'enabled',
+            'contextlevel' => CONTEXT_COURSE,
+            'siteid' => SITEID,
+            'enabledstatus' => placement_status::ENABLED->value,
             'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
         ]);
     }

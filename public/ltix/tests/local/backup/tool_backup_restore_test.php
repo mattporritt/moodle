@@ -80,6 +80,7 @@ final class tool_backup_restore_test extends \advanced_testcase {
             'name' => 'Site tool',
             'baseurl' => 'https://tool.example.com/site',
             'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
             'lti_ltiversion' => 'LTI-1p0',
             'lti_resourcekey' => 'sitekey',
             'lti_password' => 'sitesecret',
@@ -526,6 +527,123 @@ final class tool_backup_restore_test extends \advanced_testcase {
         $newcontext = \core\context\course::instance($newcourseid);
         \core_ltix\helper::override_type_showinactivitychooser($newtoolid, $newcourseid, $newcontext, true);
         $this->assertTrue($shown($newtoolid));
+    }
+
+    /**
+     * Test that overwriting the course configuration restores the switch of a site tool, and that a later import agrees with it.
+     *
+     * @param bool $shown Whether the tool is shown in the course when it is backed up.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    public function test_overwrite_course_config_then_import(bool $shown): void {
+        $course = $this->getDataGenerator()->create_course();
+        $typeid = $this->create_site_tool();
+        $this->create_activity($course->id, 'Site activity', $typeid);
+        $backupid = $this->backup_with_switch($course->id, $typeid, $shown);
+
+        // Merging without the course configuration keeps what the course has chosen since.
+        $this->restore_into_existing_course($backupid, $course->id, false);
+        $this->assertSame(!$shown, \core_ltix\helper::is_shown_in_activity_chooser($typeid, $course->id));
+        $this->assert_override_matches_status($typeid, $course->id);
+
+        $backupid = $this->backup_with_switch($course->id, $typeid, $shown);
+        // Overwriting the course configuration restores the choice in the backup.
+        $this->restore_into_existing_course($backupid, $course->id, true);
+        $this->assertSame($shown, \core_ltix\helper::is_shown_in_activity_chooser($typeid, $course->id));
+        $this->assert_override_matches_status($typeid, $course->id);
+
+        // An import only has the override of the activity to go by.
+        $target = $this->getDataGenerator()->create_course();
+        $this->import($course->id, $target->id);
+        $this->assertSame($shown, \core_ltix\helper::is_shown_in_activity_chooser($typeid, $target->id));
+        $this->assert_override_matches_status($typeid, $target->id);
+    }
+
+    /**
+     * Back up a course with a site tool switched on or off, leaving the tool switched the other way.
+     *
+     * @param int $courseid The course.
+     * @param int $typeid The site tool.
+     * @param bool $shown Whether the tool is shown in the backup.
+     * @return string The backup id.
+     */
+    private function backup_with_switch(int $courseid, int $typeid, bool $shown): string {
+        $context = \core\context\course::instance($courseid);
+        \core_ltix\helper::override_type_showinactivitychooser($typeid, $courseid, $context, $shown);
+        $backupid = $this->backup(\backup::TYPE_1COURSE, $courseid);
+        \core_ltix\helper::override_type_showinactivitychooser($typeid, $courseid, $context, !$shown);
+        return $backupid;
+    }
+
+    /**
+     * Merge a backup into an existing course.
+     *
+     * @param string $backupid The backup id.
+     * @param int $courseid The course to restore into.
+     * @param bool $overwriteconfig Whether to overwrite the course configuration.
+     */
+    private function restore_into_existing_course(string $backupid, int $courseid, bool $overwriteconfig): void {
+        global $USER;
+        $rc = new \restore_controller(
+            $backupid,
+            $courseid,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            $USER->id,
+            \backup::TARGET_EXISTING_ADDING
+        );
+        $rc->get_plan()->get_setting('overwrite_conf')->set_value($overwriteconfig);
+        $this->assertTrue($rc->execute_precheck());
+        $rc->execute_plan();
+        $rc->destroy();
+    }
+
+    /**
+     * Import a course into another.
+     *
+     * @param int $fromid The course to import from.
+     * @param int $toid The course to import into.
+     */
+    private function import(int $fromid, int $toid): void {
+        global $USER;
+        $bc = new \backup_controller(
+            \backup::TYPE_1COURSE,
+            $fromid,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            $USER->id
+        );
+        $backupid = $bc->get_backupid();
+        $bc->execute_plan();
+        $bc->destroy();
+        $rc = new \restore_controller(
+            $backupid,
+            $toid,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            $USER->id,
+            \backup::TARGET_EXISTING_ADDING
+        );
+        $this->assertTrue($rc->execute_precheck());
+        $rc->execute_plan();
+        $rc->destroy();
+    }
+
+    /**
+     * Assert that the course override of a site tool says the same as its placement status.
+     *
+     * @param int $typeid The site tool.
+     * @param int $courseid The course.
+     */
+    private function assert_override_matches_status(int $typeid, int $courseid): void {
+        global $DB;
+        $overrides = $DB->get_fieldset('lti_coursevisible', 'coursevisible', ['typeid' => $typeid, 'courseid' => $courseid]);
+        $expected = \core_ltix\helper::is_shown_in_activity_chooser($typeid, $courseid)
+            ? \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER
+            : \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED;
+        $this->assertEquals([$expected], $overrides);
     }
 
     /**

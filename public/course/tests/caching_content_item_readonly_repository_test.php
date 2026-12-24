@@ -84,11 +84,8 @@ final class caching_content_item_readonly_repository_test extends \advanced_test
      * Test verifying that cached content items are returned from the cache as the correct user.
      */
     public function test_find_all_for_course_user_cache(): void {
-        global $DB, $CFG;
-        require_once($CFG->dirroot . '/mod/lti/locallib.php');
-
         $this->resetAfterTest();
-        $admin = get_admin();
+        $this->setAdminUser();
 
         $course = $this->getDataGenerator()->create_course();
         $editingteacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
@@ -97,18 +94,12 @@ final class caching_content_item_readonly_repository_test extends \advanced_test
         $ccir = new caching_content_item_readonly_repository(\cache::make('core', 'user_course_content_items'), $cir);
 
         // Create lti that is only available to editingteacher.
-        $type = new \stdClass();
-        $type->course = SITEID;
-        $type->name = 'Editing Teacher Only LTI Tool';
-        $type->baseurl = 'https://example.com/lti/launch';
-        $type->tooldomain = 'example.com';
-        $type->state = \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED;
-        $type->coursevisible = \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER;
-        $type->createdby = $admin->id;
-        $type->timecreated = time();
-        $type->timemodified = time();
-
-        $typeid = $DB->insert_record('lti_types', $type);
+        $this->getDataGenerator()->get_plugin_generator('core_ltix')->create_tool_types([
+            'name' => 'Editing Teacher Only LTI Tool',
+            'baseurl' => 'https://example.com/lti/launch',
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
+        ]);
 
         // Ensure we are working as editingteacher.
         $this->setUser($editingteacher);

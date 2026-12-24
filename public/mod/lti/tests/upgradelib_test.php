@@ -177,12 +177,15 @@ final class upgradelib_test extends \advanced_testcase {
                 'baseurl' => 'https://example.com/' . $name,
                 'tooldomain' => 'example.com',
                 'coursevisible' => $coursevisible,
+                'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
                 'createdby' => 2,
                 'timecreated' => time(),
                 'timemodified' => time(),
             ]);
         }
         foreach (['contentitem' => '1', 'toolurl_ContentItemSelectionRequest' => 'https://example.com/select'] as $name => $value) {
+            // The table allows several rows for a name, of which reading the tool config returns the last.
+            $DB->insert_record('lti_types_config', ['typeid' => $tools['chooser'], 'name' => $name, 'value' => '0']);
             $DB->insert_record('lti_types_config', ['typeid' => $tools['chooser'], 'name' => $name, 'value' => $value]);
         }
         // Restore leaves several override rows for a tool in a course. Main shows the tool when any of them says so.
@@ -206,7 +209,7 @@ final class upgradelib_test extends \advanced_testcase {
         mod_lti_create_default_placements();
 
         $placements = $DB->get_records_menu('lti_placement', [], '', 'toolid, id');
-        $this->assertEqualsCanonicalizing([$tools['preconfigured'], $tools['chooser']], array_keys($placements));
+        $this->assertEqualsCanonicalizing(array_values($tools), array_keys($placements));
 
         $config = fn(string $tool): array => $DB->get_records_menu(
             'lti_placement_config',
@@ -214,6 +217,7 @@ final class upgradelib_test extends \advanced_testcase {
             'name',
             'name, value'
         );
+        $this->assertEquals(['default_usage' => 'disabled'], $config('hidden'));
         $this->assertEquals(['default_usage' => 'disabled'], $config('preconfigured'));
         $this->assertEquals([
             'deep_linking_url' => 'https://example.com/select',
@@ -225,10 +229,11 @@ final class upgradelib_test extends \advanced_testcase {
             'placementid' => $placements[$tools[$tool]],
             'contextid' => \core\context\course::instance($courses[$course]->id)->id,
         ]);
+        $this->assertEquals(1, $status('hidden', 1));
         $this->assertEquals(1, $status('preconfigured', 1));
         $this->assertEquals(0, $status('chooser', 2));
         $this->assertEquals(1, $status('chooser', 3));
-        $this->assertSame(3, $DB->count_records('lti_placement_status'));
+        $this->assertSame(4, $DB->count_records('lti_placement_status'));
 
         $rows = fn(): array => [
             $DB->get_records('lti_placement'),
@@ -238,5 +243,19 @@ final class upgradelib_test extends \advanced_testcase {
         $before = $rows();
         mod_lti_create_default_placements();
         $this->assertEquals($before, $rows());
+
+        // The hidden tool is in no chooser. Once it is shown again, it returns to the course which switched it on.
+        $shown = fn(int $course): bool => \core_ltix\local\placement\placement_repository::is_placement_enabled_for_tool_in_course(
+            'mod_lti:activityplacement',
+            $tools['hidden'],
+            $courses[$course]->id
+        );
+        $this->assertFalse($shown(1));
+        \core_ltix\helper::update_type(
+            (object) ['id' => $tools['hidden']],
+            (object) ['lti_coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED]
+        );
+        $this->assertTrue($shown(1));
+        $this->assertFalse($shown(2));
     }
 }

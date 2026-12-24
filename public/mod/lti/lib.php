@@ -331,9 +331,7 @@ function mod_lti_get_all_content_items(\core_course\local\entity\content_item $d
 
     $types = [];
 
-    $tools = \core_ltix\local\placement\placement_repository::get_tools_with_default_enabled_placement(
-        'mod_lti:activityplacement'
-    );
+    $tools = \core_ltix\local\placement\placement_repository::get_tools_with_enabled_placement('mod_lti:activityplacement');
     foreach ($tools as $ltitype) {
         $type           = new stdClass();
         $type->id       = $ltitype->id;

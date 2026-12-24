@@ -6,7 +6,12 @@ notes:
         `mod_lti:activityplacement` placement. Tools are no longer stored with
         `coursevisible` set to `LTI_COURSEVISIBLE_ACTIVITYCHOOSER`: saving a
         tool with that value enables its placement and stores it as
-        `LTI_COURSEVISIBLE_PRECONFIGURED`. Code which filters on the old value,
-        including through `get_lti_types_by_course()`, gets no tools for it. Use
-        `\core_ltix\local\placement\placement_repository` instead.
+        `LTI_COURSEVISIBLE_PRECONFIGURED`. Code which filters `coursevisible` on
+        the old value gets no tools. `get_lti_types_by_course()` also applies
+        course overrides, so filtering on the old value returns only the site
+        tools which the course has switched on, and filtering on
+        `LTI_COURSEVISIBLE_PRECONFIGURED` leaves those tools out. To get the
+        tools shown in the activity chooser of a course, use
+        `\core_ltix\local\placement\placement_repository::get_tools_with_enabled_placement_in_course()`
+        instead.
       type: changed

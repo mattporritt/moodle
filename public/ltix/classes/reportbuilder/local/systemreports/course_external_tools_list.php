@@ -19,6 +19,7 @@ namespace core_ltix\reportbuilder\local\systemreports;
 use core\output\html_writer;
 use core_reportbuilder\local\helpers\database;
 use core_reportbuilder\local\report\column;
+use core_ltix\local\placement\placement_repository;
 use core_ltix\reportbuilder\local\entities\tool_types;
 use core_reportbuilder\system_report;
 
@@ -35,6 +36,9 @@ class course_external_tools_list extends system_report {
 
     /** @var int the usage count for the tool represented in a row, and set by row_callback(). */
     protected int $perrowtoolusage = 0;
+
+    /** @var \stdClass[]|null the tools shown in the activity chooser of the course, keyed by id. Loaded for the first row. */
+    protected ?array $activitychoosertools = null;
 
     /**
      * Initialise report, we need to set the main table, load our entities and set columns/filters
@@ -155,11 +159,11 @@ class course_external_tools_list extends system_report {
                 global $PAGE;
                 $courseid = $this->course->id;
                 // The option is held in the status of the activity placement in the course.
-                $coursevisible = \core_ltix\local\placement\placement_repository::is_placement_enabled_for_tool_in_course(
+                $this->activitychoosertools ??= placement_repository::get_tools_with_enabled_placement_in_course(
                     'mod_lti:activityplacement',
-                    $row->id,
                     $courseid
                 );
+                $coursevisible = isset($this->activitychoosertools[$row->id]);
 
                 $renderer = $PAGE->get_renderer('core_reportbuilder');
                 $attributes = [

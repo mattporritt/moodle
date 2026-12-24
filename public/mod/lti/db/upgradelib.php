@@ -86,9 +86,10 @@ function mod_lti_create_resource_links(): void {
 /**
  * Create the activity placement, its config and its course status for the existing tools.
  *
- * Every tool which courses can see gets a 'mod_lti:activityplacement' placement:
- * - default_usage is 'enabled' for tools shown in the activity chooser, and 'disabled' for preconfigured tools.
- * - supports_deep_linking and deep_linking_url come from the tool config.
+ * Every tool gets a 'mod_lti:activityplacement' placement:
+ * - default_usage is 'enabled' for tools shown in the activity chooser, and 'disabled' for other tools. A hidden tool stays
+ *   hidden whatever its placement says, but keeps its course overrides for when it is shown again.
+ * - supports_deep_linking and deep_linking_url come from the tool config. If a tool has several rows for one, the last is used.
  * - A course override becomes the status of the placement in that course. Main shows a tool in a course when any of its
  *   override rows says so, and a tool can have several, so the status is enabled when any of them does.
  *
@@ -104,11 +105,10 @@ function mod_lti_create_default_placements(): void {
               SELECT t.id, pt.id
                 FROM {lti_types} t
                 JOIN {lti_placement_type} pt ON pt.id = :placementtypeid
-               WHERE t.coursevisible <> :hidden
-                     AND NOT EXISTS (SELECT 1
-                                       FROM {lti_placement} p
-                                      WHERE p.toolid = t.id AND p.placementtypeid = pt.id)",
-        ['placementtypeid' => $placementtypeid, 'hidden' => \core_ltix\constants::LTI_COURSEVISIBLE_NO]
+               WHERE NOT EXISTS (SELECT 1
+                                   FROM {lti_placement} p
+                                  WHERE p.toolid = t.id AND p.placementtypeid = pt.id)",
+        ['placementtypeid' => $placementtypeid]
     );
 
     $missing = "NOT EXISTS (SELECT 1 FROM {lti_placement_config} pc WHERE pc.placementid = p.id AND pc.name = :existingname)";
@@ -134,7 +134,10 @@ function mod_lti_create_default_placements(): void {
                   SELECT p.id, '$name', tc.value
                     FROM {lti_placement} p
                     JOIN {lti_types_config} tc ON tc.typeid = p.toolid AND tc.name = :toolname
-                   WHERE p.placementtypeid = :placementtypeid AND $notempty AND $missing",
+                   WHERE p.placementtypeid = :placementtypeid AND $notempty AND $missing
+                         AND NOT EXISTS (SELECT 1
+                                           FROM {lti_types_config} later
+                                          WHERE later.typeid = tc.typeid AND later.name = tc.name AND later.id > tc.id)",
             ['toolname' => $toolname, 'placementtypeid' => $placementtypeid, 'existingname' => $name]
         );
     }
