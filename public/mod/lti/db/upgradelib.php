@@ -82,3 +82,78 @@ function mod_lti_create_resource_links(): void {
         $params
     );
 }
+
+/**
+ * Create the activity placement, its config and its course status for the existing tools.
+ *
+ * Every tool which courses can see gets a 'mod_lti:activityplacement' placement:
+ * - default_usage is 'enabled' for tools shown in the activity chooser, and 'disabled' for preconfigured tools.
+ * - supports_deep_linking and deep_linking_url come from the tool config.
+ * - A course override becomes the status of the placement in that course. Main shows a tool in a course when any of its
+ *   override rows says so, and a tool can have several, so the status is enabled when any of them does.
+ *
+ * Anything which already exists is left alone, so running this again creates nothing.
+ */
+function mod_lti_create_default_placements(): void {
+    global $DB;
+
+    $placementtypeid = $DB->get_field('lti_placement_type', 'id', ['type' => 'mod_lti:activityplacement'], MUST_EXIST);
+
+    $DB->execute(
+        "INSERT INTO {lti_placement} (toolid, placementtypeid)
+              SELECT t.id, pt.id
+                FROM {lti_types} t
+                JOIN {lti_placement_type} pt ON pt.id = :placementtypeid
+               WHERE t.coursevisible <> :hidden
+                     AND NOT EXISTS (SELECT 1
+                                       FROM {lti_placement} p
+                                      WHERE p.toolid = t.id AND p.placementtypeid = pt.id)",
+        ['placementtypeid' => $placementtypeid, 'hidden' => \core_ltix\constants::LTI_COURSEVISIBLE_NO]
+    );
+
+    $missing = "NOT EXISTS (SELECT 1 FROM {lti_placement_config} pc WHERE pc.placementid = p.id AND pc.name = :existingname)";
+
+    $DB->execute(
+        "INSERT INTO {lti_placement_config} (placementid, name, value)
+              SELECT p.id, 'default_usage', CASE WHEN t.coursevisible = :chooser THEN 'enabled' ELSE 'disabled' END
+                FROM {lti_placement} p
+                JOIN {lti_types} t ON t.id = p.toolid
+               WHERE p.placementtypeid = :placementtypeid AND $missing",
+        [
+            'chooser' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
+            'placementtypeid' => $placementtypeid,
+            'existingname' => 'default_usage',
+        ]
+    );
+
+    $notempty = $DB->sql_isnotempty('lti_types_config', 'tc.value', false, true);
+    $toolconfig = ['supports_deep_linking' => 'contentitem', 'deep_linking_url' => 'toolurl_ContentItemSelectionRequest'];
+    foreach ($toolconfig as $name => $toolname) {
+        $DB->execute(
+            "INSERT INTO {lti_placement_config} (placementid, name, value)
+                  SELECT p.id, '$name', tc.value
+                    FROM {lti_placement} p
+                    JOIN {lti_types_config} tc ON tc.typeid = p.toolid AND tc.name = :toolname
+                   WHERE p.placementtypeid = :placementtypeid AND $notempty AND $missing",
+            ['toolname' => $toolname, 'placementtypeid' => $placementtypeid, 'existingname' => $name]
+        );
+    }
+
+    $DB->execute(
+        "INSERT INTO {lti_placement_status} (placementid, contextid, status)
+              SELECT p.id, ctx.id, MAX(CASE WHEN cv.coursevisible = :chooser THEN 1 ELSE 0 END)
+                FROM {lti_placement} p
+                JOIN {lti_coursevisible} cv ON cv.typeid = p.toolid
+                JOIN {context} ctx ON ctx.instanceid = cv.courseid AND ctx.contextlevel = :contextlevel
+               WHERE p.placementtypeid = :placementtypeid
+                     AND NOT EXISTS (SELECT 1
+                                       FROM {lti_placement_status} ps
+                                      WHERE ps.placementid = p.id AND ps.contextid = ctx.id)
+            GROUP BY p.id, ctx.id",
+        [
+            'chooser' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
+            'contextlevel' => CONTEXT_COURSE,
+            'placementtypeid' => $placementtypeid,
+        ]
+    );
+}

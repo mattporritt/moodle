@@ -144,5 +144,16 @@ function xmldb_lti_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026121602, 'lti');
     }
 
+    if ($oldversion < 2026121603) {
+        require_once($CFG->dirroot . '/mod/lti/db/upgradelib.php');
+
+        // The placement type is not registered until after the plugin upgrade, but is needed here.
+        \core_ltix\local\placement\placements_manager::update_placement_types('mod_lti');
+        mod_lti_create_default_placements();
+
+        // Lti savepoint reached.
+        upgrade_mod_savepoint(true, 2026121603, 'lti');
+    }
+
     return true;
 }
