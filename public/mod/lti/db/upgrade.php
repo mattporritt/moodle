@@ -155,5 +155,26 @@ function xmldb_lti_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026121603, 'lti');
     }
 
+    if ($oldversion < 2026121604) {
+        // The activity placement now decides what the activity chooser lists, so those tools become preconfigured.
+        $DB->set_field(
+            'lti_types',
+            'coursevisible',
+            \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
+            ['coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER]
+        );
+        // The tool config holds a copy of the value.
+        $DB->set_field_select(
+            'lti_types_config',
+            'value',
+            \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
+            'name = :name AND ' . $DB->sql_compare_text('value') . ' = ' . $DB->sql_compare_text(':value'),
+            ['name' => 'coursevisible', 'value' => (string) \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER]
+        );
+
+        // Lti savepoint reached.
+        upgrade_mod_savepoint(true, 2026121604, 'lti');
+    }
+
     return true;
 }

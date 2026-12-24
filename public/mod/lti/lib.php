@@ -327,15 +327,14 @@ function lti_get_course_content_items(\core_course\local\entity\content_item $de
  * @return array the array of content items.
  */
 function mod_lti_get_all_content_items(\core_course\local\entity\content_item $defaultmodulecontentitem): array {
-    global $OUTPUT, $CFG;
-    require_once($CFG->dirroot . '/mod/lti/locallib.php'); // For access to constants.
+    global $OUTPUT;
 
     $types = [];
 
-    foreach (\core_ltix\helper::get_lti_types() as $ltitype) {
-        if ($ltitype->coursevisible != \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER) {
-            continue;
-        }
+    $tools = \core_ltix\local\placement\placement_repository::get_tools_with_default_enabled_placement(
+        'mod_lti:activityplacement'
+    );
+    foreach ($tools as $ltitype) {
         $type           = new stdClass();
         $type->id       = $ltitype->id;
         $type->modclass = MOD_CLASS_ACTIVITY;

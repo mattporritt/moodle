@@ -128,18 +128,6 @@ final class placement_repository_test extends \advanced_testcase {
                 'core_ltix:validplacement',
                 false,
             ],
-            'Tool is shown in the activity chooser' => [
-                [
-                    'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
-                    'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
-                ],
-                [
-                    'default_usage' => 'enabled',
-                    'course_usage_override' => null,
-                ],
-                'core_ltix:validplacement',
-                true,
-            ],
             'Tool is pending' => [
                 [
                     'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
@@ -348,13 +336,6 @@ final class placement_repository_test extends \advanced_testcase {
                 'placementdefault' => 'disabled',
                 'placementoverride' => placement_status::DISABLED,
                 'expectedcount' => 0,
-            ],
-            'Tool is shown in the activity chooser' => [
-                'toolcoursevisible' => constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
-                'toolstate' => constants::LTI_TOOL_STATE_CONFIGURED,
-                'placementdefault' => 'enabled',
-                'placementoverride' => null,
-                'expectedcount' => 1,
             ],
             'Tool is hidden' => [
                 'toolcoursevisible' => constants::LTI_COURSEVISIBLE_NO,

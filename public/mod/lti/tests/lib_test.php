@@ -578,6 +578,16 @@ final class lib_test extends \advanced_testcase {
         $course1toolrecord->id = $tool3id;
         $course2toolrecord->id = $tool4id;
 
+        // Give the tools their placements, as the upgrade does.
+        require_once($CFG->dirroot . '/mod/lti/db/upgradelib.php');
+        mod_lti_create_default_placements();
+        $DB->set_field(
+            'lti_types',
+            'coursevisible',
+            \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
+            ['coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER]
+        );
+
         $defaultmodulecontentitem = new \core_course\local\entity\content_item(
             '1',
             'default module content item',
