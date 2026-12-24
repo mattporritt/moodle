@@ -473,6 +473,88 @@ final class tool_backup_restore_test extends \advanced_testcase {
     }
 
     /**
+     * Test that a course backup keeps what the activity chooser of the course shows.
+     */
+    public function test_course_backup_keeps_activity_chooser(): void {
+        global $DB;
+        $course = $this->getDataGenerator()->create_course();
+        $context = \core\context\course::instance($course->id);
+        $shownid = $this->create_course_tool($course->id, 'Shown');
+        $hiddenid = $this->create_course_tool($course->id, 'Switched off');
+        $siteid = $this->create_site_tool();
+        $unusedid = $this->generator->create_tool_types([
+            'name' => 'Unused site tool',
+            'baseurl' => 'https://tool.example.com/unused',
+            'state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED,
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
+        ]);
+        // The site tools are preconfigured, so only the course's choice shows them.
+        foreach ([$siteid, $unusedid] as $typeid) {
+            \core_ltix\helper::update_type(
+                (object) ['id' => $typeid],
+                (object) ['lti_coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED]
+            );
+        }
+        $this->create_activity($course->id, 'Shown activity', $shownid);
+        $this->create_activity($course->id, 'Hidden activity', $hiddenid);
+        // Two activities use the site tool, which used to add an override row each.
+        $this->create_activity($course->id, 'Site A', $siteid);
+        $this->create_activity($course->id, 'Site B', $siteid);
+        \core_ltix\helper::override_type_showinactivitychooser($hiddenid, $course->id, $context, false);
+        \core_ltix\helper::override_type_showinactivitychooser($siteid, $course->id, $context, true);
+        \core_ltix\helper::override_type_showinactivitychooser($unusedid, $course->id, $context, true);
+
+        $backupid = $this->backup(\backup::TYPE_1COURSE, $course->id);
+        $newcourseid = $this->restore_into_new_course($backupid, $course->category);
+
+        $activities = $this->get_activities($newcourseid);
+        $shown = fn(int $id): bool => \core_ltix\helper::is_shown_in_activity_chooser($id, $newcourseid);
+        $this->assertTrue($shown($activities['Shown activity']->typeid));
+        $this->assertFalse($shown($activities['Hidden activity']->typeid));
+        $this->assertTrue($shown($siteid));
+        // The override of a site tool which no activity uses is only held by the placement status.
+        $this->assertTrue($shown($unusedid));
+        $this->assertSame(1, $DB->count_records('lti_coursevisible', ['typeid' => $siteid, 'courseid' => $newcourseid]));
+
+        // A restored course tool is stored as preconfigured, and shows again when switched on.
+        $newtoolid = $activities['Hidden activity']->typeid;
+        $this->assertNotEquals($hiddenid, $newtoolid);
+        $this->assertEquals(
+            \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
+            $DB->get_field('lti_types', 'coursevisible', ['id' => $newtoolid])
+        );
+        $newcontext = \core\context\course::instance($newcourseid);
+        \core_ltix\helper::override_type_showinactivitychooser($newtoolid, $newcourseid, $newcontext, true);
+        $this->assertTrue($shown($newtoolid));
+    }
+
+    /**
+     * Test that restoring a course tool gives its placement the deep linking config of the tool.
+     */
+    public function test_restored_course_tool_placement_config(): void {
+        $course = $this->getDataGenerator()->create_course();
+        $typeid = $this->generator->create_course_tool_types([
+            'name' => 'Deep linking tool',
+            'baseurl' => 'https://tool.example.com/deeplink',
+            'course' => $course->id,
+            'lti_contentitem' => 1,
+            'lti_toolurl_ContentItemSelectionRequest' => 'https://tool.example.com/select',
+        ]);
+        $this->create_activity($course->id, 'Deep linking', $typeid);
+
+        $backupid = $this->backup(\backup::TYPE_1COURSE, $course->id);
+        $newcourseid = $this->restore_into_new_course($backupid, $course->category);
+
+        $config = \core_ltix\local\placement\placement_repository::get_placement_config_by_placement_type(
+            $this->get_activities($newcourseid)['Deep linking']->typeid,
+            'mod_lti:activityplacement'
+        );
+        $this->assertSame('enabled', $config->default_usage);
+        $this->assertEquals(1, $config->supports_deep_linking);
+        $this->assertSame('https://tool.example.com/select', $config->deep_linking_url);
+    }
+
+    /**
      * Get the path of the XML file of the first activity of a module in an extracted backup.
      *
      * @param string $backupid The backup id.
