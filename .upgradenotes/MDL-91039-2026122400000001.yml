@@ -1,0 +1,12 @@
+issueNumber: MDL-91039
+notes:
+  core_ltix:
+    - message: >
+        The activity chooser now lists tools by their
+        `mod_lti:activityplacement` placement. Tools are no longer stored with
+        `coursevisible` set to `LTI_COURSEVISIBLE_ACTIVITYCHOOSER`: saving a
+        tool with that value enables its placement and stores it as
+        `LTI_COURSEVISIBLE_PRECONFIGURED`. Code which filters on the old value,
+        including through `get_lti_types_by_course()`, gets no tools for it. Use
+        `\core_ltix\local\placement\placement_repository` instead.
+      type: changed
