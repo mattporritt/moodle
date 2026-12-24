@@ -215,15 +215,13 @@ class tool_restore {
     /**
      * Restore the visibility of a tool in the course.
      *
-     * Every activity using the tool carries it. The course keeps one override, showing the tool if any of them does, and what
-     * the course has already chosen for the placement is not changed. A course backup also carries the placement statuses,
-     * which {@see self::restore_placement_status()} applies afterwards.
+     * Every activity using the tool carries it. It is only applied when the course has not already chosen whether to show the
+     * tool. A course backup also carries the placement statuses, which {@see self::restore_placement_status()} applies
+     * afterwards.
      *
      * @param array|\stdClass $data The lticoursevisible data from the backup.
      */
     public function process_course_visible(array|\stdClass $data): void {
-        global $DB;
-
         $data = (object) $data;
         $typeid = $this->step->get_new_parentid('ltitype');
         if (!$typeid) {
@@ -231,13 +229,6 @@ class tool_restore {
         }
         $courseid = $this->get_courseid();
         $shown = $data->coursevisible == constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER;
-
-        $params = ['typeid' => $typeid, 'courseid' => $courseid];
-        if (!$DB->record_exists('lti_coursevisible', $params)) {
-            $DB->insert_record('lti_coursevisible', $params + ['coursevisible' => $data->coursevisible]);
-        } else if ($shown) {
-            $DB->set_field('lti_coursevisible', 'coursevisible', $data->coursevisible, $params);
-        }
 
         $placementid = placement_repository::get_placement_id($typeid, 'mod_lti:activityplacement', true);
         $contextid = \core\context\course::instance($courseid)->id;
@@ -269,12 +260,19 @@ class tool_restore {
             return;
         }
 
+        $status = placement_status::from((int) $data->status);
+        if ($data->placementtype === 'mod_lti:activityplacement') {
+            // This also updates the course override, which would otherwise disagree with the status.
+            helper::set_activity_placement_status_in_course($typeid, $this->get_courseid(), $status === placement_status::ENABLED);
+            return;
+        }
+
         $placementid = placement_repository::get_placement_id($typeid, $data->placementtype, true);
         if ($placementid) {
             placement_repository::set_placement_status(
                 $placementid,
                 \core\context\course::instance($this->get_courseid())->id,
-                placement_status::from((int) $data->status)
+                $status
             );
         }
     }

@@ -1423,23 +1423,9 @@ class helper {
                         throw new \moodle_exception('You are not allowed to change this setting for this tool.');
                     }
                 }
-
             }
 
             self::set_activity_placement_status_in_course($tooltypeid, $courseid, $showinactivitychooser);
-
-            // Course backup of an activity reads the course override of a site tool from here, so keep it in step.
-            if ($sitetool) {
-                $params = ['typeid' => $tooltypeid, 'courseid' => $courseid];
-                $coursevisible = $showinactivitychooser
-                    ? \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER
-                    : \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED;
-                if ($DB->record_exists('lti_coursevisible', $params)) {
-                    $DB->set_field('lti_coursevisible', 'coursevisible', $coursevisible, $params);
-                } else {
-                    $DB->insert_record('lti_coursevisible', $params + ['coursevisible' => $coursevisible]);
-                }
-            }
             return true;
         }
         return false;
@@ -1602,6 +1588,8 @@ class helper {
     /**
      * Shows or hides a tool in the activity chooser of one course, through the status of its activity placement.
      *
+     * The course override of a site tool is kept in step, as the backup of an activity reads it.
+     *
      * Temporary bridge for the "Show in activity chooser" option, removed with the option in the placement UI slice.
      *
      * @param int $toolid The tool ID.
@@ -1610,6 +1598,8 @@ class helper {
      * @return void
      */
     public static function set_activity_placement_status_in_course(int $toolid, int $courseid, bool $show): void {
+        global $DB;
+
         $placementid = placement_repository::get_placement_id($toolid, 'mod_lti:activityplacement', true);
         if ($placementid) {
             placement_repository::set_placement_status(
@@ -1617,6 +1607,18 @@ class helper {
                 \core\context\course::instance($courseid)->id,
                 $show ? placement_status::ENABLED : placement_status::DISABLED
             );
+        }
+
+        if ($DB->record_exists('lti_types', ['id' => $toolid, 'course' => SITEID])) {
+            $params = ['typeid' => $toolid, 'courseid' => $courseid];
+            $coursevisible = $show
+                ? \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER
+                : \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED;
+            if ($DB->record_exists('lti_coursevisible', $params)) {
+                $DB->set_field('lti_coursevisible', 'coursevisible', $coursevisible, $params);
+            } else {
+                $DB->insert_record('lti_coursevisible', $params + ['coursevisible' => $coursevisible]);
+            }
         }
     }
 
