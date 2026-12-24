@@ -407,6 +407,7 @@ $string['accepted'] = 'Accepted';
 $string['activate'] = 'Activate';
 $string['add_ltiadv'] = 'Add LTI Advantage';
 $string['add_ltilegacy'] = 'Add Legacy LTI';
+$string['addtool'] = 'Add tool';
 $string['addtype'] = 'Add preconfigured tool';
 $string['autoaddtype'] = 'Add tool';
 $string['capabilities'] = 'Capabilities';
@@ -417,7 +418,17 @@ $string['clientidadmin_help'] = 'The client ID is a unique value used to identif
 $string['configured'] = 'Configured';
 $string['confirmtoolactivation'] = 'Are you sure you would like to activate this tool?';
 $string['contentitem_deeplinking_help'] = 'If ticked, the option \'Select content\' will be available when adding an external tool.';
+$string['courseexternaltooladd'] = 'Add new LTI External tool';
+$string['courseexternaltooladdsuccess'] = '{$a} added.';
+$string['courseexternaltooledit'] = 'Edit {$a}';
+$string['courseexternaltooleditsuccess'] = 'Changes saved.';
+$string['courseexternaltooliconalt'] = 'Icon for {$a}';
+$string['courseexternaltools'] = 'LTI External tools';
+$string['courseexternaltoolsinfo'] = 'LTI External tools are add-on apps you can integrate into your course, such as interactive content or assessments. Your students can access and use them without leaving your course.';
+$string['courseexternaltoolsnoeditpermissions'] = 'You don\'t have permission to edit this tool';
+$string['courseexternaltoolsnoviewpermissions'] = 'View course external tools';
 $string['courselink'] = 'Go to course';
+$string['coursetooldeleted'] = '{$a} deleted';
 $string['default_launch_container_help'] = 'The launch container affects the display of the tool when launched from the course. Some launch containers provide more screen
 real estate to the tool, and others provide a more integrated feel with the Moodle environment.
 
@@ -429,6 +440,10 @@ real estate to the tool, and others provide a more integrated feel with the Mood
         Depending on the browser, it will open in a new tab or a popup window.
         It is possible that browsers will prevent the new window from opening.';
 $string['delete_confirmation'] = 'Are you sure you want to delete this preconfigured tool?';
+$string['deletecoursetool'] = 'Delete {$a}';
+$string['deletecoursetoolconfirm'] = 'This will delete {$a} from the available LTI tools in your course.';
+$string['deletecoursetoolwithusageconfirm'] = '{$a} is currently being used in at least one activity in your course. If you delete this tool, the activities that use it will no longer work.<br><br>Are you sure you want to delete {$a}?';
+$string['dontshowinactivitychooser'] = 'Don\'t show in activity chooser';
 $string['dynreg_update_btn_new'] = 'Register as a new external tool';
 $string['dynreg_update_btn_update'] = 'Update';
 $string['dynreg_update_name'] = 'Tool name';
@@ -440,6 +455,7 @@ $string['dynreg_update_version'] = 'LTI version';
 $string['dynreg_update_warn_dupdomain'] = 'It is not recommended to have multiple external tools under the same domain.';
 $string['enterkeyandsecret'] = 'Enter your consumer key and shared secret';
 $string['enterkeyandsecret_help'] = 'If you were given a consumer key and/or shared secret, input them here';
+$string['entitycourseexternaltools'] = 'LTI External tools';
 $string['errorbadurl'] = 'URL is not a valid tool URL or cartridge.';
 $string['external_tool_types'] = 'Preconfigured tools';
 $string['failedtocreatetooltype'] = 'Failed to create new tool. Please check the URL and try again.';
@@ -452,6 +468,16 @@ If using this option, confirm that this Moodle site and the tool provider suppor
 $string['initiatelogin_help'] = 'The tool URL to which requests for initiating a login are to be sent.  This URL is required before a message can be successfully sent to the tool.';
 $string['keytype_help'] = 'The authentication method used to validate the tool.';
 $string['lti_administration'] = 'Edit preconfigured tool';
+$string['lti_launch_error'] = 'An error occurred when launching the external tool:';
+$string['lti_launch_error_tool_request'] = '<p>
+To submit a request for an administrator to complete the tool configuration, click <a href="{$a->admin_request_url}" target="_top">here</a>.
+</p>';
+$string['lti_launch_error_unsigned_help'] = '<p>This error may be a result of a missing consumer key and shared secret for the tool provider.</p>
+<p>If you have a consumer key and shared secret, you may enter it when editing the external tool instance (make sure advanced options are visible).</p>
+<p>Alternatively, you may <a href="{$a->course_tool_editor}">create a course level tool provider configuration</a>.</p>';
+$string['lti_tool_request_added'] = 'Tool configuration request successfully submitted. You may need to contact an administrator to complete the tool configuration.';
+$string['lti_tool_request_existing'] = 'A tool configuration for the tool domain has already been submitted.';
+$string['lti_tool_request_nourl'] = 'A tool configuration cannot be requested because this activity does not specify a tool URL.';
 $string['ltiversion_help'] = 'The version of LTI being used for signing messages and service requests: LTI 1.0/1.1 and LTI 2.0 use the OAuth 1.0A security profile; LTI 1.3.0 uses JWTs.';
 $string['main_admin'] = 'General help';
 $string['main_admin_help'] = 'External tools allow Moodle users to interact with learning resources hosted remotely. Through a special launch protocol, the remote tool has access to general information about the launching user. For example, the institution name, course ID, user ID, and other information such as the user\'s name or email address.
@@ -475,6 +501,7 @@ $string['no_tp_cancelled'] = 'There are no cancelled external tool registrations
 $string['no_tp_configured'] = 'There are no unregistered external tool registrations configured.';
 $string['no_tp_pending'] = 'There are no pending external tool registrations.';
 $string['no_tp_rejected'] = 'There are no rejected external tool registrations.';
+$string['nocourseexternaltoolsnotice'] = 'There are no LTI External tools yet.';
 $string['noprofileservice'] = 'Profile service not found';
 $string['organizationid_default_help'] = 'The default value to use for Organisation ID. Site ID identifies this installation of Moodle.';
 $string['organizationidguid_help'] = 'A unique identifier for this Moodle instance passed to the tool as the Platform Instance GUID.
@@ -506,6 +533,7 @@ tool providers. It may be an automated process, or it may require a dialogue wit
 Tools which do not require secure communication from Moodle and do not provide additional services (such as grade reporting)
 may not require a resource key.';
 $string['restricttocategory_help'] = 'To restrict use of this tool to courses within a category, select the category or categories from the list.';
+$string['return_to_course'] = 'Click <a href="{$a->link}" target="_top">here</a> to return to the course.';
 $string['services_help'] = 'Select those services which you wish to offer to the tool provider.  More than one service can be selected.';
 $string['share_email_admin_help'] = 'Specify whether the e-mail address of the user launching the tool will be shared with the tool provider.
 The tool provider may need launcher\'s e-mail addresses to distinguish users with the same name in the UI, or send e-mails
@@ -516,7 +544,9 @@ $string['show_in_course_lti1'] = 'Tool configuration usage';
 $string['show_in_course_lti1_help'] = 'This tool may be shown in the activity chooser for a teacher to select to add to a course. Alternatively, it may be shown in the preconfigured tool drop-down menu when adding an external tool to a course. A further option is for the tool configuration to only be used if the exact tool URL is entered when adding an external tool to a course.';
 $string['show_in_course_lti2'] = 'Tool configuration usage';
 $string['show_in_course_lti2_help'] = 'This tool can be shown in the activity chooser for a teacher to select to add to a course or in the preconfigured tool drop-down menu when adding an external tool to a course.';
+$string['showinactivitychooser'] = 'Show in activity chooser';
 $string['successfullycreatedtooltype'] = 'Successfully created new tool!';
+$string['successfullyfetchedtoolconfigurationfromcontent'] = 'Successfully fetched tool configuration from the selected content.';
 $string['tooldescription_help'] = 'The description of the tool that will be displayed to teachers in the activity list.
 
 This should describe what the tool is for and what it does and any additional information the teacher may need to know.';
@@ -576,3 +606,4 @@ If two different tool configurations are for the same domain, the most specific 
 You can also insert a cartridge URL if you have one and the details for the tool will be automatically filled.';
 $string['toolurlplaceholder'] = 'Tool URL...';
 $string['typename_help'] = 'The tool name is used to identify the tool provider within Moodle. The name entered will be visible to teachers when adding external tools within courses.';
+$string['usage'] = 'Usage count';
