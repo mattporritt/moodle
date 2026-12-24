@@ -1,0 +1,7 @@
+issueNumber: MDL-91039
+notes:
+  mod_lti:
+    - message: >
+        Final deprecation of `lti_get_lti_types_by_course()`, deprecated since
+        4.3. Use `\mod_lti\local\types_helper::get_lti_types_by_course()`.
+      type: removed

@@ -963,17 +963,15 @@ function lti_filter_tool_types(array $tools, $state) {
  * Returns all lti types visible in this course
  *
  * @deprecated since Moodle 4.3
- * @param int $courseid The id of the course to retieve types for
- * @param array $coursevisible options for 'coursevisible' field,
- *        default [LTI_COURSEVISIBLE_PRECONFIGURED, LTI_COURSEVISIBLE_ACTIVITYCHOOSER]
- * @return stdClass[] All the lti types visible in the given course
  */
+#[\core\attribute\deprecated(
+    replacement: '\mod_lti\local\types_helper::get_lti_types_by_course()',
+    since: '4.3',
+    mdl: 'MDL-91039',
+    final: true,
+)]
 function lti_get_lti_types_by_course($courseid, $coursevisible = null) {
-    debugging(__FUNCTION__ . '() is deprecated. Please use \mod_lti\local\types_helper::get_lti_types_by_course() instead.',
-        DEBUG_DEVELOPER);
-
-    global $USER;
-    return \mod_lti\local\types_helper::get_lti_types_by_course($courseid, $USER->id, $coursevisible ?? []);
+    \core\deprecation::emit_deprecation(__FUNCTION__);
 }
 
 /**
