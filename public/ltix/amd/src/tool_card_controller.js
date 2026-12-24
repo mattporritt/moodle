@@ -26,8 +26,8 @@
  */
  define(['jquery', 'core/ajax', 'core/notification', 'core/templates', 'core/modal',
         'core_ltix/tool_type', 'core_ltix/events', 'core_ltix/keys',
-        'core/str'],
-        function($, ajax, notification, templates, Modal, toolType, ltiEvents, KEYS, str) {
+        'core/str', 'core/pending'],
+        function($, ajax, notification, templates, Modal, toolType, ltiEvents, KEYS, str, Pending) {
 
     var SELECTORS = {
         DELETE_BUTTON: '.delete',
@@ -254,6 +254,12 @@
             ])
             .done(function(strs) {
                     notification.confirm(strs[0], strs[1], strs[2], strs[3], function() {
+                            // Behat has to wait until the card is removed, or the delete fails.
+                            var pendingPromise = new Pending('core_ltix/tool_card_controller:delete');
+                            promise.always(function() {
+                                pendingPromise.resolve();
+                            });
+
                             toolType.delete(typeId)
                                 .done(function() {
                                         stopLoading(element);

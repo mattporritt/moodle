@@ -31,6 +31,17 @@ Feature: Configure tool types
     And I should not see "Example tool"
 
   @javascript
+  Scenario: Delete an external tool registration from the manage tools page
+    Given the following "mod_lti > tool proxies" exist:
+      | lti_registrationname |
+      | Example registration |
+    And I reload the page
+    And I should see "Example registration"
+    When I click on ".tool-card .delete" "css_element"
+    And I click on "Delete" "button" in the "Delete" "dialogue"
+    Then I should not see "Example registration"
+
+  @javascript
   Scenario: Try to add a non-existent cartridge
     When I set the field "url" to local url "/ltix/tests/fixtures/nonexistent.xml"
     And I press "Add Legacy LTI"
