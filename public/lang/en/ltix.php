@@ -80,6 +80,7 @@ real estate to the tool, and others provide a more integrated feel with the Mood
 $string['delegate'] = 'Delegate to teacher';
 $string['delegate_tool'] = 'As specified in Deep Linking definition or Delegate to teacher';
 $string['delete'] = 'Delete';
+$string['delete_confirmation'] = 'Are you sure you want to delete this preconfigured tool?';
 $string['duplicateregurl'] = 'This registration URL is already in use';
 $string['dynreg_update_btn_new'] = 'Register as a new external tool';
 $string['dynreg_update_btn_update'] = 'Update';

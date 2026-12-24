@@ -22,6 +22,15 @@ Feature: Configure tool types
     Then I should see "Example tool"
 
   @javascript
+  Scenario: Delete a tool type from the manage tools page
+    Given I visit the LTI manage tools page with the cartridge URL "/ltix/tests/fixtures/ims_cartridge_basic_lti_link.xml"
+    And I should see "Example tool"
+    When I click on ".tool-card .delete" "css_element"
+    Then I should see "Are you sure you want to delete this preconfigured tool?" in the "Delete" "dialogue"
+    And I click on "Delete" "button" in the "Delete" "dialogue"
+    And I should not see "Example tool"
+
+  @javascript
   Scenario: Try to add a non-existent cartridge
     When I set the field "url" to local url "/ltix/tests/fixtures/nonexistent.xml"
     And I press "Add Legacy LTI"
