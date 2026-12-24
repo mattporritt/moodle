@@ -25,6 +25,8 @@
  */
 namespace mod_lti;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+
 defined('MOODLE_INTERNAL') || die();
 
 /**
@@ -36,6 +38,8 @@ defined('MOODLE_INTERNAL') || die();
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @since      Moodle 3.0
  */
+#[CoversClass(\mod_lti\local\activity_resource_link::class)]
+#[CoversClass(\mod_lti\local\hook_callbacks::class)]
 final class lib_test extends \advanced_testcase {
 
     /**
@@ -50,8 +54,6 @@ final class lib_test extends \advanced_testcase {
 
     /**
      * Test that adding, updating and deleting an activity creates, updates and deletes its resource link.
-     *
-     * @covers \mod_lti\local\activity_resource_link
      */
     public function test_resource_link_follows_activity(): void {
         global $DB;
@@ -91,8 +93,6 @@ final class lib_test extends \advanced_testcase {
 
     /**
      * Test that deleting a course deletes the resource links of its activities.
-     *
-     * @covers \mod_lti\local\activity_resource_link
      */
     public function test_resource_link_deleted_with_course(): void {
         global $DB;
@@ -112,8 +112,6 @@ final class lib_test extends \advanced_testcase {
 
     /**
      * Test that a missing resource link does not break update or delete, and that update recreates it.
-     *
-     * @covers \mod_lti\local\activity_resource_link
      */
     public function test_resource_link_missing(): void {
         global $DB;
@@ -137,9 +135,6 @@ final class lib_test extends \advanced_testcase {
 
     /**
      * Test that the link is gradable only when the activity accepts grades, and that renaming keeps the title in step.
-     *
-     * @covers \mod_lti\local\activity_resource_link
-     * @covers \mod_lti\local\hook_callbacks
      */
     public function test_resource_link_gradable_and_rename(): void {
         $this->resetAfterTest();
@@ -167,8 +162,6 @@ final class lib_test extends \advanced_testcase {
 
     /**
      * Test that a null typeid is stored as 0 and a long name is shortened to fit the link title.
-     *
-     * @covers \mod_lti\local\activity_resource_link
      */
     public function test_resource_link_typeid_and_title(): void {
         global $DB;

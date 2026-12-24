@@ -18,6 +18,7 @@ namespace mod_lti;
 
 use core\context\module;
 use mod_lti\local\activity_resource_link;
+use PHPUnit\Framework\Attributes\CoversMethod;
 
 /**
  * Tests that restored and duplicated activities get a resource link.
@@ -25,8 +26,8 @@ use mod_lti\local\activity_resource_link;
  * @package    mod_lti
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers     \restore_lti_activity_task::after_restore
  */
+#[CoversMethod(\restore_lti_activity_task::class, 'after_restore')]
 final class restore_resource_link_test extends \advanced_testcase {
     /**
      * Test that duplicating an activity gives the copy its own link.

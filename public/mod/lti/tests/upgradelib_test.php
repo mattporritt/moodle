@@ -16,14 +16,16 @@
 
 namespace mod_lti;
 
+use PHPUnit\Framework\Attributes\CoversFunction;
+
 /**
  * Tests for the mod_lti upgrade helpers.
  *
  * @package    mod_lti
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers     ::mod_lti_create_resource_links
  */
+#[CoversFunction('mod_lti_create_resource_links')]
 final class upgradelib_test extends \advanced_testcase {
     /**
      * Test that every activity gets one link, and that running the step again changes nothing.

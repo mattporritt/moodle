@@ -16,14 +16,16 @@
 
 namespace mod_lti;
 
+use PHPUnit\Framework\Attributes\CoversFunction;
+
 /**
  * Tests for the mod_lti uninstall hook.
  *
  * @package    mod_lti
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers     ::xmldb_lti_uninstall
  */
+#[CoversFunction('xmldb_lti_uninstall')]
 final class uninstall_test extends \advanced_testcase {
     /**
      * Test that uninstalling removes the links of mod_lti activities and keeps links owned by other components.
