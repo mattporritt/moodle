@@ -42,6 +42,7 @@ click_to_continue,mod_lti
 configured,mod_lti
 confirmtoolactivation,mod_lti
 courselink,mod_lti
+delete_confirmation,mod_lti
 dynreg_update_btn_new,mod_lti
 dynreg_update_btn_update,mod_lti
 dynreg_update_name,mod_lti
