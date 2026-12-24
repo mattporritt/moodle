@@ -16,8 +16,12 @@
 
 namespace core_ltix\local\backup;
 
+use core_ltix\constants;
+use core_ltix\helper;
 use core_ltix\local\lticore\models\resource_link;
 use core_ltix\local\ltiopenid\registration_helper;
+use core_ltix\local\placement\placement_repository;
+use core_ltix\local\placement\placement_status;
 use restore_path_element;
 use restore_structure_step;
 
@@ -129,7 +133,15 @@ class tool_restore {
                 // Need to rebuild clientid to ensure uniqueness.
                 $data->clientid = registration_helper::get()->new_clientid();
             }
+            // The activity chooser option is held in the activity placement, which the new tool needs.
+            $shown = ($data->coursevisible ?? null) == constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER;
+            if ($shown) {
+                $data->coursevisible = constants::LTI_COURSEVISIBLE_PRECONFIGURED;
+            }
             $typeid = $DB->insert_record('lti_types', $data);
+            if (($data->coursevisible ?? null) == constants::LTI_COURSEVISIBLE_PRECONFIGURED) {
+                helper::set_shown_in_activity_chooser($typeid, $shown);
+            }
             $this->newtype = true;
             $this->step->set_mapping('ltitype', $oldid, $typeid);
         }
@@ -152,7 +164,11 @@ class tool_restore {
             if ($data->name == 'servicesalt') {
                 $data->value = uniqid('', true);
             }
+            if ($data->name == 'coursevisible' && $data->value == constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER) {
+                $data->value = constants::LTI_COURSEVISIBLE_PRECONFIGURED;
+            }
             $DB->insert_record('lti_types_config', $data);
+            $this->add_deep_linking_placement_config($data->typeid, $data->name, $data->value);
         }
     }
 
@@ -199,17 +215,67 @@ class tool_restore {
     /**
      * Restore the visibility of a tool in the course.
      *
+     * Every activity using the tool carries it. The course keeps one override, showing the tool if any of them does, and what
+     * the course has already chosen for the placement is not changed. A course backup also carries the placement statuses,
+     * which {@see self::restore_placement_status()} applies afterwards.
+     *
      * @param array|\stdClass $data The lticoursevisible data from the backup.
      */
     public function process_course_visible(array|\stdClass $data): void {
         global $DB;
 
         $data = (object) $data;
-        $data->typeid = $this->step->get_new_parentid('ltitype');
-        $data->courseid = $this->get_courseid();
+        $typeid = $this->step->get_new_parentid('ltitype');
+        if (!$typeid) {
+            return;
+        }
+        $courseid = $this->get_courseid();
+        $shown = $data->coursevisible == constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER;
 
-        if ($data->typeid) {
-            $DB->insert_record('lti_coursevisible', $data);
+        $params = ['typeid' => $typeid, 'courseid' => $courseid];
+        if (!$DB->record_exists('lti_coursevisible', $params)) {
+            $DB->insert_record('lti_coursevisible', $params + ['coursevisible' => $data->coursevisible]);
+        } else if ($shown) {
+            $DB->set_field('lti_coursevisible', 'coursevisible', $data->coursevisible, $params);
+        }
+
+        $placementid = placement_repository::get_placement_id($typeid, 'mod_lti:activityplacement', true);
+        $contextid = \core\context\course::instance($courseid)->id;
+        if ($placementid && placement_repository::get_placement_status($placementid, $contextid) === null) {
+            helper::set_activity_placement_status_in_course($typeid, $courseid, $shown);
+        }
+    }
+
+    /**
+     * Restore the status a placement had in the course.
+     *
+     * Call this after the activities are restored, as that is when course tools are created. The status is skipped when its
+     * tool was not restored: a course tool which no activity uses, or a site tool in a backup from another site.
+     *
+     * @param array|\stdClass $data The ltiplacementstatus data from the backup.
+     */
+    public function restore_placement_status(array|\stdClass $data): void {
+        global $DB;
+
+        $data = (object) $data;
+        $typeid = $this->step->get_mappingid('ltitype', $data->toolid);
+        if (
+            !$typeid && $this->step->get_task()->is_samesite()
+            && $DB->record_exists('lti_types', ['id' => $data->toolid, 'course' => SITEID])
+        ) {
+            $typeid = $data->toolid;
+        }
+        if (!$typeid) {
+            return;
+        }
+
+        $placementid = placement_repository::get_placement_id($typeid, $data->placementtype, true);
+        if ($placementid) {
+            placement_repository::set_placement_status(
+                $placementid,
+                \core\context\course::instance($this->get_courseid())->id,
+                placement_status::from((int) $data->status)
+            );
         }
     }
 
@@ -263,6 +329,28 @@ class tool_restore {
         $this->step->set_mapping(self::RESOURCE_LINK_MAPPING, $data->id, $link->get('id'));
 
         return $link;
+    }
+
+    /**
+     * Add the deep linking config of a restored course tool to its activity placement, as the upgrade does for existing tools.
+     *
+     * @param int $typeid The id of the tool.
+     * @param string $name The name of the tool config value.
+     * @param string|null $value The tool config value.
+     */
+    private function add_deep_linking_placement_config(int $typeid, string $name, ?string $value): void {
+        $names = ['contentitem' => 'supports_deep_linking', 'toolurl_ContentItemSelectionRequest' => 'deep_linking_url'];
+        if (!isset($names[$name]) || (string) $value === '') {
+            return;
+        }
+        $placementid = placement_repository::get_placement_id($typeid, 'mod_lti:activityplacement');
+        if ($placementid) {
+            placement_repository::insert_or_update_placement_config((object) [
+                'placementid' => $placementid,
+                'name' => $names[$name],
+                'value' => $value,
+            ]);
+        }
     }
 
     /**

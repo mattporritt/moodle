@@ -1952,6 +1952,9 @@ class restore_course_structure_step extends restore_structure_step {
     /** @var array|null Fields provided in the CSV that should not be overwritten from the template course. */
     protected $skiptemplatefields = [];
 
+    /** @var array The LTI placement statuses of the course, restored after its activities. */
+    protected array $ltiplacementstatuses = [];
+
     /**
      * Step constructor.
      * @param string $name Step's name.
@@ -1992,6 +1995,8 @@ class restore_course_structure_step extends restore_structure_step {
             $paths[] = new restore_path_element('course_format_option', '/course/courseformatoptions/courseformatoption');
         }
         $paths[] = new restore_path_element('allowed_module', '/course/allowed_modules/module');
+
+        $paths[] = new restore_path_element('ltiplacementstatus', '/course/ltiplacementstatuses/ltiplacementstatus');
 
         // Custom fields.
         if ($this->get_setting_value('customfield')) {
@@ -2241,6 +2246,25 @@ class restore_course_structure_step extends restore_structure_step {
         // course_allowed_modules table.
         if ($this->legacyrestrictmodules) {
             $this->legacyallowedmodules[$data->modulename] = 1;
+        }
+    }
+
+    /**
+     * Collect a LTI placement status. It is restored once the tools it belongs to are.
+     *
+     * @param array $data The ltiplacementstatus data from the backup.
+     */
+    public function process_ltiplacementstatus($data): void {
+        $this->ltiplacementstatuses[] = $data;
+    }
+
+    /**
+     * Restore the LTI placement statuses, now that the activities have restored their tools.
+     */
+    protected function after_restore() {
+        $toolrestore = new \core_ltix\local\backup\tool_restore($this);
+        foreach ($this->ltiplacementstatuses as $status) {
+            $toolrestore->restore_placement_status($status);
         }
     }
 

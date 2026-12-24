@@ -16,6 +16,8 @@
 
 namespace core_ltix\local\backup;
 
+use core_ltix\constants;
+use core_ltix\helper;
 use backup;
 use backup_helper;
 use backup_nested_element;
@@ -168,8 +170,41 @@ class tool_backup {
         ]);
         $parent->add_child($lticoursevisible);
 
-        $record = $typeid ? $DB->get_record('lti_coursevisible', ['typeid' => $typeid, 'courseid' => $courseid]) : false;
-        $lticoursevisible->set_source_array($record ? [$record] : []);
+        // A tool can have several rows for a course. It is shown if any says so, so back up the highest value.
+        $records = $typeid ? $DB->get_records(
+            'lti_coursevisible',
+            ['typeid' => $typeid, 'courseid' => $courseid],
+            'coursevisible DESC, id ASC',
+            '*',
+            0,
+            1
+        ) : [];
+        $lticoursevisible->set_source_array(array_values($records));
+    }
+
+    /**
+     * Add the placement statuses set in a course under the course element.
+     *
+     * Adds an ltiplacementstatuses element as a child of $course. Only the statuses of site tools and of the course's own tools
+     * are included.
+     *
+     * @param backup_nested_element $course The course element of the course structure step.
+     */
+    public static function add_placement_status_structure(backup_nested_element $course): void {
+        $statuses = new backup_nested_element('ltiplacementstatuses');
+        $status = new backup_nested_element('ltiplacementstatus', ['id'], ['toolid', 'placementtype', 'status']);
+        $course->add_child($statuses);
+        $statuses->add_child($status);
+
+        $status->set_source_sql(
+            "SELECT ps.id, p.toolid, pt.type AS placementtype, ps.status
+               FROM {lti_placement_status} ps
+               JOIN {lti_placement} p ON p.id = ps.placementid
+               JOIN {lti_placement_type} pt ON pt.id = p.placementtypeid
+               JOIN {lti_types} t ON t.id = p.toolid
+              WHERE ps.contextid = ? AND (t.course = ? OR t.course = ?)",
+            [backup::VAR_CONTEXTID, backup::VAR_COURSEID, backup_helper::is_sqlparam(SITEID)]
+        );
     }
 
     /**
@@ -239,6 +274,11 @@ class tool_backup {
                     $record->$key = null;
                 }
             }
+        }
+
+        if ($record->course != SITEID && helper::is_shown_in_activity_chooser($record->id, $record->course)) {
+            // The value a course tool had before placements, which restore and older sites use to show the tool.
+            $record->coursevisible = constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER;
         }
 
         return $record;

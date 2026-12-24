@@ -602,6 +602,9 @@ class backup_course_structure_step extends backup_structure_step {
         $course->add_child($courseformatoptions);
         $courseformatoptions->add_child($courseformatoption);
 
+        // The statuses of LTI placements which have been set in the course.
+        \core_ltix\local\backup\tool_backup::add_placement_status_structure($course);
+
         // Set the sources
 
         $courserec = $DB->get_record('course', array('id' => $this->task->get_courseid()));
