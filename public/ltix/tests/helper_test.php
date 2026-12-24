@@ -1809,4 +1809,92 @@ final class helper_test extends lti_testcase {
         }
         $this->assertEquals(0, $DB->count_records('lti_tool_settings'));
     }
+
+    /**
+     * Test that the "Show in activity chooser" option is held in the placement of a site tool.
+     */
+    public function test_activity_chooser_option_site_tool(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $context = \core\context\course::instance($course->id);
+        $shown = fn(int $id): bool => \core_ltix\local\placement\placement_repository::is_placement_enabled_for_tool_in_course(
+            'mod_lti:activityplacement',
+            $id,
+            $course->id
+        );
+
+        $typeid = helper::add_type(
+            (object) ['state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED],
+            (object) [
+                'lti_typename' => 'Tool',
+                'lti_toolurl' => 'https://example.com',
+                'lti_coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
+            ]
+        );
+        $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED, helper::get_type($typeid)->coursevisible);
+        $this->assertEquals(
+            \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
+            helper::get_type_type_config($typeid)->lti_coursevisible
+        );
+        $this->assertTrue($shown($typeid));
+
+        $save = fn(int $coursevisible) => helper::update_type(
+            (object) ['id' => $typeid],
+            (object) ['lti_coursevisible' => $coursevisible]
+        );
+        $save(\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED);
+        $this->assertFalse($shown($typeid));
+        $this->assertEquals(
+            \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
+            helper::get_type_type_config($typeid)->lti_coursevisible
+        );
+
+        // A course which switched the tool on keeps it, as main does.
+        helper::override_type_showinactivitychooser($typeid, $course->id, $context, true);
+        $this->assertTrue($shown($typeid));
+
+        // Hiding the tool removes it everywhere, and showing it again brings the course's choice back.
+        $save(\core_ltix\constants::LTI_COURSEVISIBLE_NO);
+        $this->assertFalse($shown($typeid));
+        $save(\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED);
+        $this->assertTrue($shown($typeid));
+
+        // Duplicate override rows, as restore used to leave them, are all updated.
+        $override = ['typeid' => $typeid, 'courseid' => $course->id];
+        $chooser = ['coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER];
+        $DB->insert_record('lti_coursevisible', $override + $chooser);
+        helper::override_type_showinactivitychooser($typeid, $course->id, $context, false);
+        $this->assertFalse($shown($typeid));
+        $this->assertSame(2, $DB->count_records(
+            'lti_coursevisible',
+            $override + ['coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED]
+        ));
+    }
+
+    /**
+     * Test that saving a course tool shows it in its course again, as saving did when the option was stored on the tool.
+     */
+    public function test_activity_chooser_option_course_tool(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $context = \core\context\course::instance($course->id);
+        $typeid = $this->getDataGenerator()->get_plugin_generator('core_ltix')->create_course_tool_types([
+            'name' => 'Course tool',
+            'baseurl' => 'https://example.com',
+            'course' => $course->id,
+        ]);
+        $this->assertTrue(helper::is_shown_in_activity_chooser($typeid, $course->id));
+
+        helper::override_type_showinactivitychooser($typeid, $course->id, $context, false);
+        $this->assertFalse(helper::is_shown_in_activity_chooser($typeid, $course->id));
+
+        helper::update_type(
+            (object) ['id' => $typeid],
+            (object) ['lti_coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER]
+        );
+        $this->assertTrue(helper::is_shown_in_activity_chooser($typeid, $course->id));
+    }
 }

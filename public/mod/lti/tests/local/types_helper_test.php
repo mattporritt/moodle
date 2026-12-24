@@ -123,33 +123,19 @@ final class types_helper_test extends lti_testcase {
         sort($actual);
         $this->assertEquals($expected, $actual);
 
-        // Request for only those tools configured to show in the activity chooser for the teacher.
-        $coursetooltypes = types_helper::get_lti_types_by_course(
-            $course->id,
-            $teacher->id,
-            [\core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER]
-        );
-        $this->assertCount(2, $coursetooltypes);
-        $expected = [
-            'http://example.com/tool/3',
-            'http://example.com/tool/4',
-        ];
-        sort($expected);
-        $actual = array_column($coursetooltypes, 'baseurl');
-        sort($actual);
-        $this->assertEquals($expected, $actual);
-
-        // Request for only those tools configured to show as a preconfigured tool for the teacher.
+        // Every tool which courses can see is stored as preconfigured, whether or not the activity chooser shows it.
         $coursetooltypes = types_helper::get_lti_types_by_course(
             $course->id,
             $teacher->id,
             [\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED]
         );
-        $this->assertCount(1, $coursetooltypes);
         $expected = [
             'http://example.com/tool/2',
+            'http://example.com/tool/3',
+            'http://example.com/tool/4',
         ];
         $actual = array_column($coursetooltypes, 'baseurl');
+        sort($actual);
         $this->assertEquals($expected, $actual);
 
         // Request for teacher2 in course2 (course category 2).

@@ -66,17 +66,15 @@ final class toggle_showinactivitychooser_test extends lti_testcase {
         $result = external_api::clean_returnvalue(toggle_showinactivitychooser::execute_returns(), $result);
         $this->assertTrue($result);
 
-        $sql = "SELECT lt.coursevisible coursevisible
-                  FROM {lti_types} lt
-                 WHERE lt.id = ?";
-        $actual = $DB->get_record_sql($sql, [$typeid]);
-        $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED, $actual->coursevisible);
+        $this->assertFalse(\core_ltix\helper::is_shown_in_activity_chooser($typeid, $course->id));
+        // The switch changes the course's placement status only.
+        $coursevisible = $DB->get_field('lti_types', 'coursevisible', ['id' => $typeid]);
+        $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED, $coursevisible);
 
         $result = toggle_showinactivitychooser::execute($typeid, $course->id, true);
         $result = external_api::clean_returnvalue(toggle_showinactivitychooser::execute_returns(), $result);
         $this->assertTrue($result);
-        $actual = $DB->get_record_sql($sql, [$typeid]);
-        $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER, $actual->coursevisible);
+        $this->assertTrue(\core_ltix\helper::is_shown_in_activity_chooser($typeid, $course->id));
     }
 
     /**
@@ -108,7 +106,7 @@ final class toggle_showinactivitychooser_test extends lti_testcase {
                  WHERE lt.id = ?
                    AND lc.courseid = ?";
         $actual = $DB->get_record_sql($sql, [$type->id, $course->id]);
-        $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER, $actual->coursevisible1);
+        $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED, $actual->coursevisible1);
         $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED, $actual->coursevisible2);
 
         $result = toggle_showinactivitychooser::execute($type->id, $course->id, true);
@@ -116,7 +114,7 @@ final class toggle_showinactivitychooser_test extends lti_testcase {
         $this->assertTrue($result);
 
         $actual = $DB->get_record_sql($sql, [$type->id, $course->id]);
-        $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER, $actual->coursevisible1);
+        $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED, $actual->coursevisible1);
         $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER, $actual->coursevisible2);
     }
 
@@ -163,7 +161,7 @@ final class toggle_showinactivitychooser_test extends lti_testcase {
                  WHERE lt.id = ?
                    AND lc.courseid = ?";
         $actual = $DB->get_record_sql($sql, [$tool1id, $course->id]);
-        $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER, $actual->coursevisible1);
+        $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED, $actual->coursevisible1);
         $this->assertEquals(\core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED, $actual->coursevisible2);
 
         // Teacher in course 1, category 1 is NOT allowed to toggle the coursevisible for the tool in category 2.

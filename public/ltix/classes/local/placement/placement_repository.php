@@ -86,15 +86,6 @@ class placement_repository {
         $coursecontext = \core\context\course::instance($courseid);
         $coursecategory = $DB->get_field('course', 'category', ['id' => $courseid]);
 
-        // Until MDL-91039 migrates them to 'preconfigured', tools shown in the activity chooser are available too.
-        [$visiblesql, $visibleparams] = $DB->get_in_or_equal(
-            [
-                \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
-                \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER,
-            ],
-            SQL_PARAMS_NAMED
-        );
-
         $sql = <<<EOF
             FROM {lti_types} t
             JOIN {lti_placement} p ON t.id = p.toolid
@@ -105,7 +96,7 @@ class placement_repository {
             WHERE t.state = :active
                 AND t.course IN (:courseid, :siteid)
                 AND (tc.id IS NULL OR tc.categoryid = :categoryid)
-                AND t.coursevisible $visiblesql
+                AND t.coursevisible = :coursevisible
                 AND (
                     ps.status = :placementenabledstatus
                     OR (ps.status IS NULL AND pc.value = :placementconfigvalue)
@@ -122,7 +113,8 @@ class placement_repository {
             'placementenabledstatus' => placement_status::ENABLED->value,
             'placementconfigname' => 'default_usage',
             'placementconfigvalue' => 'enabled',
-        ] + $visibleparams;
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
+        ];
 
         return [$sql, $params];
     }
@@ -353,5 +345,119 @@ class placement_repository {
         global $DB;
 
         $DB->delete_records('lti_placement_status', ['contextid' => $contextid]);
+    }
+
+    /**
+     * Get the tools which have a placement of the given type enabled by default, whatever any course says.
+     *
+     * @param string $placementtype the placement type string.
+     * @return array the tool records, keyed by id.
+     * @throws coding_exception if the placement type is invalid.
+     * @throws \dml_exception
+     */
+    public static function get_tools_with_default_enabled_placement(string $placementtype): array {
+        global $DB;
+
+        if (!placements_manager::is_valid_placement_type($placementtype)) {
+            throw new coding_exception("Invalid placement type.");
+        }
+
+        $sql = "SELECT t.*
+                  FROM {lti_types} t
+                  JOIN {lti_placement} p ON p.toolid = t.id
+                  JOIN {lti_placement_type} pt ON pt.id = p.placementtypeid
+                  JOIN {lti_placement_config} pc ON pc.placementid = p.id AND pc.name = :configname
+                 WHERE pt.type = :placementtype AND pc.value = :configvalue AND t.coursevisible = :coursevisible
+              ORDER BY t.state DESC, t.timemodified DESC";
+
+        return $DB->get_records_sql($sql, [
+            'placementtype' => $placementtype,
+            'configname' => 'default_usage',
+            'configvalue' => 'enabled',
+            'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
+        ]);
+    }
+
+    /**
+     * Get the id of a tool's placement of the given type, optionally creating the placement.
+     *
+     * A created placement is disabled by default.
+     *
+     * @param int $toolid the tool id.
+     * @param string $placementtype the placement type string.
+     * @param bool $create whether to create the placement when the tool has none.
+     * @return int|null the placement id, or null if there is none or the placement type is not registered.
+     * @throws \dml_exception
+     */
+    public static function get_placement_id(int $toolid, string $placementtype, bool $create = false): ?int {
+        global $DB;
+
+        $placementtypeid = $DB->get_field('lti_placement_type', 'id', ['type' => $placementtype]);
+        if (!$placementtypeid) {
+            return null;
+        }
+
+        $params = ['toolid' => $toolid, 'placementtypeid' => $placementtypeid];
+        $placementid = $DB->get_field('lti_placement', 'id', $params);
+        if (!$placementid && $create) {
+            $placementid = $DB->insert_record('lti_placement', $params);
+            self::insert_or_update_placement_config((object) [
+                'placementid' => $placementid,
+                'name' => 'default_usage',
+                'value' => 'disabled',
+            ]);
+        }
+
+        return $placementid ?: null;
+    }
+
+    /**
+     * Get the status a placement has been given in a context.
+     *
+     * @param int $placementid the placement id.
+     * @param int $contextid the context id.
+     * @return placement_status|null the status, or null if the context has none and the placement's default applies.
+     * @throws \dml_exception
+     */
+    public static function get_placement_status(int $placementid, int $contextid): ?placement_status {
+        global $DB;
+
+        $status = $DB->get_field('lti_placement_status', 'status', ['placementid' => $placementid, 'contextid' => $contextid]);
+
+        return $status === false ? null : placement_status::from((int) $status);
+    }
+
+    /**
+     * Set the status of a placement in a context.
+     *
+     * @param int $placementid the placement id.
+     * @param int $contextid the context id.
+     * @param placement_status $status the status.
+     * @return void
+     * @throws \dml_exception
+     */
+    public static function set_placement_status(int $placementid, int $contextid, placement_status $status): void {
+        global $DB;
+
+        $params = ['placementid' => $placementid, 'contextid' => $contextid];
+        if ($id = $DB->get_field('lti_placement_status', 'id', $params)) {
+            $DB->set_field('lti_placement_status', 'status', $status->value, ['id' => $id]);
+        } else {
+            $DB->insert_record('lti_placement_status', $params + ['status' => $status->value]);
+        }
+    }
+
+    /**
+     * Remove the status of a placement in a context, so that the placement's default applies there.
+     *
+     * @param int $placementid the placement id.
+     * @param int $contextid the context id.
+     * @return void
+     * @throws \dml_exception
+     */
+    public static function delete_placement_status(int $placementid, int $contextid): void {
+        global $DB;
+
+        $DB->delete_records('lti_placement_status', ['placementid' => $placementid, 'contextid' => $contextid]);
     }
 }

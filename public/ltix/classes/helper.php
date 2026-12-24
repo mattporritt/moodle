@@ -22,6 +22,7 @@ defined('MOODLE_INTERNAL') || die();
 use core_ltix\local\legacy_plugin_helper;
 use core_ltix\local\ltiopenid\registration_helper;
 use core_ltix\local\placement\placement_repository;
+use core_ltix\local\placement\placement_status;
 use core_component;
 use core_text;
 use core_useragent;
@@ -1409,18 +1410,8 @@ class helper {
 
         $ltitype = self::get_type($tooltypeid);
         if ($ltitype && ($ltitype->coursevisible != \core_ltix\constants::LTI_COURSEVISIBLE_NO)) {
-            $coursevisible = $showinactivitychooser
-                ? \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER
-                : \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED;
-            $ltitype->coursevisible = $coursevisible;
-
-            $config = new \stdClass();
-            $config->lti_coursevisible = $coursevisible;
-
-            if (intval($ltitype->course) != intval(get_site()->id)) {
-                // It is course tool - just update it.
-                self::update_type($ltitype, $config);
-            } else {
+            $sitetool = intval($ltitype->course) == intval(get_site()->id);
+            if ($sitetool) {
                 $coursecategory = $DB->get_field('course', 'category', ['id' => $courseid]);
                 $sql = "SELECT COUNT(*) AS count
                       FROM {lti_types_categories} tc
@@ -1433,17 +1424,20 @@ class helper {
                     }
                 }
 
-                // This is site tool, but we would like to have course level setting for it.
-                $lticoursevisible = $DB->get_record('lti_coursevisible', ['typeid' => $tooltypeid, 'courseid' => $courseid]);
-                if (!$lticoursevisible) {
-                    $lticoursevisible = new \stdClass();
-                    $lticoursevisible->typeid = $tooltypeid;
-                    $lticoursevisible->courseid = $courseid;
-                    $lticoursevisible->coursevisible = $coursevisible;
-                    $DB->insert_record('lti_coursevisible', $lticoursevisible);
+            }
+
+            self::set_activity_placement_status_in_course($tooltypeid, $courseid, $showinactivitychooser);
+
+            // Course backup of an activity reads the course override of a site tool from here, so keep it in step.
+            if ($sitetool) {
+                $params = ['typeid' => $tooltypeid, 'courseid' => $courseid];
+                $coursevisible = $showinactivitychooser
+                    ? \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER
+                    : \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED;
+                if ($DB->record_exists('lti_coursevisible', $params)) {
+                    $DB->set_field('lti_coursevisible', 'coursevisible', $coursevisible, $params);
                 } else {
-                    $lticoursevisible->coursevisible = $coursevisible;
-                    $DB->update_record('lti_coursevisible', $lticoursevisible);
+                    $DB->insert_record('lti_coursevisible', $params + ['coursevisible' => $coursevisible]);
                 }
             }
             return true;
@@ -1560,11 +1554,99 @@ class helper {
     }
 
     /**
+     * Whether a tool is shown in the activity chooser, by default or in a course.
+     *
+     * Temporary bridge for the "Show in activity chooser" option, removed with the option in the placement UI slice.
+     *
+     * @param int $toolid The tool ID.
+     * @param int|null $courseid The course, or null for the default.
+     * @return bool Whether the activity placement of the tool is enabled.
+     */
+    public static function is_shown_in_activity_chooser(int $toolid, ?int $courseid = null): bool {
+        $placementid = placement_repository::get_placement_id($toolid, 'mod_lti:activityplacement');
+        if (!$placementid) {
+            return false;
+        }
+        // A tool can outlive its course, which then has no status.
+        $context = $courseid ? \core\context\course::instance($courseid, IGNORE_MISSING) : false;
+        if ($context) {
+            $status = placement_repository::get_placement_status($placementid, $context->id);
+            if ($status !== null) {
+                return $status === placement_status::ENABLED;
+            }
+        }
+        $config = placement_repository::get_placement_config_by_placement_type($toolid, 'mod_lti:activityplacement');
+        return ($config->default_usage ?? null) === 'enabled';
+    }
+
+    /**
+     * Shows or hides a tool in the activity chooser by default, creating its activity placement if it has none.
+     *
+     * Temporary bridge for the "Show in activity chooser" option, removed with the option in the placement UI slice.
+     *
+     * @param int $toolid The tool ID.
+     * @param bool $show Whether the tool is shown in the activity chooser.
+     * @return void
+     */
+    public static function set_shown_in_activity_chooser(int $toolid, bool $show): void {
+        $placementid = placement_repository::get_placement_id($toolid, 'mod_lti:activityplacement', true);
+        if ($placementid) {
+            placement_repository::insert_or_update_placement_config((object) [
+                'placementid' => $placementid,
+                'name' => 'default_usage',
+                'value' => $show ? 'enabled' : 'disabled',
+            ]);
+        }
+    }
+
+    /**
+     * Shows or hides a tool in the activity chooser of one course, through the status of its activity placement.
+     *
+     * Temporary bridge for the "Show in activity chooser" option, removed with the option in the placement UI slice.
+     *
+     * @param int $toolid The tool ID.
+     * @param int $courseid The course ID.
+     * @param bool $show Whether the tool is shown in the activity chooser of the course.
+     * @return void
+     */
+    public static function set_activity_placement_status_in_course(int $toolid, int $courseid, bool $show): void {
+        $placementid = placement_repository::get_placement_id($toolid, 'mod_lti:activityplacement', true);
+        if ($placementid) {
+            placement_repository::set_placement_status(
+                $placementid,
+                \core\context\course::instance($courseid)->id,
+                $show ? placement_status::ENABLED : placement_status::DISABLED
+            );
+        }
+    }
+
+    /**
+     * Reads the "Show in activity chooser" option that a caller is saving with a tool.
+     *
+     * @param object $config The tool configuration being saved.
+     * @param object|null $type The tool type being saved, whose coursevisible is also read when given.
+     * @return bool|null True to show the tool in the activity chooser, false to only preconfigure it, null when the caller is
+     *                   not setting either.
+     */
+    private static function get_requested_activity_chooser_option(object $config, ?object $type = null): ?bool {
+        $coursevisible = $config->lti_coursevisible ?? $type->coursevisible ?? null;
+        if ($coursevisible === null) {
+            return null;
+        }
+        return match ((int) $coursevisible) {
+            \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER => true,
+            \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED => false,
+            default => null,
+        };
+    }
+
+    /**
      * Update type.
      */
     public static function update_type($type, $config) {
         global $DB, $CFG;
 
+        $showinactivitychooser = self::get_requested_activity_chooser_option($config);
         self::prepare_type_for_save($type, $config);
 
         if (self::request_is_using_ssl() && !empty($type->secureicon)) {
@@ -1602,6 +1684,18 @@ class helper {
             $DB->delete_records('lti_types_categories', ['typeid' => $type->id]);
             if (isset($config->lti_coursecategories) && !empty($config->lti_coursecategories)) {
                 self::type_add_categories($type->id, $config->lti_coursecategories);
+            }
+            if ($showinactivitychooser !== null) {
+                self::set_shown_in_activity_chooser($type->id, $showinactivitychooser);
+                $courseid = (int) $DB->get_field('lti_types', 'course', ['id' => $type->id]);
+                if ($showinactivitychooser && $courseid != SITEID) {
+                    // Saving a course tool shows it in its course again, even if it was switched off there.
+                    $placementid = placement_repository::get_placement_id($type->id, 'mod_lti:activityplacement');
+                    if ($placementid) {
+                        $contextid = \core\context\course::instance($courseid)->id;
+                        placement_repository::delete_placement_status($placementid, $contextid);
+                    }
+                }
             }
             require_once($CFG->libdir . '/modinfolib.php');
             if ($clearcache) {
@@ -1656,8 +1750,15 @@ class helper {
         } else if (empty($type->clientid)) {
             $type->clientid = null;
         }
+        // The activity chooser option is held in the activity placement, so a tool is only ever stored as preconfigured.
         if (isset($config->lti_coursevisible)) {
+            if ($config->lti_coursevisible == \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER) {
+                $config->lti_coursevisible = \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED;
+            }
             $type->coursevisible = $config->lti_coursevisible;
+        }
+        if (($type->coursevisible ?? null) == \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER) {
+            $type->coursevisible = \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED;
         }
 
         if (isset($config->lti_icon)) {
@@ -1735,6 +1836,7 @@ class helper {
     public static function add_type($type, $config) {
         global $USER, $SITE, $DB;
 
+        $showinactivitychooser = self::get_requested_activity_chooser_option($config, $type);
         self::prepare_type_for_save($type, $config);
 
         if (!isset($type->state)) {
@@ -1785,6 +1887,9 @@ class helper {
             }
             if (isset($config->lti_coursecategories) && !empty($config->lti_coursecategories)) {
                 self::type_add_categories($id, $config->lti_coursecategories);
+            }
+            if ($showinactivitychooser !== null) {
+                self::set_shown_in_activity_chooser($id, $showinactivitychooser);
             }
         }
 
@@ -1939,6 +2044,12 @@ class helper {
 
         if (isset($config['coursevisible'])) {
             $type->lti_coursevisible = $config['coursevisible'];
+            if (
+                $config['coursevisible'] == \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED
+                && self::is_shown_in_activity_chooser($id)
+            ) {
+                $type->lti_coursevisible = \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER;
+            }
         }
 
         if (isset($config['contentitem'])) {

@@ -1003,10 +1003,13 @@ function lti_get_types_for_add_instance() {
 function lti_get_configured_types($courseid, $sectionreturn = 0) {
     global $OUTPUT, $USER;
     $types = [];
-    $preconfiguredtypes = \mod_lti\local\types_helper::get_lti_types_by_course(
-        $courseid,
-        $USER->id,
-        [\core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER]
+    if (!has_capability('mod/lti:addpreconfiguredinstance', \core\context\course::instance($courseid), $USER->id)) {
+        return [];
+    }
+
+    $preconfiguredtypes = \core_ltix\local\placement\placement_repository::get_tools_with_enabled_placement_in_course(
+        'mod_lti:activityplacement',
+        $courseid
     );
 
     foreach ($preconfiguredtypes as $ltitype) {
