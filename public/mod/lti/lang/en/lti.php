@@ -196,6 +196,7 @@ $string['errorinvaliddata'] = 'Invalid data: {$a}';
 $string['errorinvalidmediatype'] = 'Invalid media type: {$a}';
 $string['errorinvalidresponseformat'] = 'Invalid Content-Item response format.';
 $string['errormisconfig'] = 'Misconfigured tool. Please ask your Moodle administrator to fix the configuration of the tool.';
+$string['errornocachedkeysetfound'] = 'No cached keyset was found for this tool.';
 $string['errortooltypenotfound'] = 'LTI tool type not found.';
 $string['existing_window'] = 'Existing window';
 $string['extensions'] = 'LTI extension services';
