@@ -20,6 +20,7 @@ use core\context\module;
 use core_courseformat\formatactions;
 use mod_lti\local\activity_resource_link;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests that restored and duplicated activities get a resource link.
@@ -263,6 +264,29 @@ final class restore_resource_link_test extends \advanced_testcase {
     }
 
     /**
+     * Test that every activity of one LTI 2 tool keeps its own link settings, not only the first one restored.
+     */
+    public function test_restore_course_with_two_activities_of_a_proxy_tool(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$one, $proxyid] = $this->create_activity_with_tool_settings();
+        $typeid = $DB->get_field('lti', 'typeid', ['id' => $one->id]);
+        $two = $this->getDataGenerator()->create_module('lti', ['course' => $one->course, 'typeid' => $typeid]);
+        $twolinkid = activity_resource_link::get($two->cmid)->get('id');
+        \core_ltix\helper::set_tool_settings(['key' => 'two'], $proxyid, $one->course, $twolinkid);
+
+        $newcourseid = $this->restore_into_new_course($one->course);
+
+        $settings = [];
+        foreach ($DB->get_records('lti', ['course' => $newcourseid]) as $restored) {
+            $link = activity_resource_link::get(get_coursemodule_from_instance('lti', $restored->id)->id);
+            $settings[] = \core_ltix\helper::get_tool_settings($proxyid, $newcourseid, $link->get('id'));
+        }
+        $this->assertEqualsCanonicalizing([['key' => 'link'], ['key' => 'two']], $settings);
+    }
+
+    /**
      * Test that tool settings are not restored from a backup made before 6.0, which has no resource link.
      */
     public function test_restore_without_a_link_ignores_tool_settings(): void {
@@ -305,5 +329,158 @@ final class restore_resource_link_test extends \advanced_testcase {
         // The restored activity has a link, and only the original settings exist.
         $this->assertSame(2, $DB->count_records('lti_resource_link'));
         $this->assertSame(2, $DB->count_records('lti_tool_settings'));
+    }
+
+    /**
+     * Create an activity of an LTI 1.3 tool, with link and course tool settings.
+     *
+     * The activity also has settings left by another tool it used before, which are not those of its link any more.
+     *
+     * @param bool $sitetool Whether the tool is a site tool rather than a tool of the course.
+     * @return array The activity and the id of the tool.
+     */
+    private function create_lti13_activity_with_tool_settings(bool $sitetool): array {
+        $course = $this->getDataGenerator()->create_course();
+        $typeid = $this->getDataGenerator()->get_plugin_generator('mod_lti')->create_tool_types([
+            'name' => 'LTI 1.3 tool',
+            'baseurl' => 'https://example.com/tool',
+            'ltiversion' => \core_ltix\constants::LTI_VERSION_1P3,
+            'course' => $sitetool ? SITEID : $course->id,
+        ]);
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $typeid]);
+        $linkid = activity_resource_link::get($lti->cmid)->get('id');
+        \core_ltix\helper::set_tool_settings(['colour' => 'green'], -$typeid, $course->id, $linkid);
+        \core_ltix\helper::set_tool_settings(['colour' => 'old'], -($typeid + 1000), $course->id, $linkid);
+        \core_ltix\helper::set_tool_settings(['size' => 'big'], -$typeid, $course->id);
+
+        return [$lti, $typeid];
+    }
+
+    /**
+     * Back up a course and restore it into a new course.
+     *
+     * @param int $courseid The id of the course to back up.
+     * @param callable|null $beforerestore Called between the backup and the restore.
+     * @return int The id of the new course.
+     */
+    private function restore_into_new_course(int $courseid, ?callable $beforerestore = null): int {
+        global $CFG, $USER;
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+
+        $bc = new \backup_controller(
+            \backup::TYPE_1COURSE,
+            $courseid,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            $USER->id
+        );
+        $bc->execute_plan();
+        $backupid = $bc->get_backupid();
+        $file = $bc->get_results()['backup_destination'];
+        $file->extract_to_pathname(get_file_packer('application/vnd.moodle.backup'), "{$CFG->tempdir}/backup/{$backupid}");
+        $bc->destroy();
+
+        if ($beforerestore) {
+            $beforerestore();
+        }
+
+        $newcourseid = \restore_dbops::create_new_course('Restored', 'restored', get_course($courseid)->category);
+        $rc = new \restore_controller(
+            $backupid,
+            $newcourseid,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            $USER->id,
+            \backup::TARGET_NEW_COURSE
+        );
+        $this->assertTrue($rc->execute_precheck());
+        $rc->execute_plan();
+        $rc->destroy();
+
+        return $newcourseid;
+    }
+
+    /**
+     * Data provider for the kinds of LTI 1.3 tool.
+     *
+     * @return array
+     */
+    public static function lti13_tool_provider(): array {
+        return [
+            'Course tool' => [false],
+            'Site tool' => [true],
+        ];
+    }
+
+    /**
+     * Test that the copy of an LTI 1.3 activity gets the tool settings of the link on its own link.
+     *
+     * @param bool $sitetool Whether the tool is a site tool.
+     */
+    #[DataProvider('lti13_tool_provider')]
+    public function test_duplicate_lti13_activity_with_tool_settings(bool $sitetool): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$lti, $typeid] = $this->create_lti13_activity_with_tool_settings($sitetool);
+
+        $newcm = formatactions::cm($lti->course)->duplicate(cmid: $lti->cmid);
+
+        $newlink = activity_resource_link::get($newcm->id);
+        $this->assertEquals($typeid, $newlink->get('typeid'));
+        $this->assertSame(
+            ['colour' => 'green'],
+            \core_ltix\helper::get_tool_settings(-$typeid, $lti->course, $newlink->get('id'))
+        );
+        // Only the setting of the current tool is copied, and the course setting is not duplicated.
+        $this->assertSame(1, $DB->count_records('lti_tool_settings', ['resourcelinkid' => $newlink->get('id')]));
+        $this->assertSame(4, $DB->count_records('lti_tool_settings'));
+    }
+
+    /**
+     * Test that restoring into a new course keeps the link settings of an LTI 1.3 activity, on the restored tool.
+     *
+     * @param bool $sitetool Whether the tool is a site tool.
+     */
+    #[DataProvider('lti13_tool_provider')]
+    public function test_restore_lti13_activity_with_tool_settings(bool $sitetool): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$lti, $typeid] = $this->create_lti13_activity_with_tool_settings($sitetool);
+
+        $newcourseid = $this->restore_into_new_course($lti->course);
+
+        $restored = $DB->get_record('lti', ['course' => $newcourseid], '*', MUST_EXIST);
+        $link = activity_resource_link::get(get_coursemodule_from_instance('lti', $restored->id)->id);
+        $newtypeid = (int) $link->get('typeid');
+        // A site tool is matched, and a course tool is created again in the new course.
+        $this->assertSame($sitetool, $newtypeid === $typeid);
+        $settings = $DB->get_records('lti_tool_settings', ['resourcelinkid' => $link->get('id')]);
+        $this->assertCount(1, $settings);
+        $setting = reset($settings);
+        $this->assertEquals($newtypeid, $setting->typeid);
+        $this->assertNull($setting->toolproxyid);
+        $this->assertEquals($newcourseid, $setting->course);
+        $this->assertSame(['colour' => 'green'], \core_ltix\helper::get_tool_settings(-$newtypeid, $newcourseid, $link->get('id')));
+    }
+
+    /**
+     * Test that link settings are not restored when the tool of the link is not restored.
+     */
+    public function test_restore_without_the_tool_ignores_link_settings(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$lti, $typeid] = $this->create_lti13_activity_with_tool_settings(true);
+
+        $newcourseid = $this->restore_into_new_course($lti->course, fn() => \core_ltix\helper::delete_type($typeid));
+
+        $restored = $DB->get_record('lti', ['course' => $newcourseid], '*', MUST_EXIST);
+        $link = activity_resource_link::get(get_coursemodule_from_instance('lti', $restored->id)->id);
+        $this->assertEquals(0, $link->get('typeid'));
+        $this->assertFalse($DB->record_exists('lti_tool_settings', ['resourcelinkid' => $link->get('id')]));
     }
 }

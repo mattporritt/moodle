@@ -198,6 +198,14 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
     }
 
     /**
+     * Process the restore of a tool setting of the resource link of the activity
+     * @param mixed $data The data from backup XML file
+     */
+    protected function process_ltilinksetting($data) {
+        $this->toolrestore->process_link_setting($data);
+    }
+
+    /**
      * Process a submission restore
      * @param mixed $data The data from backup XML file
      */

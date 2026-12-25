@@ -36,6 +36,7 @@ require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
  *
  * - The activity uses a course tool: the tool, its config (the key and secret encrypted), and for an LTI 2 tool its tool
  *   proxy reference and the tool settings of this activity.
+ * - The tool is not an LTI 2 tool: the tool settings of this activity go with its resource link, for course and site tools.
  * - The activity uses a site tool: only the fields needed to match the tool on restore (id, course, name, toolproxyid).
  *   Site tool config is never backed up, because backups are not a safe place for it.
  * - The activity uses no tool (the tool details are entered on the activity): no tool element.
@@ -194,6 +195,9 @@ class tool_backup {
      * Adds an ltiresourcelink element as a child of $parent. The item and context ids and the services salt are not
      * backed up as restore sets them from the restored item.
      *
+     * The tool settings that the tool of the link stored for it are added under the link. These are the settings of
+     * tools with no tool proxy, such as LTI 1.3 tools. {@see self::add_tool_structure()} adds those of LTI 2 tools.
+     *
      * @param backup_nested_element $parent The element to add the resource link under.
      * @param string $component The component that owns the resource link.
      * @param string $itemtype The type of the resource link within the component.
@@ -218,13 +222,27 @@ class tool_backup {
             'customparams',
             'icon',
         ]);
+        $ltilinksettings = new backup_nested_element('ltilinksettings');
+        $ltilinksetting = new backup_nested_element('ltilinksetting', ['id'], ['settings', 'timecreated', 'timemodified']);
+
         $parent->add_child($resourcelink);
+        $resourcelink->add_child($ltilinksettings);
+        $ltilinksettings->add_child($ltilinksetting);
 
         $resourcelink->set_source_sql(
             "SELECT id, typeid, component, itemtype, url, title, text, textformat, gradable, launchcontainer, customparams, icon
                FROM {lti_resource_link}
               WHERE component = ? AND itemtype = ? AND itemid = ?",
             [backup_helper::is_sqlparam($component), backup_helper::is_sqlparam($itemtype), $itemid]
+        );
+
+        // Only the settings of the tool the link uses now. Restore gives them the id of the restored tool.
+        $ltilinksetting->set_source_sql(
+            "SELECT s.id, s.settings, s.timecreated, s.timemodified
+               FROM {lti_tool_settings} s
+               JOIN {lti_resource_link} rl ON rl.id = s.resourcelinkid AND rl.typeid = s.typeid
+              WHERE rl.id = ? AND s.course = ?",
+            [backup::VAR_PARENTID, backup::VAR_COURSEID]
         );
     }
 

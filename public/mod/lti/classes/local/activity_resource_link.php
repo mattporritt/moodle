@@ -113,7 +113,7 @@ class activity_resource_link {
     }
 
     /**
-     * Delete the resource link of an activity, and with it the submissions, if it has a link.
+     * Delete the resource link of an activity, and with it the submissions and tool settings, if it has a link.
      *
      * @param int $cmid The course module id.
      */
