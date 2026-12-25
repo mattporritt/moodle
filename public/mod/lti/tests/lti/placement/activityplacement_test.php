@@ -18,6 +18,7 @@ namespace mod_lti;
 
 use core_ltix\local\placement\deeplinking_placement_handler;
 use core_ltix\local\placement\placements_manager;
+use mod_lti\lti\placement\contentitemformatter\form\content_item_to_form_formatter;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -58,5 +59,16 @@ final class activityplacement_test extends \advanced_testcase {
         $this->setUser($this->getDataGenerator()->create_and_enrol($course, 'teacher'));
         $this->expectException(\core\exception\required_capability_exception::class);
         $handler->content_item_selection_capabilities($context);
+    }
+
+    /**
+     * The activity placement turns content items into activity form data.
+     *
+     * @return void
+     */
+    public function test_get_content_item_data_formatter(): void {
+        $handler = placements_manager::get_instance()->get_deeplinking_placement_instance('mod_lti:activityplacement');
+
+        $this->assertInstanceOf(content_item_to_form_formatter::class, $handler::get_content_item_data_formatter());
     }
 }
