@@ -85,6 +85,9 @@ if (!$selection || $selection->toolid !== $id || $selection->contextid !== $cont
 }
 content_item_selection::require_access($context, $selection->placementtype);
 
+// Content can be returned once. The cross-site repost above is done by now, so this is the only request that gets here.
+$selection->finish();
+
 $returndata = null;
 if (empty($errormsg) && !empty($items)) {
     try {
@@ -103,7 +106,9 @@ if (empty($errormsg) && !empty($items)) {
 echo $OUTPUT->header();
 
 // Call JS module to redirect the user to the course page or close the dialogue on error/cancel.
-$PAGE->requires->js_call_amd('core_ltix/contentitem_return', 'init', [$returndata]);
+// The module reads the data from the page, as several items are too large for the arguments of js_call_amd().
+echo html_writer::div('', '', ['data-region' => 'contentitem-return', 'data-returndata' => json_encode($returndata)]);
+$PAGE->requires->js_call_amd('core_ltix/contentitem_return', 'init');
 
 echo $OUTPUT->footer();
 

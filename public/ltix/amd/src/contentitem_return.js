@@ -23,11 +23,19 @@
  */
 
 /**
+ * Get the returned data from the page. It is not an argument of the module, as it can be too large for one.
+ *
+ * @returns {Object|null} The returned data, or null if the selection was cancelled or failed.
+ */
+const getReturnData = () => JSON.parse(document.querySelector('[data-region="contentitem-return"]').dataset.returndata);
+
+/**
  * Pass the returned data to the page that started the selection.
  *
- * @param {Object|null} returnData The returned data, or null if the selection was cancelled or failed.
+ * @param {Object|null} returnData The returned data, or null if the selection was cancelled or failed. Read from the page if
+ *     not given.
  */
-export const init = (returnData) => {
+export const init = (returnData = getReturnData()) => {
     // The page is normally in the iframe of the selection modal, and parent is the window itself when it is not.
     const opener = window.parent;
     if (opener.contentItem) {

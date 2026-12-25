@@ -113,6 +113,7 @@ $string['enterkeyandsecret'] = 'Enter your consumer key and shared secret';
 $string['enterkeyandsecret_help'] = 'If you were given a consumer key and/or shared secret, input them here';
 $string['entitycourseexternaltools'] = 'LTI External tools';
 $string['errorbadurl'] = 'URL is not a valid tool URL or cartridge.';
+$string['errordeeplinkingnotsupported'] = 'Deep linking is not turned on for this tool.';
 $string['errorincorrectconsumerkey'] = 'Consumer key is incorrect.';
 $string['errorinvaliddata'] = 'Invalid data: {$a}';
 $string['errorinvalidresponseformat'] = 'Invalid Content-Item response format.';

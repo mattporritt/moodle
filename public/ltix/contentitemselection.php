@@ -36,6 +36,7 @@ $text = optional_param('text', '', PARAM_RAW);
 [$context, $course, $cm] = get_context_info_array($contextid);
 require_login($course, true, $cm);
 content_item_selection::require_access($context, $placementtype);
+content_item_selection::require_deep_linking($id, $placementtype);
 
 $selection = content_item_selection::start($id, $context, $placementtype);
 

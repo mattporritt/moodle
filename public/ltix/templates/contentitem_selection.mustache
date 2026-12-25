@@ -51,7 +51,7 @@
         <p id="tool-loading-failed" class="hidden">{{#str}} register_warning, core_ltix {{/str}}</p>
     </div>
     <div class="contentitem-page">
-        <iframe id="contentitem-page-iframe" name="contentitem-page-iframe" class="hidden" tabindex="0" {{#localNetworkAccess}}allow="local-network-access {{.}}"{{/localNetworkAccess}}>
+        <iframe id="contentitem-page-iframe" name="contentitem-page-iframe" title="{{#cleanstr}} selectcontent, core_ltix {{/cleanstr}}" class="hidden" tabindex="0" {{#localNetworkAccess}}allow="local-network-access {{.}}"{{/localNetworkAccess}}>
         </iframe>
         <form target="contentitem-page-iframe" action="{{url}}" id="contentitem-request-form" method="post">
             <input type="hidden" name="id" value="{{postData.toolid}}" />

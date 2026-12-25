@@ -9,4 +9,7 @@ notes:
         `\core_ltix\local\placement\deeplinking_placement_handler` can override
         `content_item_selection_capabilities()` to require capabilities in
         addition to `moodle/course:manageactivities`.
+
+        A selection can only be started when the `supports_deep_linking` setting
+        of the tool's placement is on.
       type: improved
