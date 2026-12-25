@@ -26,8 +26,8 @@
 namespace ltixservice_memberships\local\resources;
 
 use core_ltix\local\ltiservice\resource_base;
+use core_ltix\local\ltiservice\service_helper;
 use ltixservice_memberships\local\service\memberships;
-use core_availability\info_module;
 
 /**
  * A resource implementing Link Memberships.
@@ -74,33 +74,23 @@ class linkmemberships extends resource_base {
             $limitfrom = 0;
         }
 
-        if (empty($linkid)) {
+        // Tools know the link of an activity by the activity id.
+        try {
+            $link = ctype_digit($linkid) ? service_helper::get_resource_link_by_activity((int) $linkid) : null;
+        } catch (\Exception $e) {
+            $link = null;
+        }
+        if (!$link) {
             $response->set_code(404);
             return;
         }
-        if (!($lti = $DB->get_record('lti', ['id' => $linkid], 'id,course,typeid,servicesalt', IGNORE_MISSING))) {
-            $response->set_code(404);
-            return;
-        }
-        if (!$this->check_tool($lti->typeid, $response->get_request_data(), [memberships::SCOPE_MEMBERSHIPS_READ])) {
+        if (!$this->check_tool($link->get('typeid'), $response->get_request_data(), [memberships::SCOPE_MEMBERSHIPS_READ])) {
             $response->set_code(403);
             return;
         }
-        if (!($course = $DB->get_record('course', ['id' => $lti->course], 'id', IGNORE_MISSING))) {
-            $response->set_code(404);
-            return;
-        }
-        if (!($context = \context_course::instance($lti->course))) {
-            $response->set_code(404);
-            return;
-        }
-        $modinfo = get_fast_modinfo($course);
-        $cm = get_coursemodule_from_instance('lti', $linkid, $lti->course, false, MUST_EXIST);
-        $cm = $modinfo->get_cm($cm->id);
-        $info = new info_module($cm);
-        if ($info->is_available_for_all()) {
-            $info = null;
-        }
+        $context = \core\context::instance_by_id($link->get('contextid'))->get_course_context();
+        $course = $DB->get_record('course', ['id' => $context->instanceid], 'id,shortname,fullname', MUST_EXIST);
+        $info = memberships::get_link_availability($link);
         $json = $this->get_service()->get_members_json(
             $this,
             $context,
@@ -108,7 +98,7 @@ class linkmemberships extends resource_base {
             $role,
             $limitfrom,
             $limitnum,
-            $lti,
+            $link,
             $info,
             $response
         );

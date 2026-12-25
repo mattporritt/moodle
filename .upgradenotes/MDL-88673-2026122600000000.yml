@@ -1,0 +1,7 @@
+issueNumber: MDL-88673
+notes:
+  ltixservice_memberships:
+    - message: >
+        `memberships::get_members_json()` now takes the resource link instead
+        of the `lti` activity record. Passing the activity record is deprecated.
+      type: deprecated
