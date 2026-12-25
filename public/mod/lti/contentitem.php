@@ -17,50 +17,22 @@
 /**
  * Handle sending a user to a tool provider to initiate a content-item selection.
  *
+ * This script is kept so links to the old URL keep working. It runs the core_ltix script in place, with no redirect.
+ *
  * @package mod_lti
  * @copyright  2015 Vital Source Technologies http://vitalsource.com
  * @author     Stephen Vickers
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @deprecated since Moodle 6.0 MDL-91040 Use /ltix/contentitemselection.php instead.
  */
 
-require_once('../../config.php');
-require_once($CFG->dirroot . '/mod/lti/lib.php');
-require_once($CFG->dirroot . '/mod/lti/locallib.php');
+require_once(__DIR__ . '/../../config.php');
 
-$id = required_param('id', PARAM_INT);
-$courseid = required_param('course', PARAM_INT);
-$title = optional_param('title', '', PARAM_TEXT);
-$text = optional_param('text', '', PARAM_RAW);
-
-$config = \core_ltix\helper::get_type_type_config($id);
-if ($config->lti_ltiversion === \core_ltix\constants::LTI_VERSION_1P3) {
-    if (!isset($SESSION->lti_initiatelogin_status)) {
-        echo \core_ltix\helper::initiate_login($courseid, 0, null, $config, 'ContentItemSelectionRequest', $title, $text);
-        exit;
-    } else {
-        unset($SESSION->lti_initiatelogin_status);
-    }
-}
-
-// Check access and capabilities.
-$course = $DB->get_record('course', array('id' => $courseid), '*', MUST_EXIST);
+$course = get_course(required_param('course', PARAM_INT));
 require_login($course);
-$context = context_course::instance($courseid);
-require_capability('moodle/course:manageactivities', $context);
-require_capability('moodle/ltix:addcoursetool', $context);
 
-// Set the return URL. We send the launch container along to help us avoid frames-within-frames when the user returns.
-$returnurlparams = [
-    'course' => $course->id,
-    'id' => $id,
-    'sesskey' => sesskey()
-];
-$returnurl = new \moodle_url('/ltix/contentitem_return.php', $returnurlparams);
+// The core_ltix script takes a context and a placement type instead of a course, and checks the access to them.
+$_POST['contextid'] = \core\context\course::instance($course->id)->id;
+$_POST['placementtype'] = 'mod_lti:activityplacement';
 
-// Prepare the request.
-$request = \core_ltix\helper::build_content_item_selection_request($id, $course, $returnurl, $title, $text, [], []);
-
-// Get the launch HTML.
-$content = \core_ltix\helper::post_launch_html($request->params, $request->url, false);
-
-echo $content;
+require(__DIR__ . '/../../ltix/contentitemselection.php');

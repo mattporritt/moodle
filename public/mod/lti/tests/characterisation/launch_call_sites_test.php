@@ -24,12 +24,12 @@ require_once(__DIR__ . '/characterisation_trait.php');
 /**
  * Characterisation test: the launch scripts pass the launch details to the login initiation function in the right places.
  *
- * launch.php and contentitem.php end with exit, so PHPUnit cannot run them, and a call that has drifted from the function's
- * parameters (an argument added in the middle of the list) is only seen when a launch loses data. This is how a submission review
- * launch lost its for_user. The test reads each script, finds the arguments of the call, and asserts that each launch detail the
- * script holds in a variable is passed as the parameter of the same name, that the courseid argument written as $cm->course is in
- * the courseid position, and that no required parameter is left out. It checks the call, not the launch: running the script
- * needs a web request, so a launch that goes wrong in another way is not seen here.
+ * launch.php and contentitemselection.php end with exit, so PHPUnit cannot run them, and a call that has drifted from the
+ * function's parameters (an argument added in the middle of the list) is only seen when a launch loses data. This is how a
+ * submission review launch lost its for_user. The test reads each script, finds the arguments of the call, and asserts that each
+ * launch detail the script holds in a variable is passed as the parameter of the same name, that the courseid argument written as
+ * $cm->course is in the courseid position, and that no required parameter is left out. It checks the call, not the launch: running
+ * the script needs a web request, so a launch that goes wrong in another way is not seen here.
  *
  * @package    mod_lti
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>

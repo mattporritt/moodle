@@ -23,14 +23,17 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use core_ltix\local\placement\content_item_selection;
+
 require_once(__DIR__ . '/../config.php');
 
 $id = required_param('id', PARAM_INT);
-$courseid = required_param('course', PARAM_INT);
+$contextid = required_param('contextid', PARAM_INT);
+$selectionid = required_param('selection', PARAM_ALPHANUM);
 
 $jwt = optional_param('JWT', '', PARAM_RAW);
 
-$context = context_course::instance($courseid);
+[$context, $course, $cm] = get_context_info_array($contextid);
 
 $pageurl = new moodle_url('/ltix/contentitem_return.php');
 $PAGE->set_url($pageurl);
@@ -70,13 +73,18 @@ if (!empty($jwt)) {
     \core_ltix\oauth_helper::verify_oauth_signature($id, $consumerkey);
 }
 
-$course = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
-require_login($course);
+// Check access and capabilities.
+require_login($course, true, $cm);
 require_sesskey();
 require_capability('moodle/course:manageactivities', $context);
-require_capability('moodle/ltix:addcoursetool', $context);
 
-$redirecturl = null;
+// The user must have started this selection, and still have access to the placement they started it for.
+$selection = content_item_selection::get($selectionid);
+if (!$selection || $selection->toolid !== $id || $selection->contextid !== $context->id) {
+    throw new moodle_exception('invalidrequest', 'error');
+}
+content_item_selection::require_access($context, $selection->placementtype);
+
 $returndata = null;
 if (empty($errormsg) && !empty($items)) {
     try {

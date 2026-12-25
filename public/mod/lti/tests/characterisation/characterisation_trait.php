@@ -55,8 +55,9 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
  *  - resource links, which keep a deleted tool's activities launchable until the activity is deleted
  *  - mod/lti/auth.php, certs.php, token.php, openid-*.php, contentitem_return.php => /ltix/ (step 9, MDL-90830); the old
  *    scripts stay as in-place handlers
- *  - mod/lti/coursetooledit.php, coursetools.php, request_tool.php => /ltix/ (step 11, MDL-90832); contentitem.php stays
- *    in mod_lti
+ *  - mod/lti/coursetooledit.php, coursetools.php, request_tool.php => /ltix/ (step 11, MDL-90832)
+ *  - mod/lti/contentitem.php => /ltix/contentitemselection.php, which takes a contextid and a placementtype instead of a
+ *    course (MDL-91040)
  *  - the mod_lti string component of those pages' strings => core_ltix (steps 10 and 11, with the page that shows them)
  *  - mod/lti:* tool capabilities => moodle/ltix:* (step 11, MDL-90832); mod/lti:view is unchanged
  *
@@ -484,7 +485,7 @@ trait characterisation_trait {
     protected function lti_login_initiation_callers(): array {
         return [
             'mod/lti/launch.php' => [$this->lti_login_initiation_function()],
-            'mod/lti/contentitem.php' => [$this->lti_login_initiation_function()],
+            'ltix/contentitemselection.php' => [$this->lti_login_initiation_function()],
         ];
     }
 
@@ -544,7 +545,7 @@ trait characterisation_trait {
      * @return array [parameter name, value]
      */
     protected function lti_deep_linking_return_scope(\stdClass $course): array {
-        return ['course', (int) $course->id];
+        return ['contextid', (int) \core\context\course::instance($course->id)->id];
     }
 
     /**
@@ -662,9 +663,7 @@ trait characterisation_trait {
      * @return string the path from the code root, with a leading slash.
      */
     protected static function lti_page_path(string $script): string {
-        // Only contentitem.php stays in mod_lti.
-        $component = $script === 'contentitem.php' ? 'mod/lti' : 'ltix';
-        return "/{$component}/{$script}";
+        return "/ltix/{$script}";
     }
 
     /**
