@@ -19,10 +19,12 @@ namespace core_ltix;
 use core\context;
 use core\exception\moodle_exception;
 use core\exception\required_capability_exception;
+use core\tests\fake_plugins_test_trait;
 use core_ltix\local\placement\content_item_selection;
+use core_ltix\local\placement\placements_manager;
 
 /**
- * Tests for the access checks of the deep linking return page, ltix/contentitem_return.php.
+ * Tests for the deep linking return page, ltix/contentitem_return.php.
  *
  * The page is run in process, as the current user, with a response that the tool signed.
  *
@@ -33,6 +35,8 @@ use core_ltix\local\placement\content_item_selection;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(content_item_selection::class)]
 final class contentitem_return_test extends \advanced_testcase {
+    use fake_plugins_test_trait;
+
     /** @var string The tool's private key, as a PEM. */
     private string $toolprivatekey;
 
@@ -73,13 +77,14 @@ final class contentitem_return_test extends \advanced_testcase {
     }
 
     /**
-     * Start a selection for the activity placement as the current user.
+     * Start a selection as the current user.
      *
      * @param context|null $context the context, or null for the course.
+     * @param string $placementtype the placement type string.
      * @return array the parameters of the return URL.
      */
-    private function start_selection(?context $context = null): array {
-        return content_item_selection::start($this->typeid, $context ?? $this->context, 'mod_lti:activityplacement')
+    private function start_selection(?context $context = null, string $placementtype = 'mod_lti:activityplacement'): array {
+        return content_item_selection::start($this->typeid, $context ?? $this->context, $placementtype)
             ->get_return_url()
             ->params();
     }
@@ -172,6 +177,42 @@ final class contentitem_return_test extends \advanced_testcase {
         $this->assertSame(['Chapter 1', 'Chapter 2'], array_column($returned['multiple'], 'name'));
         $this->assertSame($text, $returned['multiple'][1]['introeditor']['text']);
         $this->assertDebuggingNotCalled();
+    }
+
+    /**
+     * A response with no content items hands nothing to the form.
+     */
+    public function test_no_items_come_back_as_nothing(): void {
+        $this->set_teacher();
+
+        [$returned, $thrown] = $this->post_response($this->start_selection(), []);
+
+        $this->assertNull($thrown, (string) $thrown?->getMessage());
+        $this->assertNull($returned);
+    }
+
+    /**
+     * A placement with no formatter gets the content items as the tool returned them.
+     */
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    public function test_placement_without_a_formatter_gets_the_items(): void {
+        global $CFG;
+
+        $this->add_full_mocked_plugintype('fake', 'public/lib/tests/fixtures/fakeplugins/fake');
+        $this->add_mocked_plugin('fake', 'fullfeatured', "{$CFG->dirroot}/lib/tests/fixtures/fakeplugins/fake/fullfeatured");
+        placements_manager::update_placement_types('fake_fullfeatured');
+        $this->set_teacher();
+
+        [$returned, $thrown] = $this->post_response(
+            $this->start_selection(placementtype: 'fake_fullfeatured:myfirstplacementtype')
+        );
+
+        $this->assertNull($thrown, (string) $thrown?->getMessage());
+        $this->assertSame('Chosen quiz', $returned[0]['title']);
+        $this->assertSame('https://tool.example.com/quiz/42', $returned[0]['url']);
+        $this->assertArrayNotHasKey('name', $returned[0]);
+        // The fixture also registers two invalid placement types, which are reported each time its placement types are loaded.
+        $this->assertDebuggingCalledCount(4);
     }
 
     /**
