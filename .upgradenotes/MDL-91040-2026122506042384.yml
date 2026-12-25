@@ -1,0 +1,10 @@
+issueNumber: MDL-91040
+notes:
+  mod_lti:
+    - message: >-
+        The `/mod/lti/contentitem.php` script, the `mod_lti/contentitem` and
+        `mod_lti/mod_form` JavaScript modules and the `mod_lti/contentitem`
+        template are deprecated. Use `/ltix/contentitemselection.php`, the
+        `core_ltix/contentitem_selection` module and the
+        `core_ltix/contentitem_selection` template.
+      type: deprecated

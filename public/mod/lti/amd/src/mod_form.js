@@ -19,11 +19,14 @@
  * @module      mod_lti/mod_form
  * @copyright   2023 Jake Dallimore <jrhdallimore@gmail.com>
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @deprecated  since Moodle 6.0 MDL-91040 Use mod_lti/activity_contentitem_selection instead.
  */
 
 "use strict";
 
 import ContentItem from 'mod_lti/contentitem';
+
+window.console.warn('The mod_lti/mod_form module is deprecated. Use mod_lti/activity_contentitem_selection instead.');
 
 /**
  * Initialise module.

@@ -310,7 +310,7 @@ class mod_lti_mod_form extends moodleform_mod {
     }
 
     public function definition() {
-        global $CFG, $PAGE, $OUTPUT, $COURSE;
+        global $CFG, $PAGE, $OUTPUT;
 
         if ($this->type) {
             \core_ltix\helper::call_add_instance_hook($this->type);
@@ -359,11 +359,6 @@ class mod_lti_mod_form extends moodleform_mod {
         $supportscontentitemselection = !empty($config['contentitem']);
 
         if ($supportscontentitemselection) {
-            $contentitemurl = new moodle_url('/mod/lti/contentitem.php');
-            $contentbuttonattributes = [
-                'data-contentitemurl' => $contentitemurl->out(false),
-            ];
-
             // If this is an instance, was it created based on content selection in a prior-edit (need to infer since not stored).
             $iscontentitem = !empty($this->current->id)
                 && (!empty($this->current->toolurl) || !empty($this->current->instructorcustomparameters)
@@ -375,8 +370,13 @@ class mod_lti_mod_form extends moodleform_mod {
             $selectcontentindicator = html_writer::div($selectcontentindicatorinner, '',
                 ['aria-role' => 'status', 'id' => 'id_selectcontentindicator']);
             $selectcontentgrp = [
-                $mform->createElement('button', 'selectcontent', get_string('selectcontent', 'mod_lti'), $contentbuttonattributes,
-                    ['customclassoverride' => 'btn-secondary']),
+                $mform->createElement(
+                    'button',
+                    'selectcontent',
+                    get_string('selectcontent', 'mod_lti'),
+                    [],
+                    ['customclassoverride' => 'btn-secondary']
+                ),
                 $mform->createElement('html', $selectcontentindicator),
             ];
             $mform->addGroup($selectcontentgrp, 'selectcontentgroup', get_string('content'), ' ', false);
@@ -532,11 +532,11 @@ class mod_lti_mod_form extends moodleform_mod {
         $this->add_action_buttons();
 
         if ($supportscontentitemselection) {
-            $jsparams = [$COURSE->id];
             // If local-network-access is enabled, pass the tool URL as well.
-            $jsparams[] = (isset($CFG->ltiallowlocalnetwork) && $CFG->ltiallowlocalnetwork) ? $tooltype->baseurl : '';
-
-            $PAGE->requires->js_call_amd('mod_lti/mod_form', 'init', $jsparams);
+            $flags = empty($CFG->ltiallowlocalnetwork) ? [] : ['ltiallowlocalnetwork' => $tooltype->baseurl];
+            $PAGE->requires->js_call_amd('mod_lti/activity_contentitem_selection', 'init', [
+                (int) $tooltypeid, $this->context->id, 'mod_lti:activityplacement', null, null, $flags,
+            ]);
         }
     }
 

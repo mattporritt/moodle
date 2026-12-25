@@ -23,6 +23,7 @@
  * @copyright  2016 Jun Pataleta <jun@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @since      3.2
+ * @deprecated since Moodle 6.0 MDL-91040 Extend core_ltix/contentitem_selection instead.
  */
 define(
     [
@@ -35,6 +36,8 @@ define(
         'core/modal_events'
     ],
     function($, notification, str, templates, FormField, Modal, ModalEvents) {
+        window.console.warn('The mod_lti/contentitem module is deprecated. Extend core_ltix/contentitem_selection instead.');
+
         var dialogue;
         var doneCallback;
         var contentItem = {
