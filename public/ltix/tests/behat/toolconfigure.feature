@@ -25,7 +25,7 @@ Feature: Configure tool types
   Scenario: Delete a tool type from the manage tools page
     Given I visit the LTI manage tools page with the cartridge URL "/ltix/tests/fixtures/ims_cartridge_basic_lti_link.xml"
     And I should see "Example tool"
-    When I click on ".tool-card .delete" "css_element"
+    When I click on "Delete" "link"
     Then I should see "Are you sure you want to delete this preconfigured tool?" in the "Delete" "dialogue"
     And I click on "Delete" "button" in the "Delete" "dialogue"
     And I should not see "Example tool"
@@ -37,9 +37,36 @@ Feature: Configure tool types
       | Example registration |
     And I reload the page
     And I should see "Example registration"
-    When I click on ".tool-card .delete" "css_element"
+    When I click on "Delete" "link"
     And I click on "Delete" "button" in the "Delete" "dialogue"
     Then I should not see "Example registration"
+
+  @javascript
+  Scenario: Close the delete dialogue of a tool type without choosing an option
+    Given I visit the LTI manage tools page with the cartridge URL "/ltix/tests/fixtures/ims_cartridge_basic_lti_link.xml"
+    And I should see "Example tool"
+    When I click on "Delete" "link"
+    And I press the escape key
+    And I click on "Delete" "link"
+    And I click on "Close" "button" in the "Delete" "dialogue"
+    And I click on "Delete" "link"
+    Then I should see "Are you sure you want to delete this preconfigured tool?" in the "Delete" "dialogue"
+    And I should see "Example tool"
+
+  @javascript
+  Scenario: Close the delete dialogue of an external tool registration without choosing an option
+    Given the following "mod_lti > tool proxies" exist:
+      | lti_registrationname |
+      | Example registration |
+    And I reload the page
+    And I should see "Example registration"
+    When I click on "Delete" "link"
+    And I press the escape key
+    And I click on "Delete" "link"
+    And I click on "Close" "button" in the "Delete" "dialogue"
+    And I click on "Delete" "link"
+    Then I should see "Are you sure you want to delete this preconfigured tool?" in the "Delete" "dialogue"
+    And I should see "Example registration"
 
   @javascript
   Scenario: Try to add a non-existent cartridge

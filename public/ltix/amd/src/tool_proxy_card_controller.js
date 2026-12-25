@@ -182,13 +182,9 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/templates', 'core_ltix
                     key: 'delete',
                     component: 'core_ltix'
                 },
-                {
-                    key: 'cancel',
-                    component: 'core'
-                },
             ])
             .done(function(strs) {
-                    notification.confirm(strs[0], strs[1], strs[2], strs[3], function() {
+                    notification.saveCancelPromise(strs[0], strs[1], strs[2]).then(function() {
                             // Behat has to wait until the card is removed, or the delete fails.
                             var pendingPromise = new Pending('core_ltix/tool_proxy_card_controller:delete');
                             promise.always(function() {
@@ -209,10 +205,13 @@ define(['jquery', 'core/ajax', 'core/notification', 'core/templates', 'core_ltix
                                         announceFailure(element);
                                         promise.reject(error);
                                     });
-                    }, function() {
-                            stopLoading(element);
-                            promise.resolve();
-                        });
+
+                            return;
+                    }).catch(function() {
+                        // The dialogue was closed without confirming: Cancel, Escape, the X button or a click outside.
+                        stopLoading(element);
+                        promise.resolve();
+                    });
                 })
             .fail(function(error) {
                     stopLoading(element);
