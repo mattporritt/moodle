@@ -1902,10 +1902,6 @@ final class helper_test extends lti_testcase {
 
     /**
      * The deep linking settings of the tool form are mirrored to the activity placement config and read back from it.
-     *
-     * @covers ::add_type
-     * @covers ::update_type
-     * @covers ::get_type_type_config
      */
     public function test_deep_linking_settings_are_held_in_the_activity_placement_config(): void {
         $this->resetAfterTest();
