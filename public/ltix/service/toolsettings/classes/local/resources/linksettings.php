@@ -25,6 +25,7 @@
 
 namespace ltixservice_toolsettings\local\resources;
 
+use core_ltix\local\ltiservice\service_helper;
 use ltixservice_toolsettings\local\service\toolsettings;
 
 /**
@@ -59,7 +60,7 @@ class linksettings extends \core_ltix\local\ltiservice\resource_base {
      * @param \core_ltix\local\ltiservice\response $response  Response object for this request.
      */
     public function execute($response) {
-        global $DB, $COURSE;
+        global $COURSE;
 
         $params = $this->parse_template();
         $linkid = $params['link_id'];
@@ -75,31 +76,34 @@ class linksettings extends \core_ltix\local\ltiservice\resource_base {
 
         $systemsetting = null;
         $contextsetting = null;
-        $lti = null;
+        $resourcelink = null;
         if ($ok) {
             $ok = !empty($linkid);
             if ($ok) {
-                $lti = $DB->get_record('lti', ['id' => $linkid], 'course,typeid', IGNORE_MISSING);
+                // Tools hold the activity id as the link id, so find the resource link from the activity.
+                $resourcelink = service_helper::find_resource_link_by_activity((int) $linkid);
                 // Always authenticate the caller before revealing whether the link exists. When the link is
                 // unknown there is no type to check against, so the type is derived from the access token.
-                $typeid = $lti ? $lti->typeid : 0;
+                $typeid = $resourcelink ? $resourcelink->get('typeid') : 0;
                 $ok = $this->check_tool($typeid, $response->get_request_data(), [toolsettings::SCOPE_TOOL_SETTINGS]);
             }
             if (!$ok) {
                 $response->set_code(401);
-            } else if (!$lti) {
+            } else if (!$resourcelink) {
                 $response->set_code(404);
                 return;
             }
         }
         if ($ok) {
+            $context = \core\context::instance_by_id($resourcelink->get('contextid'));
+            $courseid = $context->get_course_context()->instanceid;
             if (!empty($this->get_service()->get_tool_proxy())) {
                 $id = $this->get_service()->get_tool_proxy()->id;
             } else {
                 $id = -$this->get_service()->get_type()->id;
             }
             if ($response->get_request_method() == 'GET') {
-                $linksettings = \core_ltix\helper::get_tool_settings($id, $lti->course, $linkid);
+                $linksettings = \core_ltix\helper::get_tool_settings($id, $courseid, $resourcelink->get('id'));
                 if (!empty($bubble)) {
                     $contextsetting = new contextsettings($this->get_service());
                     if ($COURSE == 'site') {
@@ -107,14 +111,14 @@ class linksettings extends \core_ltix\local\ltiservice\resource_base {
                     } else {
                         $contextsetting->params['context_type'] = 'CourseSection';
                     }
-                    $contextsetting->params['context_id'] = $lti->course;
+                    $contextsetting->params['context_id'] = $courseid;
                     if ($id >= 0) {
                         $contextsetting->params['vendor_code'] = $this->get_service()->get_tool_proxy()->vendorcode;
                     } else {
                         $contextsetting->params['vendor_code'] = 'tool';
                     }
                     $contextsetting->params['product_code'] = abs($id);
-                    $contextsettings = \core_ltix\helper::get_tool_settings($id, $lti->course);
+                    $contextsettings = \core_ltix\helper::get_tool_settings($id, $courseid);
                     $systemsetting = new systemsettings($this->get_service());
                     if ($id >= 0) {
                         $systemsetting->params['config_type'] = 'toolproxy';
@@ -190,7 +194,7 @@ class linksettings extends \core_ltix\local\ltiservice\resource_base {
                     }
                 }
                 if ($ok) {
-                    \core_ltix\helper::set_tool_settings($settings, $id, $lti->course, $linkid);
+                    \core_ltix\helper::set_tool_settings($settings, $id, $courseid, $resourcelink->get('id'));
                 } else {
                     $response->set_code(406);
                 }

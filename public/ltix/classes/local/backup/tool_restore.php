@@ -59,6 +59,9 @@ class tool_restore {
     /** @var bool Whether the last tool restored was created, rather than matched. Config is added only to new tools. */
     private bool $newtype = false;
 
+    /** @var \stdClass[] The tool settings of the item, which wait for its resource link to be restored. */
+    private array $toolsettings = [];
+
     /**
      * Create the helper for a structure step.
      *
@@ -178,12 +181,13 @@ class tool_restore {
     /**
      * Restore the tool settings of an item for an LTI 2 tool.
      *
+     * The settings belong to the resource link of the item, which comes later in the backup, so
+     * {@see self::process_resource_link()} saves them. A backup made before 6.0 has no resource link and its settings are not
+     * restored, as it selected them by the wrong id and they may be those of another activity.
+     *
      * @param array|\stdClass $data The ltitoolsetting data from the backup.
-     * @param int $moduleid The id of the restored course module that the settings belong to.
      */
-    public function process_tool_setting(array|\stdClass $data, int $moduleid): void {
-        global $DB;
-
+    public function process_tool_setting(array|\stdClass $data): void {
         $data = (object) $data;
         $data->toolproxyid = $this->step->get_new_parentid('ltitoolproxy');
 
@@ -192,8 +196,7 @@ class tool_restore {
         }
 
         $data->course = $this->get_courseid();
-        $data->coursemoduleid = $moduleid;
-        $DB->insert_record('lti_tool_settings', $data);
+        $this->toolsettings[] = $data;
     }
 
     /**
@@ -214,7 +217,7 @@ class tool_restore {
     }
 
     /**
-     * Restore the resource link of an item.
+     * Restore the resource link of an item, with its tool settings.
      *
      * The link takes the restored item, its context and its tool. Its services salt is the one of the restored item,
      * which restore generates new, so launches of the item and the link agree. The link gets a new id.
@@ -235,6 +238,8 @@ class tool_restore {
         int $contextid,
         ?string $servicesalt
     ): resource_link {
+        global $DB;
+
         $data = (object) $data;
 
         $link = resource_link::get_record(['component' => $component, 'itemtype' => $itemtype, 'itemid' => $itemid]);
@@ -257,6 +262,12 @@ class tool_restore {
             'servicesalt' => $servicesalt,
         ]);
         $link->save();
+
+        foreach ($this->toolsettings as $toolsetting) {
+            $toolsetting->resourcelinkid = $link->get('id');
+            $DB->insert_record('lti_tool_settings', $toolsetting);
+        }
+        $this->toolsettings = [];
 
         // The link text is a copy of the item's content, so it holds content-link placeholders that restore decodes later.
         // The owner decodes the 'text' field of the mapped links, see {@see tool_restore::RESOURCE_LINK_MAPPING}.

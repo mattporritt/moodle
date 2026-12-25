@@ -2571,5 +2571,17 @@ function xmldb_main_upgrade($oldversion) {
         upgrade_main_savepoint(true, 2026121600.01);
     }
 
+    if ($oldversion < 2026121600.02) {
+        // LTI tool settings of a link belong to a resource link instead of a mod_lti activity. As for the submissions, an
+        // installed mod_lti moves them in its own upgrade, once every activity has a link.
+        \core_ltix\local\upgrade_helper::add_tool_settings_resource_link_field();
+        if (!\core_ltix\local\upgrade_helper::mod_lti_is_installed()) {
+            \core_ltix\local\upgrade_helper::move_tool_settings_to_resource_links();
+        }
+
+        // Main savepoint reached.
+        upgrade_main_savepoint(true, 2026121600.02);
+    }
+
     return true;
 }

@@ -2537,4 +2537,38 @@ MwIDAQAB
         $this->assertDebuggingCalled();
         $this->assertCount(0, $coursetooltypes);
     }
+
+    /**
+     * Test that the deprecated tool settings functions still take the id of the activity.
+     */
+    public function test_deprecated_tool_settings_functions_take_an_activity_id(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $DB->set_field('lti_resource_link', 'id', $lti->id + 5000, ['itemid' => $lti->cmid]);
+
+        lti_set_tool_settings(['key' => 'link'], -1, $course->id, $lti->id);
+        $this->assertDebuggingCalled();
+        lti_set_tool_settings(['key' => 'course'], -1, $course->id);
+        $this->assertDebuggingCalled();
+
+        $this->assertSame(['key' => 'link'], \core_ltix\helper::get_tool_settings(-1, $course->id, $lti->id + 5000));
+        $this->assertSame(['key' => 'link'], lti_get_tool_settings(-1, $course->id, $lti->id));
+        $this->assertDebuggingCalled();
+        $this->assertSame(['key' => 'course'], lti_get_tool_settings(-1, $course->id));
+        $this->assertDebuggingCalled();
+
+        // An activity that does not exist has no settings, and does not read or write those of the course.
+        $this->assertSame([], lti_get_tool_settings(-1, $course->id, $lti->id + 1));
+        $this->assertDebuggingCalled();
+        try {
+            lti_set_tool_settings(['key' => 'wrong'], -1, $course->id, $lti->id + 1);
+            $this->fail('Expected an exception for an activity with no link');
+        } catch (\Exception $e) {
+            $this->assertStringContainsString('resource link does not exist', $e->getMessage());
+        }
+        $this->assertDebuggingCalled();
+        $this->assertSame(['key' => 'course'], \core_ltix\helper::get_tool_settings(-1, $course->id));
+    }
 }

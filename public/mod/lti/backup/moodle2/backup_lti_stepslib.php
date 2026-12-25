@@ -112,7 +112,12 @@ class backup_lti_activity_structure_step extends backup_activity_structure_step 
         $typeid = $ltirecord->typeid ? (int) $ltirecord->typeid : null;
 
         // Build the tree. The tool, its course visibility and the resource link are core_ltix data.
-        tool_backup::add_tool_structure($lti, $typeid);
+        tool_backup::add_tool_structure(
+            $lti,
+            $typeid,
+            activity_resource_link::COMPONENT,
+            activity_resource_link::ITEMTYPE
+        );
         $lti->add_child($ltisubmissions);
         $ltisubmissions->add_child($ltisubmission);
         tool_backup::add_course_visibility_structure($lti, $typeid, (int) $ltirecord->course);

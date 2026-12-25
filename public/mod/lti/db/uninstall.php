@@ -30,7 +30,7 @@
  * owns, so this deletes only the rows that belong to mod_lti activities:
  *
  * - the lti_submission rows of the resource links owned by mod_lti. Submissions of links owned by other components stay,
- * - the lti_tool_settings rows for an activity (those with a course module id), and
+ * - the lti_tool_settings rows of the resource links owned by mod_lti, and
  * - the ltixservice_gradebookservices line items linked to an LTI activity (those with an lti link id), and
  * - the lti_resource_link rows owned by mod_lti. Links owned by other components stay.
  *
@@ -42,13 +42,14 @@
 function xmldb_lti_uninstall(): bool {
     global $DB;
 
-    // The submissions go before the links they belong to.
-    $DB->delete_records_select(
-        'lti_submission',
-        'ltiresourcelinkid IN (SELECT id FROM {lti_resource_link} WHERE component = :component)',
-        ['component' => 'mod_lti']
-    );
-    $DB->delete_records_select('lti_tool_settings', 'coursemoduleid > 0');
+    // The submissions and tool settings go before the links they belong to.
+    foreach (['lti_submission' => 'ltiresourcelinkid', 'lti_tool_settings' => 'resourcelinkid'] as $table => $field) {
+        $DB->delete_records_select(
+            $table,
+            "{$field} IN (SELECT id FROM {lti_resource_link} WHERE component = :component)",
+            ['component' => 'mod_lti']
+        );
+    }
     if ($DB->get_manager()->table_exists('ltixservice_gradebookservices')) {
         $DB->delete_records_select('ltixservice_gradebookservices', 'ltilinkid > 0');
     }
