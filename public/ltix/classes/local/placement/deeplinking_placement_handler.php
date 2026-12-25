@@ -16,6 +16,8 @@
 
 namespace core_ltix\local\placement;
 
+use core\context;
+
 /**
  * Abstract class modelling deep linking placements.
  *
@@ -24,4 +26,15 @@ namespace core_ltix\local\placement;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 abstract class deeplinking_placement_handler implements placement_handler {
+    /**
+     * Require the capabilities that this placement needs before content can be selected for it.
+     *
+     * Runs when the selection starts and again when the tool returns the content, in addition to
+     * 'moodle/course:manageactivities', which is always required. Throw a required_capability_exception to refuse the user.
+     *
+     * @param context $context the context the content is selected for. Always a course, or inside one.
+     * @return void
+     */
+    public function content_item_selection_capabilities(context $context): void {
+    }
 }

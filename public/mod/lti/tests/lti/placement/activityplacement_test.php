@@ -40,4 +40,23 @@ final class activityplacement_test extends \advanced_testcase {
             placements_manager::get_instance()->get_deeplinking_placement_instance('mod_lti:activityplacement')
         );
     }
+
+    /**
+     * Selecting content for the activity placement needs the capability to add course tools.
+     *
+     * @return void
+     */
+    public function test_content_item_selection_capabilities(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $context = \core\context\course::instance($course->id);
+        $handler = placements_manager::get_instance()->get_deeplinking_placement_instance('mod_lti:activityplacement');
+
+        $this->setUser($this->getDataGenerator()->create_and_enrol($course, 'editingteacher'));
+        $handler->content_item_selection_capabilities($context);
+
+        $this->setUser($this->getDataGenerator()->create_and_enrol($course, 'teacher'));
+        $this->expectException(\core\exception\required_capability_exception::class);
+        $handler->content_item_selection_capabilities($context);
+    }
 }

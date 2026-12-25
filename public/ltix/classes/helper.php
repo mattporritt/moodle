@@ -21,6 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 
 use core_ltix\local\legacy_plugin_helper;
 use core_ltix\local\ltiopenid\registration_helper;
+use core_ltix\local\placement\content_item_selection;
 use core_ltix\local\placement\placement_repository;
 use core_ltix\local\placement\placement_status;
 use core_component;
@@ -3642,6 +3643,7 @@ class helper {
      * @param string         $title     Title of content item
      * @param string         $text      Description of content item
      * @param int            $foruserid Id of the user targeted by the launch
+     * @param string         $selectionid Id of the content item selection, for a ContentItemSelectionRequest
      * @return string
      */
     public static function initiate_login(
@@ -3652,11 +3654,22 @@ class helper {
         $messagetype = 'basic-lti-launch-request',
         $title = '',
         $text = '',
-        $foruserid = 0
+        $foruserid = 0,
+        string $selectionid = ''
     ) {
         global $SESSION;
 
-        $params = self::build_login_request($courseid, $cmid, $instance, $config, $messagetype, $foruserid, $title, $text);
+        $params = self::build_login_request(
+            $courseid,
+            $cmid,
+            $instance,
+            $config,
+            $messagetype,
+            $foruserid,
+            $title,
+            $text,
+            $selectionid
+        );
 
         $r = "<form action=\"" . $config->lti_initiatelogin .
             "\" name=\"ltiInitiateLoginForm\" id=\"ltiInitiateLoginForm\" method=\"post\" " .
@@ -3689,6 +3702,7 @@ class helper {
      * @param int            $foruserid Id of the user targeted by the launch
      * @param string         $title     Title of content item
      * @param string         $text      Description of content item
+     * @param string         $selectionid Id of the content item selection, for a ContentItemSelectionRequest
      * @return array Login request parameters
      */
     public static function build_login_request(
@@ -3699,7 +3713,8 @@ class helper {
         $messagetype,
         $foruserid = 0,
         $title = '',
-        $text = ''
+        $text = '',
+        string $selectionid = ''
     ) {
         global $USER, $CFG, $SESSION;
         $ltihint = [];
@@ -3715,7 +3730,8 @@ class helper {
             }
             $launchid = "ltilaunch_$messagetype" . rand();
             $SESSION->$launchid =
-                "{$courseid},{$config->typeid},,{$messagetype},{$foruserid}," . base64_encode($title) . ',' . base64_encode($text);
+                "{$courseid},{$config->typeid},,{$messagetype},{$foruserid}," . base64_encode($title) . ',' . base64_encode($text) .
+                ",{$selectionid}";
         }
         $endpoint = trim($endpoint);
         $services = self::get_services();
@@ -4328,7 +4344,8 @@ class helper {
             // request is refused below as there is no trusted redirect URI.
             $launchid = $ltimessagehint->launchid;
             if (isset($SESSION->$launchid)) {
-                [$courseid, $typeid, $id, $messagetype, $foruserid, $titleb64, $textb64] = explode(',', $SESSION->$launchid, 7);
+                [$courseid, $typeid, $id, $messagetype, $foruserid, $titleb64, $textb64, $selectionid] =
+                    array_pad(explode(',', $SESSION->$launchid, 8), 8, '');
                 $config = self::get_type_type_config($typeid);
             } else {
                 $ok = false;
@@ -4403,18 +4420,13 @@ class helper {
                 $lti->cmid = $cm->id;
                 [$endpoint, $params] = self::get_launch_data($lti, $nonce, $messagetype, $foruserid);
             } else {
-                require_login($course);
-                $context = context_course::instance($courseid);
-                require_capability('moodle/course:manageactivities', $context);
-                require_capability('moodle/ltix:addcoursetool', $context);
-                // Set the return URL. We send the launch container along to help us avoid frames-within-frames when the
-                // user returns.
-                $returnurlparams = [
-                    'course' => $courseid,
-                    'id' => $typeid,
-                    'sesskey' => sesskey(),
-                ];
-                $returnurl = new \moodle_url('/ltix/contentitem_return.php', $returnurlparams);
+                // A login that was not started by the content selection page is for an activity.
+                $selection = content_item_selection::get($selectionid)
+                    ?? content_item_selection::start($typeid, context_course::instance($courseid), 'mod_lti:activityplacement');
+                [$context, , $cm] = get_context_info_array($selection->contextid);
+                require_login($course, true, $cm);
+                content_item_selection::require_access($context, $selection->placementtype);
+                $returnurl = $selection->get_return_url();
                 // Prepare the request.
                 $title = base64_decode($titleb64);
                 $text = base64_decode($textb64);

@@ -60,8 +60,8 @@ final class capability_matrix_test extends \advanced_testcase {
      */
     private static function pages(): array {
         return [
-            'contentitem.php' => [
-                self::lti_page_path('contentitem.php'),
+            'contentitemselection.php' => [
+                self::lti_page_path('contentitemselection.php'),
                 ['moodle/course:manageactivities', self::lti_capability('addcoursetool')],
             ],
             'coursetooledit.php' => [self::lti_page_path('coursetooledit.php'), [self::lti_capability('addcoursetool')]],
@@ -106,7 +106,7 @@ final class capability_matrix_test extends \advanced_testcase {
      */
     public static function page_cases(): array {
         return self::matrix([
-            'contentitem.php' => [false, false, true, true],
+            'contentitemselection.php' => [false, false, true, true],
             'coursetooledit.php' => [false, false, true, true],
             'coursetools.php' => [false, false, true, true],
             'request_tool.php' => [false, false, true, true],
@@ -167,7 +167,11 @@ final class capability_matrix_test extends \advanced_testcase {
      */
     private function page_parameters(string $page): array {
         return match ($page) {
-            'contentitem.php' => ['id' => $this->typeid, 'course' => $this->course->id],
+            'contentitemselection.php' => [
+                'id' => $this->typeid,
+                'contextid' => \context_course::instance($this->course->id)->id,
+                'placementtype' => 'mod_lti:activityplacement',
+            ],
             'coursetooledit.php' => ['course' => $this->course->id],
             'coursetools.php' => ['id' => $this->course->id],
             'request_tool.php' => ['instanceid' => $this->lti->id, 'sesskey' => sesskey()],

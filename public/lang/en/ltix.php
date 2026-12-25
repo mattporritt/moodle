@@ -291,6 +291,7 @@ $string['restricttocategory_help'] = 'To restrict use of this tool to courses wi
 $string['return_to_course'] = 'Click <a href="{$a->link}" target="_top">here</a> to return to the course.';
 $string['secure_icon_url'] = 'Secure icon URL';
 $string['secure_icon_url_help'] = 'Similar to the icon URL, but used when the site is accessed securely through SSL. This field is to prevent the browser from displaying a warning about an insecure image.';
+$string['selectcontent'] = 'Select content';
 $string['services'] = 'Services';
 $string['services_help'] = 'Select those services which you wish to offer to the tool provider.  More than one service can be selected.';
 $string['share_email_admin'] = 'Share launcher\'s email with tool';

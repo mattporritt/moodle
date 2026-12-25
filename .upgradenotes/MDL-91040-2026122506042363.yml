@@ -1,0 +1,12 @@
+issueNumber: MDL-91040
+notes:
+  core_ltix:
+    - message: >-
+        Any LTI placement can now offer content selection (deep linking). Extend
+        the `core_ltix/contentitem_selection` JavaScript module, which opens
+        `/ltix/contentitemselection.php` for a tool, context and placement type.
+        Placement handlers extending
+        `\core_ltix\local\placement\deeplinking_placement_handler` can override
+        `content_item_selection_capabilities()` to require capabilities in
+        addition to `moodle/course:manageactivities`.
+      type: improved
