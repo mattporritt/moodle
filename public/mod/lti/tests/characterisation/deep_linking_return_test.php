@@ -135,20 +135,20 @@ final class deep_linking_return_test extends \advanced_testcase {
     /**
      * What the form receives for a chosen content item.
      *
-     * The page passes it to the browser as the argument of a JavaScript module call, and the call is read from the page
-     * requirements.
+     * The page passes it to the browser in a data attribute, which the JavaScript module that the page calls reads.
      *
+     * @param string $output what the script printed.
      * @param \Throwable|null $thrown what the script threw.
      * @return array the configuration handed to the form.
      */
-    private function configuration_returned_to_form(?\Throwable $thrown): array {
+    private function configuration_returned_to_form(string $output, ?\Throwable $thrown): array {
         global $PAGE;
         $this->assertNull($thrown, $thrown ? $thrown->getMessage() : '');
         $javascript = $PAGE->requires->get_end_code();
         $this->assertMatchesRegularExpression('/core_ltix\/contentitem_return/', $javascript);
-        $call = '/amd\.init\((.*?)\); M\.util\.js_complete\(\'[a-z_]+\/contentitem_return\'\)/s';
-        $this->assertSame(1, preg_match($call, $javascript, $matches), 'The form is handed no content');
-        return json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR);
+        $data = '/ data-returndata="([^"]*)"/';
+        $this->assertSame(1, preg_match($data, $output, $matches), 'The form is handed no content');
+        return json_decode(htmlspecialchars_decode($matches[1], ENT_QUOTES), true, 512, JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -161,8 +161,8 @@ final class deep_linking_return_test extends \advanced_testcase {
             'url' => 'https://tool.example.com/quiz/42', 'custom' => ['quiz' => '42', 'mode' => 'timed'],
         ]]);
 
-        [, $thrown] = $this->lti_run_script($returnurl, [], ['JWT' => $response]);
-        $configuration = $this->configuration_returned_to_form($thrown);
+        [$output, $thrown] = $this->lti_run_script($returnurl, [], ['JWT' => $response]);
+        $configuration = $this->configuration_returned_to_form($output, $thrown);
 
         $this->assertSame('Chosen quiz', $configuration['name']);
         $this->assertSame('https://tool.example.com/quiz/42', $configuration['toolurl']);

@@ -27,6 +27,7 @@ import {getString} from 'core/str';
 import Templates from 'core/templates';
 import Modal from 'core/modal';
 import ModalEvents from 'core/modal_events';
+import Pending from 'core/pending';
 import Url from 'core/url';
 
 /** @constant {Object} The object containing the relevant selectors. */
@@ -36,6 +37,15 @@ const Selectors = {
     iframe: '#contentitem-page-iframe',
     requestForm: '#contentitem-request-form',
 };
+
+/**
+ * Whether a selection dialogue is being opened, or is open.
+ *
+ * There is one for the page, as the tool returns the content to one object, through the global scope.
+ *
+ * @type {boolean}
+ */
+let selectionInProgress = false;
 
 export default class ContentItemSelection {
 
@@ -106,11 +116,22 @@ export default class ContentItemSelection {
             // Content item selection request has been initiated.
             if (e.target.closest(this.getContentItemTriggerSelector())) {
                 e.preventDefault();
-                // The return page, in the iframe, passes the returned data to this object through the global scope.
-                globalThis['contentItem'] = this;
-                this.customContentItemTriggerActions();
-                this.modal = await this.showModal();
-                this.submitForm();
+                if (selectionInProgress) {
+                    return;
+                }
+                selectionInProgress = true;
+                const pendingPromise = new Pending('core_ltix/contentitem_selection:open');
+                try {
+                    // The return page, in the iframe, passes the returned data to this object through the global scope.
+                    globalThis['contentItem'] = this;
+                    this.customContentItemTriggerActions();
+                    this.modal = await this.showModal();
+                    this.submitForm();
+                } catch (error) {
+                    selectionInProgress = false;
+                    Notification.exception(error);
+                }
+                pendingPromise.resolve();
             }
         });
     }
@@ -131,6 +152,7 @@ export default class ContentItemSelection {
         modal.getRoot().on(ModalEvents.hidden, () => {
             modal.destroy();
             this.modal = null;
+            selectionInProgress = false;
             // Show the notifications that the return page added.
             Notification.fetchNotifications();
         });

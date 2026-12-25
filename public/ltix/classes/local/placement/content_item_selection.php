@@ -30,6 +30,9 @@ use core\url;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class content_item_selection {
+    /** @var int The most selections kept in a session. The oldest are dropped, as closing the dialogue does not end one. */
+    private const MAX_SELECTIONS = 10;
+
     /**
      * Constructor.
      *
@@ -62,7 +65,9 @@ final class content_item_selection {
         global $SESSION;
 
         $id = random_string(20);
-        $SESSION->ltix_contentitemselections[$id] = [$toolid, $context->id, $placementtype];
+        $selections = $SESSION->ltix_contentitemselections ?? [];
+        $selections[$id] = [$toolid, $context->id, $placementtype];
+        $SESSION->ltix_contentitemselections = array_slice($selections, -self::MAX_SELECTIONS, null, true);
 
         return new self($id, $toolid, $context->id, $placementtype);
     }
@@ -79,6 +84,17 @@ final class content_item_selection {
         $selection = $SESSION->ltix_contentitemselections[$id] ?? null;
 
         return $selection ? new self($id, ...$selection) : null;
+    }
+
+    /**
+     * Finish the selection, so that no more content can be returned for it.
+     *
+     * @return void
+     */
+    public function finish(): void {
+        global $SESSION;
+
+        unset($SESSION->ltix_contentitemselections[$this->id]);
     }
 
     /**
@@ -112,5 +128,20 @@ final class content_item_selection {
         placements_manager::get_instance()
             ->get_deeplinking_placement_instance($placementtype)
             ->content_item_selection_capabilities($context);
+    }
+
+    /**
+     * Require that deep linking is on for a tool in a placement.
+     *
+     * @param int $toolid the tool the content is selected from.
+     * @param string $placementtype the placement type string.
+     * @return void
+     * @throws \core\exception\moodle_exception if it is off, or the tool is not in the placement.
+     */
+    public static function require_deep_linking(int $toolid, string $placementtype): void {
+        $config = placement_repository::get_placement_config_by_placement_type($toolid, $placementtype);
+        if (empty($config->supports_deep_linking)) {
+            throw new \core\exception\moodle_exception('errordeeplinkingnotsupported', 'core_ltix');
+        }
     }
 }

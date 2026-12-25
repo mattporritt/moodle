@@ -88,9 +88,10 @@ final class contentitem_return_test extends \advanced_testcase {
      * Run the return page as the current user, with a resource link that the tool signed.
      *
      * @param array $params the parameters of the return URL.
+     * @param array|null $contentitems the content items, or null for a single resource link.
      * @return array [what the page handed to the form or null, what it threw or null]
      */
-    private function post_response(array $params): array {
+    private function post_response(array $params, ?array $contentitems = null): array {
         global $CFG, $SESSION, $USER, $DB, $PAGE, $OUTPUT;
 
         $prefix = 'https://purl.imsglobal.org/spec/lti';
@@ -103,7 +104,7 @@ final class contentitem_return_test extends \advanced_testcase {
             "$prefix/claim/message_type" => 'LtiDeepLinkingResponse',
             "$prefix/claim/version" => constants::LTI_VERSION_1P3,
             "$prefix/claim/deployment_id" => (string) $this->typeid,
-            "$prefix-dl/claim/content_items" => [
+            "$prefix-dl/claim/content_items" => $contentitems ?? [
                 ['type' => 'ltiResourceLink', 'title' => 'Chosen quiz', 'url' => 'https://tool.example.com/quiz/42'],
             ],
         ], $this->toolprivatekey, 'RS256', 'tool-key');
@@ -118,13 +119,12 @@ final class contentitem_return_test extends \advanced_testcase {
         } catch (\Throwable $e) {
             $thrown = $e;
         }
-        ob_end_clean();
+        $output = ob_get_clean();
         $_GET = $_POST = $_REQUEST = [];
 
         $returned = null;
-        $call = '/amd\.init\((.*?)\); M\.util\.js_complete\(\'core_ltix\/contentitem_return\'\)/s';
-        if (!$thrown && preg_match($call, $PAGE->requires->get_end_code(), $matches)) {
-            $returned = json_decode($matches[1], true);
+        if (!$thrown && preg_match('/ data-returndata="([^"]*)"/', $output, $matches)) {
+            $returned = json_decode(htmlspecialchars_decode($matches[1], ENT_QUOTES), true);
         }
         return [$returned, $thrown];
     }
@@ -154,6 +154,44 @@ final class contentitem_return_test extends \advanced_testcase {
 
         $this->assertNull($thrown, (string) $thrown?->getMessage());
         $this->assertSame('Chosen quiz', $returned['name']);
+    }
+
+    /**
+     * Several items are more data than js_call_amd() accepts as arguments, and come back unchanged with no debugging notice.
+     */
+    public function test_several_items_come_back(): void {
+        $this->set_teacher();
+        $text = str_repeat('"Quotes" & <b>tags</b> </script> ', 40);
+
+        [$returned, $thrown] = $this->post_response($this->start_selection(), [
+            ['type' => 'ltiResourceLink', 'title' => 'Chapter 1', 'text' => $text, 'url' => 'https://tool.example.com/1'],
+            ['type' => 'ltiResourceLink', 'title' => 'Chapter 2', 'text' => $text, 'url' => 'https://tool.example.com/2'],
+        ]);
+
+        $this->assertNull($thrown, (string) $thrown?->getMessage());
+        $this->assertSame(['Chapter 1', 'Chapter 2'], array_column($returned['multiple'], 'name'));
+        $this->assertSame($text, $returned['multiple'][1]['introeditor']['text']);
+        $this->assertDebuggingNotCalled();
+    }
+
+    /**
+     * Content can be returned once for a selection.
+     */
+    public function test_content_is_returned_once(): void {
+        global $PAGE;
+
+        $this->set_teacher();
+        $params = $this->start_selection();
+
+        [$returned] = $this->post_response($params);
+        $this->assertSame('Chosen quiz', $returned['name']);
+
+        // The page has been printed, so start the next request from a clean one.
+        $PAGE = new \moodle_page();
+        [$returned, $thrown] = $this->post_response($params);
+        $this->assertInstanceOf(moodle_exception::class, $thrown);
+        $this->assertSame('invalidrequest', $thrown->errorcode);
+        $this->assertNull($returned);
     }
 
     /**

@@ -38,4 +38,35 @@ class behat_core_ltix extends behat_base {
         $url = new \moodle_url('/ltix/toolconfigure.php', ['cartridgeurl' => $CFG->wwwroot . $path]);
         $this->execute('behat_general::i_visit', [$url]);
     }
+
+    /**
+     * Double-click the button that selects content from an LTI tool.
+     *
+     * Both clicks are sent before Behat waits for the page, so the second arrives while the dialogue is being opened.
+     *
+     * @When /^I double-click the LTI "([^"]*)" button$/
+     * @param string $button the button
+     */
+    public function i_double_click_the_lti_button(string $button): void {
+        $node = $this->get_selected_node('button', $button);
+        $this->execute_js_on_node($node, '{{ELEMENT}}.click(); {{ELEMENT}}.click();');
+    }
+
+    /**
+     * Press a button of the tool in the content selection dialogue, and go back to the page that opened the dialogue.
+     *
+     * This is one step because the tool's frame is removed when the content is returned, and Behat cannot wait in a frame that
+     * is gone.
+     *
+     * @When /^I press "([^"]*)" in the LTI content selection dialogue$/
+     * @param string $button the button of the tool
+     */
+    public function i_press_in_the_lti_content_selection_dialogue(string $button): void {
+        $this->execute('behat_general::switch_to_iframe', ['contentitem-page-iframe']);
+        $this->get_selected_node('button', $button)->click();
+        $this->getSession()->switchToIFrame();
+
+        // The dialogue closes once the return page has loaded in the frame.
+        $this->execute('behat_general::wait_until_does_not_exists', ['.contentitem-modal', 'css_element']);
+    }
 }
