@@ -25,7 +25,6 @@
 
 require_once(__DIR__ . '/../config.php');
 require_once($CFG->libdir . '/adminlib.php');
-use core_ltix\local\ltiservice\service_helper;
 
 $id = required_param('id', PARAM_INT);
 $tab = optional_param('tab', '', PARAM_ALPHAEXT);
@@ -58,7 +57,7 @@ if ($duplicate) {
 }
 
 
-$profileservice = service_helper::get_service_by_name('profile');
+$profileservice = \core_ltix\helper::get_service_by_name('profile');
 if (empty($profileservice)) {
     redirect($redirect, get_string('noprofileservice', 'core_ltix'));
 }
