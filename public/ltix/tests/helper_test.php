@@ -286,6 +286,51 @@ final class helper_test extends lti_testcase {
     }
 
     /**
+     * The content items are read from the tool's response.
+     */
+    public function test_get_content_items_from_response(): void {
+        $tool = (object) ['ltiversion' => constants::LTI_VERSION_1];
+        $json = json_encode(['@graph' => [['title' => 'Item 1'], ['title' => 'Item 2']]]);
+
+        $items = helper::get_content_items_from_response($tool, 'ContentItemSelection', constants::LTI_VERSION_1, $json);
+
+        $this->assertEquals([(object) ['title' => 'Item 1'], (object) ['title' => 'Item 2']], $items);
+        $this->assertDebuggingNotCalled();
+    }
+
+    /**
+     * A wrong message type and LTI version give debugging notices, but the content items are still read.
+     */
+    public function test_get_content_items_from_response_mismatch(): void {
+        $tool = (object) ['ltiversion' => constants::LTI_VERSION_1P3];
+
+        $items = helper::get_content_items_from_response($tool, 'Other', constants::LTI_VERSION_1, '{"@graph": []}');
+
+        $this->assertSame([], $items);
+        $this->assertDebuggingCalledCount(2);
+    }
+
+    /**
+     * A response that is not a list of content items is refused.
+     *
+     * @param string $json the content_items parameter.
+     * @param string $errorcode the expected error.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith(['not JSON', 'errorinvaliddata'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['{"items": []}', 'errorinvalidresponseformat'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['{"@graph": "Item"}', 'errorinvalidresponseformat'])]
+    public function test_get_content_items_from_response_invalid(string $json, string $errorcode): void {
+        $tool = (object) ['ltiversion' => constants::LTI_VERSION_1];
+
+        try {
+            helper::get_content_items_from_response($tool, 'ContentItemSelection', constants::LTI_VERSION_1, $json);
+            $this->fail('An exception was expected.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame($errorcode, $e->errorcode);
+        }
+    }
+
+    /**
      * Test adding a single gradable item through content item.
      */
     public function test_tool_configuration_from_content_item_single_gradable(): void {

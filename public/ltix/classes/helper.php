@@ -402,6 +402,45 @@ class helper {
     }
 
     /**
+     * Get the content items from a tool's response to a content item selection request.
+     *
+     * @param stdClass $tool The tool, a record from the lti_types table.
+     * @param string $messagetype The value for the lti_message_type parameter.
+     * @param string $ltiversion The value for the lti_version parameter.
+     * @param string $contentitemsjson The JSON string for the content_items parameter, in the LTI 1.1 Content-Item format.
+     * @return array The content items, as objects.
+     * @throws moodle_exception If the JSON is not a list of content items.
+     */
+    public static function get_content_items_from_response(
+        stdClass $tool,
+        string $messagetype,
+        string $ltiversion,
+        string $contentitemsjson
+    ): array {
+        // A wrong message type or LTI version only gives a debugging notice, as neither is used to process the content items.
+        if ($messagetype !== 'ContentItemSelection') {
+            debugging(
+                "lti_message_type is invalid: {$messagetype}. It should be set to 'ContentItemSelection'.",
+                DEBUG_DEVELOPER
+            );
+        }
+        if ($ltiversion !== $tool->ltiversion) {
+            debugging("lti_version from response does not match the tool's configuration. Tool: {$tool->ltiversion}," .
+                " Response: {$ltiversion}", DEBUG_DEVELOPER);
+        }
+
+        $response = json_decode($contentitemsjson);
+        if (empty($response)) {
+            throw new moodle_exception('errorinvaliddata', 'core_ltix', '', $contentitemsjson);
+        }
+        if (!isset($response->{'@graph'}) || !is_array($response->{'@graph'})) {
+            throw new moodle_exception('errorinvalidresponseformat', 'core_ltix');
+        }
+
+        return $response->{'@graph'};
+    }
+
+    /**
      * Processes the tool provider's response to the ContentItemSelectionRequest and builds the configuration data from the
      * selected content item. This configuration data can be then used when adding a tool into the course.
      *

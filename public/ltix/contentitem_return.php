@@ -24,6 +24,7 @@
  */
 
 use core_ltix\local\placement\content_item_selection;
+use core_ltix\local\placement\placements_manager;
 
 require_once(__DIR__ . '/../config.php');
 
@@ -91,13 +92,18 @@ $selection->finish();
 $returndata = null;
 if (empty($errormsg) && !empty($items)) {
     try {
-        $returndata = \core_ltix\helper::tool_configuration_from_content_item(
-            $id,
-            $messagetype,
-            $version,
-            $consumerkey,
-            $items
-        );
+        $tool = \core_ltix\helper::get_type($id);
+        if (!$tool) {
+            throw new moodle_exception('errortooltypenotfound', 'core_ltix');
+        }
+        $contentitems = \core_ltix\helper::get_content_items_from_response($tool, $messagetype, $version, $items);
+        if ($contentitems) {
+            // Without a formatter, the placement gets the content items as the tool returned them.
+            $formatter = placements_manager::get_instance()
+                ->get_deeplinking_placement_instance($selection->placementtype)
+                ::get_content_item_data_formatter();
+            $returndata = $formatter ? $formatter->format($contentitems, $tool) : (object) $contentitems;
+        }
     } catch (moodle_exception $e) {
         $errormsg = $e->getMessage();
     }
