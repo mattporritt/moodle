@@ -28,9 +28,9 @@ use PHPUnit\Framework\Attributes\CoversFunction;
 #[CoversFunction('xmldb_lti_uninstall')]
 final class uninstall_test extends \advanced_testcase {
     /**
-     * Test that uninstalling removes the links and submissions of mod_lti activities and keeps those of other components.
+     * Test that uninstalling removes the links, submissions and settings of mod_lti activities and keeps those of other components.
      */
-    public function test_uninstall_removes_only_mod_lti_links_and_submissions(): void {
+    public function test_uninstall_removes_only_mod_lti_link_data(): void {
         global $CFG, $DB;
         require_once($CFG->dirroot . '/mod/lti/db/uninstall.php');
         $this->resetAfterTest();
@@ -61,9 +61,13 @@ final class uninstall_test extends \advanced_testcase {
         $DB->insert_record('lti_submission', ['ltiresourcelinkid' => $mylinkid] + $record);
         $DB->insert_record('lti_submission', ['ltiresourcelinkid' => $other->get('id')] + $record);
 
+        \core_ltix\helper::set_tool_settings(['key' => 'mine'], -1, $course->id, $mylinkid);
+        \core_ltix\helper::set_tool_settings(['key' => 'other'], -1, $course->id, $other->get('id'));
+
         $this->assertTrue(xmldb_lti_uninstall());
 
-        // Only the submissions of the links of mod_lti go.
+        // Only the submissions and settings of the links of mod_lti go.
+        $this->assertEquals([$other->get('id')], array_column($DB->get_records('lti_tool_settings'), 'resourcelinkid'));
         $this->assertEquals([$other->get('id')], array_column($DB->get_records('lti_submission'), 'ltiresourcelinkid'));
 
         $this->assertSame(0, $DB->count_records('lti_resource_link', ['component' => 'mod_lti']));

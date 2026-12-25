@@ -221,4 +221,89 @@ final class restore_resource_link_test extends \advanced_testcase {
             $this->assertEquals($lti->name === 'One' ? 70 : 40, $submission->gradepercent);
         }
     }
+
+    /**
+     * Create an activity of an LTI 2 tool, with link and course tool settings.
+     *
+     * @return array The activity and the id of the tool proxy.
+     */
+    private function create_activity_with_tool_settings(): array {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $typeid = $this->getDataGenerator()->get_plugin_generator('mod_lti')->create_tool_types([
+            'name' => 'Proxy tool',
+            'baseurl' => 'https://example.com/tool',
+        ]);
+        $proxyid = 7;
+        $DB->update_record('lti_types', ['id' => $typeid, 'toolproxyid' => $proxyid, 'enabledcapability' => '']);
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $typeid]);
+        $linkid = activity_resource_link::get($lti->cmid)->get('id');
+        \core_ltix\helper::set_tool_settings(['key' => 'link'], $proxyid, $course->id, $linkid);
+        \core_ltix\helper::set_tool_settings(['key' => 'course'], $proxyid, $course->id);
+
+        return [$lti, $proxyid];
+    }
+
+    /**
+     * Test that the copy of an activity gets the tool settings of the link on its own link.
+     */
+    public function test_duplicate_activity_with_tool_settings(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$lti, $proxyid] = $this->create_activity_with_tool_settings();
+
+        $newcm = formatactions::cm($lti->course)->duplicate(cmid: $lti->cmid);
+
+        $newlinkid = activity_resource_link::get($newcm->id)->get('id');
+        $this->assertSame(['key' => 'link'], \core_ltix\helper::get_tool_settings($proxyid, $lti->course, $newlinkid));
+        $this->assertSame(['key' => 'course'], \core_ltix\helper::get_tool_settings($proxyid, $lti->course));
+        $this->assertSame(3, $DB->count_records('lti_tool_settings'));
+    }
+
+    /**
+     * Test that tool settings are not restored from a backup made before 6.0, which has no resource link.
+     */
+    public function test_restore_without_a_link_ignores_tool_settings(): void {
+        global $CFG, $DB, $USER;
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$lti] = $this->create_activity_with_tool_settings();
+
+        $bc = new \backup_controller(
+            \backup::TYPE_1ACTIVITY,
+            $lti->cmid,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            $USER->id
+        );
+        $bc->execute_plan();
+        $backupid = $bc->get_backupid();
+        $bc->destroy();
+        $file = "{$CFG->tempdir}/backup/{$backupid}/activities/lti_{$lti->cmid}/lti.xml";
+        $xml = file_get_contents($file);
+        $this->assertStringContainsString('<ltitoolsetting ', $xml);
+        file_put_contents($file, preg_replace('~<ltiresourcelink .*?</ltiresourcelink>~s', '', $xml, -1, $removed));
+        $this->assertSame(1, $removed);
+
+        $rc = new \restore_controller(
+            $backupid,
+            $lti->course,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            $USER->id,
+            \backup::TARGET_CURRENT_ADDING
+        );
+        $this->assertTrue($rc->execute_precheck());
+        $rc->execute_plan();
+        $rc->destroy();
+
+        // The restored activity has a link, and only the original settings exist.
+        $this->assertSame(2, $DB->count_records('lti_resource_link'));
+        $this->assertSame(2, $DB->count_records('lti_tool_settings'));
+    }
 }

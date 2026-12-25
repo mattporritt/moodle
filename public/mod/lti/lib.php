@@ -235,12 +235,6 @@ function lti_delete_instance($id) {
     // Delete any dependent records here.
     lti_grade_item_delete($basiclti);
 
-    $ltitype = $DB->get_record('lti_types', array('id' => $basiclti->typeid));
-    if ($ltitype) {
-        $DB->delete_records('lti_tool_settings',
-            array('toolproxyid' => $ltitype->toolproxyid, 'course' => $basiclti->course, 'coursemoduleid' => $id));
-    }
-
     $cm = get_coursemodule_from_instance('lti', $id);
     \core_completion\api::update_completion_date_event($cm->id, 'lti', $id, null);
     activity_resource_link::delete($cm->id);

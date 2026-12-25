@@ -1070,20 +1070,20 @@ class helper {
      *
      * @param int  $toolproxyid   Id of tool proxy record (or tool ID if negative)
      * @param int  $courseid      Id of course (null if system settings)
-     * @param int  $instanceid    Id of course module (null if system or context settings)
+     * @param int  $linkid        Id of resource link (null if system or context settings)
      *
      * @return array  Array settings
      */
-    public static function get_tool_settings($toolproxyid, $courseid = null, $instanceid = null) {
+    public static function get_tool_settings($toolproxyid, $courseid = null, $linkid = null) {
         global $DB;
 
         $settings = [];
         if ($toolproxyid > 0) {
             $settingsstr = $DB->get_field('lti_tool_settings', 'settings', ['toolproxyid' => $toolproxyid,
-                'course' => $courseid, 'coursemoduleid' => $instanceid]);
+                'course' => $courseid, 'resourcelinkid' => $linkid]);
         } else {
             $settingsstr = $DB->get_field('lti_tool_settings', 'settings', ['typeid' => -$toolproxyid,
-                'course' => $courseid, 'coursemoduleid' => $instanceid]);
+                'course' => $courseid, 'resourcelinkid' => $linkid]);
         }
         if ($settingsstr !== false) {
             $settings = json_decode($settingsstr, true);
@@ -1092,14 +1092,14 @@ class helper {
     }
 
     /**
-     * Sets the tool settings (
+     * Sets the tool settings
      *
      * @param array  $settings      Array of settings
      * @param int    $toolproxyid   Id of tool proxy record (or tool ID if negative)
      * @param int    $courseid      Id of course (null if system settings)
-     * @param int    $instanceid    Id of course module (null if system or context settings)
+     * @param int    $linkid        Id of resource link (null if system or context settings)
      */
-    public static function set_tool_settings($settings, $toolproxyid, $courseid = null, $instanceid = null) {
+    public static function set_tool_settings($settings, $toolproxyid, $courseid = null, $linkid = null) {
         global $DB;
 
         if (empty($toolproxyid)) {
@@ -1109,10 +1109,10 @@ class helper {
         $json = json_encode($settings);
         if ($toolproxyid > 0) {
             $record = $DB->get_record('lti_tool_settings', ['toolproxyid' => $toolproxyid,
-                'course' => $courseid, 'coursemoduleid' => $instanceid]);
+                'course' => $courseid, 'resourcelinkid' => $linkid]);
         } else {
             $record = $DB->get_record('lti_tool_settings', ['typeid' => -$toolproxyid,
-                'course' => $courseid, 'coursemoduleid' => $instanceid]);
+                'course' => $courseid, 'resourcelinkid' => $linkid]);
         }
         if ($record !== false) {
             $DB->update_record('lti_tool_settings', (object)['id' => $record->id, 'settings' => $json, 'timemodified' => time()]);
@@ -1124,7 +1124,7 @@ class helper {
                 $record->typeid = -$toolproxyid;
             }
             $record->course = $courseid;
-            $record->coursemoduleid = $instanceid;
+            $record->resourcelinkid = $linkid;
             $record->settings = $json;
             $record->timecreated = time();
             $record->timemodified = $record->timecreated;
@@ -2797,8 +2797,13 @@ class helper {
             if (!empty($instance->course)) {
                 $settings = self::get_tool_settings($tool->toolproxyid, $instance->course);
                 $custom = array_merge($custom, self::get_custom_parameters($toolproxy, $tool, $params, $settings));
-                if (!empty($instance->id)) {
-                    $settings = self::get_tool_settings($tool->toolproxyid, $instance->course, $instance->id);
+                $resourcelink = !empty($instance->id) ? service_helper::find_resource_link_by_activity($instance->id) : null;
+                if ($resourcelink) {
+                    $settings = self::get_tool_settings(
+                        $tool->toolproxyid,
+                        $instance->course,
+                        $resourcelink->get('id')
+                    );
                     $custom = array_merge($custom, self::get_custom_parameters(
                         $toolproxy,
                         $tool,

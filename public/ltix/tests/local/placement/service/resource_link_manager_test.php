@@ -586,9 +586,9 @@ final class resource_link_manager_test extends \advanced_testcase {
     }
 
     /**
-     * Test that deleting a resource link deletes its submissions, and only its own.
+     * Test that deleting a resource link deletes its submissions and tool settings, and only its own.
      */
-    public function test_delete_resource_link_deletes_its_submissions(): void {
+    public function test_delete_resource_link_deletes_its_submissions_and_settings(): void {
         global $DB, $SITE;
 
         $this->resetAfterTest();
@@ -619,10 +619,16 @@ final class resource_link_manager_test extends \advanced_testcase {
         ];
         $DB->insert_record('lti_submission', ['ltiresourcelinkid' => $first->get('id')] + $record);
         $DB->insert_record('lti_submission', ['ltiresourcelinkid' => $second->get('id')] + $record);
+        \core_ltix\helper::set_tool_settings(['key' => 'course'], -1, $SITE->id);
+        \core_ltix\helper::set_tool_settings(['key' => 'first'], -1, $SITE->id, $first->get('id'));
+        \core_ltix\helper::set_tool_settings(['key' => 'second'], -1, $SITE->id, $second->get('id'));
 
         $this->assertTrue(resource_link_manager::delete_resource_link($first));
 
         $this->assertEquals([$second->get('id')], array_column($DB->get_records('lti_submission'), 'ltiresourcelinkid'));
+        $this->assertSame([], \core_ltix\helper::get_tool_settings(-1, $SITE->id, $first->get('id')));
+        $this->assertSame(['key' => 'second'], \core_ltix\helper::get_tool_settings(-1, $SITE->id, $second->get('id')));
+        $this->assertSame(['key' => 'course'], \core_ltix\helper::get_tool_settings(-1, $SITE->id));
     }
 
     /**

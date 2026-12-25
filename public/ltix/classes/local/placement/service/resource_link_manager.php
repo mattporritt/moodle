@@ -176,9 +176,10 @@ class resource_link_manager {
     }
 
     /**
-     * Deletes a resource link and its submissions.
+     * Deletes a resource link, its submissions and its tool settings.
      *
-     * The submissions belong to the link, so they are deleted with it for every component that owns links.
+     * The submissions and settings belong to the link, so they are deleted with it for every component that owns
+     * links.
      *
      * @param resource_link $resourcelink The resource link to delete.
      * @return bool True on success, or false if no deletion was performed.
@@ -187,6 +188,7 @@ class resource_link_manager {
         global $DB;
 
         $DB->delete_records('lti_submission', ['ltiresourcelinkid' => $resourcelink->get('id')]);
+        $DB->delete_records('lti_tool_settings', ['resourcelinkid' => $resourcelink->get('id')]);
         return $resourcelink->delete();
     }
 }

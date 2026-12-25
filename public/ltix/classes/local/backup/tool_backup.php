@@ -62,8 +62,17 @@ class tool_backup {
      *
      * @param backup_nested_element $parent The element to add the tool under.
      * @param int|null $typeid The id of the tool the item uses, if any.
+     * @param string $component The component that owns the resource link of the item.
+     * @param string $itemtype The type of the resource link within the component.
+     * @param int $itemid The id of the item, or a backup::VAR_* constant that resolves to it.
      */
-    public static function add_tool_structure(backup_nested_element $parent, ?int $typeid): void {
+    public static function add_tool_structure(
+        backup_nested_element $parent,
+        ?int $typeid,
+        string $component,
+        string $itemtype,
+        int $itemid = backup::VAR_MODID
+    ): void {
         $ltitype = new backup_nested_element('ltitype', ['id'], [
             'name',
             'baseurl',
@@ -128,13 +137,20 @@ class tool_backup {
         }
 
         if (!empty($typedata->toolproxyid)) {
-            // An LTI 2 tool: add the tool settings of the current item.
+            // An LTI 2 tool: add the tool settings of the resource link of the current item.
             $ltitoolproxy->set_source_array([['id' => $typedata->toolproxyid]]);
             $ltitoolsetting->set_source_sql(
-                "SELECT *
-                   FROM {lti_tool_settings}
-                  WHERE toolproxyid = ? AND course = ? AND coursemoduleid = ?",
-                [backup_helper::is_sqlparam($typedata->toolproxyid), backup::VAR_COURSEID, backup::VAR_MODID]
+                "SELECT s.id, s.settings, s.timecreated, s.timemodified
+                   FROM {lti_tool_settings} s
+                   JOIN {lti_resource_link} rl ON rl.id = s.resourcelinkid
+                  WHERE s.toolproxyid = ? AND s.course = ? AND rl.component = ? AND rl.itemtype = ? AND rl.itemid = ?",
+                [
+                    backup_helper::is_sqlparam($typedata->toolproxyid),
+                    backup::VAR_COURSEID,
+                    backup_helper::is_sqlparam($component),
+                    backup_helper::is_sqlparam($itemtype),
+                    $itemid,
+                ]
             );
         } else {
             $ltitoolproxy->set_source_array([]);

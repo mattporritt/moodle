@@ -176,7 +176,7 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
      * @param mixed $data The data from backup XML file
      */
     protected function process_ltitoolsetting($data) {
-        $this->toolrestore->process_tool_setting($data, $this->task->get_moduleid());
+        $this->toolrestore->process_tool_setting($data);
     }
 
     /**

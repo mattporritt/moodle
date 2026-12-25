@@ -91,6 +91,41 @@ final class linksettings_test extends \advanced_testcase {
     }
 
     /**
+     * Test that the link id in the URL is the activity id, and that the settings are stored on the link of that activity.
+     */
+    public function test_execute_uses_the_link_of_the_activity(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$typeid, $lti] = $this->create_link();
+        $other = $this->getDataGenerator()->create_module('lti', ['course' => $lti->course, 'typeid' => $typeid]);
+        // The other activity's link has the id of this activity, so mixing up the ids would use the wrong link.
+        $DB->set_field('lti_resource_link', 'id', $lti->id + 5000, ['itemid' => $lti->cmid]);
+        $DB->set_field('lti_resource_link', 'id', $lti->id, ['itemid' => $other->cmid]);
+        $token = \core_ltix\helper::new_access_token($typeid, [toolsettings::SCOPE_TOOL_SETTINGS]);
+        $_SERVER['HTTP_Authorization'] = 'Bearer ' . $token->token;
+        $simple = 'application/vnd.ims.lti.v2.toolsettings.simple+json';
+
+        $this->set_server('PUT', $lti->id);
+        $response = new \core_ltix\local\ltiservice\response();
+        $response->set_content_type($simple);
+        $response->set_request_data(json_encode(['colour' => 'blue']));
+        (new linksettings(new toolsettings()))->execute($response);
+        $this->assertEquals(200, $response->get_code());
+
+        $this->assertSame(
+            [['course' => $lti->course, 'resourcelinkid' => (string) ($lti->id + 5000)]],
+            array_map('get_object_vars', array_values($DB->get_records('lti_tool_settings', null, '', 'course, resourcelinkid')))
+        );
+        foreach ([[$lti->id, ['colour' => 'blue']], [$other->id, []]] as [$linkid, $expected]) {
+            $this->set_server('GET', $linkid);
+            $response = new \core_ltix\local\ltiservice\response();
+            $response->set_accept($simple);
+            (new linksettings(new toolsettings()))->execute($response);
+            $this->assertSame($expected, json_decode($response->get_body(), true));
+        }
+    }
+
+    /**
      * Data provider for the method based tests.
      *
      * @return array

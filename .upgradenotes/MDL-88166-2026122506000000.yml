@@ -1,0 +1,16 @@
+issueNumber: MDL-88166
+notes:
+  core_ltix:
+    - message: >-
+        The `lti_tool_settings.coursemoduleid` field, which held the id of the
+        mod_lti activity, is now `resourcelinkid`, the id of the resource link.
+        The last argument of `\core_ltix\helper::get_tool_settings()` and
+        `\core_ltix\helper::set_tool_settings()` is now `$linkid`, the id of
+        the resource link, instead of the activity id. Use
+        `\core_ltix\local\ltiservice\service_helper::find_resource_link_by_activity()`
+        to find the link of an activity.
+        `resource_link_manager::delete_resource_link()` now also deletes the
+        tool settings of the link.
+        The upgrade deletes link settings that belong to no resource link, and
+        writes the number deleted to the upgrade log.
+      type: changed
