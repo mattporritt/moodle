@@ -1811,6 +1811,25 @@ MwIDAQAB
     }
 
     /**
+     * The deprecated content_item_to_form() gives one notice, and uses the configuration it is given and not the tool's own.
+     */
+    public function test_content_item_to_form(): void {
+        $this->resetAfterTest();
+        $tool = (object) ['id' => 5, 'name' => 'Test tool', 'ltiversion' => \core_ltix\constants::LTI_VERSION_1P3];
+        $typeconfig = (object) ['lti_acceptgrades' => \core_ltix\constants::LTI_SETTING_ALWAYS];
+
+        $config = content_item_to_form($tool, $typeconfig, (object) ['text' => 'Test text', 'custom' => (object) ['a' => 'b']]);
+
+        $this->assertDebuggingCalled();
+        $this->assertSame('Test tool', $config->name);
+        $this->assertSame('Test text', $config->introeditor['text']);
+        $this->assertSame(5, $config->typeid);
+        $this->assertSame('a=b', $config->instructorcustomparameters);
+        $this->assertSame(\core_ltix\constants::LTI_SETTING_ALWAYS, $config->instructorchoiceacceptgrades);
+        $this->assertSame(100, $config->grade_modgrade_point);
+    }
+
+    /**
      * Test lti_sign_jwt().
      */
     public function test_lti_sign_jwt(): void {

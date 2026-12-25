@@ -52,6 +52,7 @@ defined('MOODLE_INTERNAL') || die;
 
 use core_ltix\local\ltiopenid\registration_helper;
 use mod_lti\helper;
+use mod_lti\lti\placement\contentitemformatter\form\content_item_to_form_formatter;
 
 global $CFG;
 require_once($CFG->dirroot . '/ltix/OAuth.php');
@@ -602,12 +603,12 @@ function params_to_string(object $params) {
  */
 #[\core\attribute\deprecated(
     since: '6.0',
-    reason: 'Use \\core_ltix\\helper::content_item_to_form() instead',
-    mdl: 'MDL-90303',
+    reason: 'The logic has moved to \\mod_lti\\lti\\placement\\contentitemformatter\\form\\content_item_to_form_formatter',
+    mdl: 'MDL-91041',
 )]
 function content_item_to_form(object $tool, object $typeconfig, object $item): stdClass {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
-    return \core_ltix\helper::content_item_to_form($tool, $typeconfig, $item);
+    return (new content_item_to_form_formatter())->content_item_to_form_data($item, $tool, $typeconfig);
 }
 
 /**
@@ -626,18 +627,18 @@ function content_item_to_form(object $tool, object $typeconfig, object $item): s
  */
 #[\core\attribute\deprecated(
     since: '6.0',
-    reason: 'Use \\core_ltix\\helper::tool_configuration_from_content_item() instead',
-    mdl: 'MDL-90303',
+    reason: 'Use \\core_ltix\\helper::get_content_items_from_response() and ' .
+        '\\mod_lti\\lti\\placement\\contentitemformatter\\form\\content_item_to_form_formatter instead',
+    mdl: 'MDL-91041',
 )]
 function lti_tool_configuration_from_content_item($typeid, $messagetype, $ltiversion, $consumerkey, $contentitemsjson) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
-    return \core_ltix\helper::tool_configuration_from_content_item(
-        $typeid,
-        $messagetype,
-        $ltiversion,
-        $consumerkey,
-        $contentitemsjson
-    );
+    $tool = \core_ltix\helper::get_type($typeid);
+    if (!$tool) {
+        throw new moodle_exception('errortooltypenotfound', 'core_ltix');
+    }
+    $items = \core_ltix\helper::get_content_items_from_response($tool, $messagetype, $ltiversion, $contentitemsjson);
+    return (new content_item_to_form_formatter())->format($items, $tool);
 }
 
 /**
