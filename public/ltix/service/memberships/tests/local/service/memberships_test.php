@@ -38,7 +38,7 @@ final class memberships_test extends \advanced_testcase {
      * @return string|null The outcome service URL, or null if none was returned.
      */
     private function get_outcome_service_url(): ?string {
-        global $CFG, $DB;
+        global $CFG;
         require_once($CFG->dirroot . '/mod/lti/locallib.php');
 
         // Use an http site so a forced https URL can be told apart from the default.
@@ -54,7 +54,7 @@ final class memberships_test extends \advanced_testcase {
             'ltixservice_memberships' => memberships::SERVICE_ENABLED,
         ]);
         $module = $generator->create_module('lti', ['course' => $course->id, 'typeid' => $typeid]);
-        $lti = $DB->get_record('lti', ['id' => $module->id], '*', MUST_EXIST);
+        $link = \core_ltix\local\ltiservice\service_helper::get_resource_link_by_activity($module->id);
 
         $_SERVER['REQUEST_METHOD'] = 'GET';
         $_SERVER['PATH_INFO'] = "/CourseSection/{$course->id}/bindings/{$typeid}/memberships";
@@ -73,7 +73,7 @@ final class memberships_test extends \advanced_testcase {
             '',
             0,
             0,
-            $lti,
+            $link,
             null,
             $response
         ));

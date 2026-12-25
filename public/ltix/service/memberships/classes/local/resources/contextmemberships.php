@@ -26,8 +26,8 @@
 namespace ltixservice_memberships\local\resources;
 
 use core_ltix\local\ltiservice\resource_base;
+use core_ltix\local\ltiservice\service_helper;
 use ltixservice_memberships\local\service\memberships;
-use core_availability\info_module;
 
 /**
  * A resource implementing Context Memberships.
@@ -67,8 +67,8 @@ class contextmemberships extends resource_base {
         $limitnum = optional_param('limit', 0, PARAM_INT);
         $limitfrom = optional_param('from', 0, PARAM_INT);
         $linkid = optional_param('rlid', '', PARAM_TEXT);
-        $lti = null;
-        $modinfo = null;
+        $link = null;
+        $info = null;
 
         if ($limitnum <= 0) {
             $limitfrom = 0;
@@ -101,16 +101,17 @@ class contextmemberships extends resource_base {
                 throw new \Exception("Not Found: Course instance {$course->id} doesn't exist", 404);
             }
             if (!empty($linkid)) {
-                if (!($lti = $DB->get_record('lti', ['id' => $linkid], 'id,course,typeid,servicesalt', IGNORE_MISSING))) {
+                // Tools know the link of an activity by the activity id.
+                try {
+                    $link = ctype_digit($linkid) ? service_helper::get_resource_link_by_activity((int) $linkid) : null;
+                } catch (\Exception $e) {
+                    $link = null;
+                }
+                $linkcontext = $link ? \core\context::instance_by_id($link->get('contextid')) : null;
+                if (!$linkcontext || $linkcontext->get_course_context()->instanceid != $course->id) {
                     throw new \Exception("Not Found: LTI link {$linkid} doesn't exist", 404);
                 }
-                $modinfo = get_fast_modinfo($course);
-                $cm = get_coursemodule_from_instance('lti', $linkid, $lti->course, false, MUST_EXIST);
-                $cm = $modinfo->get_cm($cm->id);
-                $modinfo = new info_module($cm);
-                if ($modinfo->is_available_for_all()) {
-                    $modinfo = null;
-                }
+                $info = memberships::get_link_availability($link);
             }
 
             $json = $this->get_service()->get_members_json(
@@ -120,8 +121,8 @@ class contextmemberships extends resource_base {
                 $role,
                 $limitfrom,
                 $limitnum,
-                $lti,
-                $modinfo,
+                $link,
+                $info,
                 $response
             );
 
