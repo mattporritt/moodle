@@ -357,6 +357,8 @@ class mod_lti_mod_form extends moodleform_mod {
         // For tools supporting content selection, add the 'Select content button'.
         $config = \core_ltix\helper::get_type_config($tooltypeid);
         $supportscontentitemselection = !empty($config['contentitem']);
+        // A newly registered LTI 2 tool has no launch container in its config.
+        $toollaunchcontainer = $config['launchcontainer'] ?? \core_ltix\constants::LTI_LAUNCH_CONTAINER_DEFAULT;
 
         if ($supportscontentitemselection) {
             $contentitemurl = new moodle_url('/mod/lti/contentitem.php');
@@ -393,7 +395,7 @@ class mod_lti_mod_form extends moodleform_mod {
             \core_ltix\constants::LTI_LAUNCH_CONTAINER_EMBED,
             \core_ltix\constants::LTI_LAUNCH_CONTAINER_EMBED_NO_BLOCKS,
         ];
-        if (in_array($config['launchcontainer'], $embedcontainers)) {
+        if (in_array($toollaunchcontainer, $embedcontainers)) {
             $mform->addElement('checkbox', 'showtitlelaunch', get_string('display_name', 'lti'));
             $mform->setDefault('showtitlelaunch', true);
             $mform->addHelpButton('showtitlelaunch', 'display_name', 'lti');
@@ -420,7 +422,7 @@ class mod_lti_mod_form extends moodleform_mod {
             \core_ltix\constants::LTI_LAUNCH_CONTAINER_EMBED,
             \core_ltix\constants::LTI_LAUNCH_CONTAINER_EMBED_NO_BLOCKS,
         ];
-        if (in_array($config['launchcontainer'], $embedcontainers)) {
+        if (in_array($toollaunchcontainer, $embedcontainers)) {
             $mform->addElement('checkbox', 'showdescriptionlaunch', get_string('display_description', 'lti'));
             $mform->addHelpButton('showdescriptionlaunch', 'display_description', 'lti');
         } else {

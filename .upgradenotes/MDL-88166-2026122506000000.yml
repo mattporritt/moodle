@@ -13,4 +13,6 @@ notes:
         tool settings of the link.
         The upgrade deletes link settings that belong to no resource link, and
         writes the number deleted to the upgrade log.
+        Link settings in backups made before 6.0 are not restored, as those
+        backups selected them by the wrong id.
       type: changed

@@ -42,6 +42,7 @@ require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
  * - A site tool is not matched on another site. The item is restored with no tool.
  * - A course tool that already exists in the course with the same URL and name is reused instead of created.
  * - A resource link is restored with its item. Its item, context and tool follow the restored item and tool.
+ * - The tool settings of a link follow the restored link and tool. With no restored tool they are not restored.
  * - The link text is a copy of the item's content, so it can hold content links. The owner decodes them by adding
  *   {@see tool_restore::get_decode_content()} to its restore task's decode contents.
  *
@@ -61,6 +62,9 @@ class tool_restore {
 
     /** @var \stdClass[] The tool settings of the item, which wait for its resource link to be restored. */
     private array $toolsettings = [];
+
+    /** @var resource_link|null The last resource link restored. */
+    private ?resource_link $resourcelink = null;
 
     /**
      * Create the helper for a structure step.
@@ -88,6 +92,7 @@ class tool_restore {
             new restore_path_element('ltitoolsetting', "{$parentpath}/ltitype/ltitoolproxy/ltitoolsettings/ltitoolsetting"),
             new restore_path_element('lticoursevisible', "{$parentpath}/lticoursevisible"),
             new restore_path_element('ltiresourcelink', "{$parentpath}/ltiresourcelink"),
+            new restore_path_element('ltilinksetting', "{$parentpath}/ltiresourcelink/ltilinksettings/ltilinksetting"),
         ];
     }
 
@@ -189,12 +194,6 @@ class tool_restore {
      */
     public function process_tool_setting(array|\stdClass $data): void {
         $data = (object) $data;
-        $data->toolproxyid = $this->step->get_new_parentid('ltitoolproxy');
-
-        if (!$data->toolproxyid) {
-            return;
-        }
-
         $data->course = $this->get_courseid();
         $this->toolsettings[] = $data;
     }
@@ -263,17 +262,45 @@ class tool_restore {
         ]);
         $link->save();
 
-        foreach ($this->toolsettings as $toolsetting) {
-            $toolsetting->resourcelinkid = $link->get('id');
-            $DB->insert_record('lti_tool_settings', $toolsetting);
+        // The tool proxy comes from the restored tool, as only the first item that uses a tool restores it.
+        $toolproxyid = $this->toolsettings ? $DB->get_field('lti_types', 'toolproxyid', ['id' => $link->get('typeid')]) : null;
+        if ($toolproxyid) {
+            foreach ($this->toolsettings as $toolsetting) {
+                $toolsetting->toolproxyid = $toolproxyid;
+                $toolsetting->resourcelinkid = $link->get('id');
+                $DB->insert_record('lti_tool_settings', $toolsetting);
+            }
         }
         $this->toolsettings = [];
+        $this->resourcelink = $link;
 
         // The link text is a copy of the item's content, so it holds content-link placeholders that restore decodes later.
         // The owner decodes the 'text' field of the mapped links, see {@see tool_restore::RESOURCE_LINK_MAPPING}.
         $this->step->set_mapping(self::RESOURCE_LINK_MAPPING, $data->id, $link->get('id'));
 
         return $link;
+    }
+
+    /**
+     * Restore a tool setting of a resource link, for a tool with no tool proxy.
+     *
+     * The setting goes with the link restored by {@see self::process_resource_link()}, which the backup holds it under.
+     *
+     * @param array|\stdClass $data The ltilinksetting data from the backup.
+     */
+    public function process_link_setting(array|\stdClass $data): void {
+        global $DB;
+
+        $data = (object) $data;
+        $data->typeid = $this->resourcelink->get('typeid');
+
+        if (!$data->typeid) {
+            return;
+        }
+
+        $data->course = $this->get_courseid();
+        $data->resourcelinkid = $this->resourcelink->get('id');
+        $DB->insert_record('lti_tool_settings', $data);
     }
 
     /**
