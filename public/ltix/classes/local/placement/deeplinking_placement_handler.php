@@ -17,6 +17,7 @@
 namespace core_ltix\local\placement;
 
 use core\context;
+use core_ltix\local\placement\contentitemformatter\content_item_data_formatter;
 
 /**
  * Abstract class modelling deep linking placements.
@@ -36,5 +37,14 @@ abstract class deeplinking_placement_handler implements placement_handler {
      * @return void
      */
     public function content_item_selection_capabilities(context $context): void {
+    }
+
+    /**
+     * Get the formatter that turns the content items a tool returns into the data that this placement uses.
+     *
+     * @return content_item_data_formatter|null null to pass the content items on as the tool returned them.
+     */
+    public static function get_content_item_data_formatter(): ?content_item_data_formatter {
+        return null;
     }
 }
