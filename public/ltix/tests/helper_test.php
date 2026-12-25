@@ -34,6 +34,7 @@
 
 namespace core_ltix;
 
+use core_ltix\local\ltiservice\service_helper;
 use core_ltix\local\placement\placement_repository;
 
 defined('MOODLE_INTERNAL') || die();
@@ -1396,7 +1397,7 @@ final class helper_test extends lti_testcase {
                 'toolproxyid' => 0,
                 'typeid' => $typeid,
                 'course' => $course->id,
-                'coursemoduleid' => null,
+                'resourcelinkid' => null,
                 'settings' => '{}',
                 'timecreated' => time(),
                 'timemodified' => time(),
@@ -1474,7 +1475,7 @@ final class helper_test extends lti_testcase {
                 'toolproxyid' => 0,
                 'typeid' => $typeid,
                 'course' => $course->id,
-                'coursemoduleid' => null,
+                'resourcelinkid' => null,
                 'settings' => '{}',
                 'timecreated' => time(),
                 'timemodified' => time(),
@@ -1491,7 +1492,7 @@ final class helper_test extends lti_testcase {
             'toolproxyid' => $proxyid,
             'typeid' => null,
             'course' => $course->id,
-            'coursemoduleid' => null,
+            'resourcelinkid' => null,
             'settings' => '{}',
             'timecreated' => time(),
             'timemodified' => time(),
@@ -1565,9 +1566,9 @@ final class helper_test extends lti_testcase {
     }
 
     /**
-     * Test saving instance-level (course module) tool settings for an LTI 1.x tool, which has no tool proxy.
+     * Test saving link level tool settings for an LTI 1.x tool, which has no tool proxy.
      */
-    public function test_set_tool_settings_instance_without_tool_proxy(): void {
+    public function test_set_tool_settings_link_without_tool_proxy(): void {
         global $DB;
         $this->resetAfterTest();
 
@@ -1575,24 +1576,25 @@ final class helper_test extends lti_testcase {
         $ltigenerator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
         $typeid = $ltigenerator->create_tool_types(['baseurl' => 'http://example.com/tool']);
         $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $typeid]);
+        $linkid = service_helper::find_resource_link_by_activity($lti->id)->get('id');
 
-        helper::set_tool_settings(['instkey' => 'one'], -$typeid, $course->id, $lti->cmid);
+        helper::set_tool_settings(['linkkey' => 'one'], -$typeid, $course->id, $linkid);
 
         $record = $DB->get_record('lti_tool_settings', [
             'typeid' => $typeid,
             'course' => $course->id,
-            'coursemoduleid' => $lti->cmid,
+            'resourcelinkid' => $linkid,
         ], '*', MUST_EXIST);
         $this->assertNull($record->toolproxyid);
-        $this->assertEquals(['instkey' => 'one'], helper::get_tool_settings(-$typeid, $course->id, $lti->cmid));
+        $this->assertEquals(['linkkey' => 'one'], helper::get_tool_settings(-$typeid, $course->id, $linkid));
 
-        // Instance settings are independent of the system and course settings.
+        // Link settings are independent of the system and course settings.
         $this->assertEquals([], helper::get_tool_settings(-$typeid));
         $this->assertEquals([], helper::get_tool_settings(-$typeid, $course->id));
 
         // Saving again updates the existing record.
-        helper::set_tool_settings(['instkey' => 'two'], -$typeid, $course->id, $lti->cmid);
-        $this->assertEquals(['instkey' => 'two'], helper::get_tool_settings(-$typeid, $course->id, $lti->cmid));
+        helper::set_tool_settings(['linkkey' => 'two'], -$typeid, $course->id, $linkid);
+        $this->assertEquals(['linkkey' => 'two'], helper::get_tool_settings(-$typeid, $course->id, $linkid));
         $this->assertEquals(1, $DB->count_records('lti_tool_settings', ['typeid' => $typeid]));
     }
 
@@ -1773,5 +1775,37 @@ final class helper_test extends lti_testcase {
         $this->assertEquals('1', $placementconfig->supports_deep_linking);
         $this->assertEquals('disabled', $placementconfig->default_usage);
         $this->assertEquals(constants::LTI_COURSEVISIBLE_NO, helper::get_type($hiddenid)->coursevisible);
+    }
+
+    /**
+     * Test that an LTI 2 launch sends the settings of the activity's own link when link ids differ from activity ids.
+     */
+    public function test_build_custom_parameters_uses_the_settings_of_the_link(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        // An unrelated link makes the ids of later links differ from the ids of their activities.
+        $DB->insert_record('lti_resource_link', [
+            'typeid' => 0, 'component' => 'mod_other', 'itemtype' => 'mod_other:placement', 'itemid' => 1,
+            'contextid' => \core\context\course::instance($course->id)->id, 'url' => 'https://example.com', 'title' => 'Other',
+        ]);
+        $toolproxy = (object) ['id' => 7];
+        $tool = (object) ['toolproxyid' => 7, 'parameter' => '', 'enabledcapability' => ''];
+        $activities = [];
+        foreach (['one', 'two'] as $name) {
+            $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+            $link = service_helper::find_resource_link_by_activity($lti->id);
+            $this->assertNotEquals($lti->id, $link->get('id'));
+            helper::set_tool_settings(['linkkey' => $name], 7, $course->id, $link->get('id'));
+            $activities[$name] = $lti;
+        }
+        helper::set_tool_settings(['coursekey' => 'course'], 7, $course->id);
+
+        foreach ($activities as $name => $lti) {
+            $custom = helper::build_custom_parameters($toolproxy, $tool, $lti, [], '', '', true);
+            $this->assertSame($name, $custom['custom_linkkey']);
+            $this->assertSame('course', $custom['custom_coursekey']);
+        }
     }
 }

@@ -274,6 +274,81 @@ class upgrade_helper {
     }
 
     /**
+     * Add the lti_tool_settings.resourcelinkid field and its foreign key, if they do not exist.
+     *
+     * The field holds the id of the resource link the settings belong to, or null for site and course settings. It replaces
+     * coursemoduleid. Both fields exist until {@see self::move_tool_settings_to_resource_links()} drops coursemoduleid.
+     */
+    public static function add_tool_settings_resource_link_field(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('lti_tool_settings');
+        $field = new \xmldb_field('resourcelinkid', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'course');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $index = new \xmldb_index('resourcelinkid', XMLDB_INDEX_NOTUNIQUE, ['resourcelinkid']);
+        if (!$dbman->index_exists($table, $index)) {
+            $key = new \xmldb_key('resourcelinkid', XMLDB_KEY_FOREIGN, ['resourcelinkid'], 'lti_resource_link', ['id']);
+            $dbman->add_key($table, $key);
+        }
+    }
+
+    /**
+     * Point the settings of each link at the resource link of its activity, then drop lti_tool_settings.coursemoduleid.
+     *
+     * Despite its name, coursemoduleid holds the id of the activity. The link is found through the course module, as its id is
+     * not always equal to the activity id. Settings with no link are deleted, as a null link would turn them into course
+     * settings. They belong to deleted activities, or were restored with a course module id, so no tool could read them.
+     * The activity links must exist before this runs. Safe to run more than once: nothing changes once coursemoduleid is dropped.
+     */
+    public static function move_tool_settings_to_resource_links(): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/upgradelib.php');
+
+        self::add_tool_settings_resource_link_field();
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('lti_tool_settings');
+        $field = new \xmldb_field('coursemoduleid');
+        if (!$dbman->field_exists($table, $field)) {
+            return;
+        }
+
+        if ($dbman->table_exists('lti')) {
+            // Settings are read by activity and course, so both must match.
+            $DB->execute(
+                "UPDATE {lti_tool_settings}
+                    SET resourcelinkid = (SELECT rl.id
+                                            FROM {lti} lti
+                                            JOIN {course_modules} cm ON cm.instance = lti.id
+                                            JOIN {modules} m ON m.id = cm.module AND m.name = :modulename
+                                            JOIN {lti_resource_link} rl ON rl.component = :component
+                                                                       AND rl.itemtype = :itemtype
+                                                                       AND rl.itemid = cm.id
+                                           WHERE lti.id = {lti_tool_settings}.coursemoduleid
+                                             AND lti.course = {lti_tool_settings}.course)
+                  WHERE coursemoduleid IS NOT NULL",
+                ['modulename' => 'lti', 'component' => 'mod_lti', 'itemtype' => 'mod_lti:activityplacement']
+            );
+        }
+
+        $orphans = 'coursemoduleid IS NOT NULL AND resourcelinkid IS NULL';
+        $count = $DB->count_records_select('lti_tool_settings', $orphans);
+        if ($count) {
+            $DB->delete_records_select('lti_tool_settings', $orphans);
+            upgrade_log(UPGRADE_LOG_NOTICE, null, "Deleted {$count} LTI tool settings that belong to no resource link.");
+        }
+
+        $index = new \xmldb_index('coursemodule', XMLDB_INDEX_NOTUNIQUE, ['coursemoduleid']);
+        if ($dbman->index_exists($table, $index)) {
+            $dbman->drop_key($table, new \xmldb_key('coursemodule', XMLDB_KEY_FOREIGN, ['coursemoduleid'], 'lti', ['id']));
+        }
+        $dbman->drop_field($table, $field);
+    }
+
+    /**
      * Remove the temporary default of lti_submission.ltiresourcelinkid, so the field matches the install file.
      */
     private static function remove_resource_link_field_default(): void {

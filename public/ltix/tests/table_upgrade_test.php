@@ -64,6 +64,7 @@ final class table_upgrade_test extends \advanced_testcase {
         upgrade_helper::create_missing_tables();
         upgrade_helper::make_toolproxyid_nullable();
         upgrade_helper::move_submissions_to_resource_links();
+        upgrade_helper::move_tool_settings_to_resource_links();
         parent::tearDown();
     }
 
@@ -260,6 +261,136 @@ final class table_upgrade_test extends \advanced_testcase {
         $version = '2026121600.01';
         $this->assertMatchesRegularExpression(
             '/if \(\$oldversion < ' . preg_quote($version, '/') . '\) \{.*?upgrade_helper::add_submission_resource_link_field\(\);'
+                . '.*?upgrade_main_savepoint\(true, ' . preg_quote($version, '/') . '\);/s',
+            $upgrade,
+        );
+    }
+
+    /**
+     * Give lti_tool_settings the 5.3 shape: coursemoduleid and its foreign key, with no resourcelinkid.
+     */
+    private function make_tool_settings_table_5_3_shape(): void {
+        global $DB;
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('lti_tool_settings');
+        $dbman->drop_key($table, new \xmldb_key(
+            'resourcelinkid',
+            XMLDB_KEY_FOREIGN,
+            ['resourcelinkid'],
+            'lti_resource_link',
+            ['id']
+        ));
+        $dbman->drop_field($table, new \xmldb_field('resourcelinkid'));
+        $dbman->add_field($table, new \xmldb_field('coursemoduleid', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'course'));
+        $dbman->add_key($table, new \xmldb_key('coursemodule', XMLDB_KEY_FOREIGN, ['coursemoduleid'], 'lti', ['id']));
+    }
+
+    /**
+     * Insert tool settings of the old shape.
+     *
+     * @param int|null $courseid The course, or null for site settings.
+     * @param int|null $activityid The id of the activity, or null for site and course settings.
+     * @return int The id of the settings.
+     */
+    private function insert_old_tool_settings(?int $courseid, ?int $activityid): int {
+        global $DB;
+
+        return $DB->insert_record('lti_tool_settings', [
+            'typeid' => $this->typeid, 'course' => $courseid, 'coursemoduleid' => $activityid, 'settings' => '[]',
+            'timecreated' => 1, 'timemodified' => 1,
+        ]);
+    }
+
+    /**
+     * Link settings move to the link of their activity, and those with no link do not become course settings.
+     */
+    public function test_tool_settings_move_to_the_link_of_their_activity(): void {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $othercourse = $this->getDataGenerator()->create_course();
+        $first = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $this->typeid]);
+        $second = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $this->typeid]);
+        // Swap the link ids, so that copying the activity id would point each setting at the other link.
+        $links = [];
+        foreach ([[$first, $second->id + 5000], [$second, $first->id + 5000]] as [$lti, $newid]) {
+            $DB->set_field('lti_resource_link', 'id', $newid, ['itemid' => $lti->cmid, 'component' => 'mod_lti']);
+            $links[$lti->id] = $newid;
+        }
+
+        $this->make_tool_settings_table_5_3_shape();
+        $site = $this->insert_old_tool_settings(null, null);
+        $coursesetting = $this->insert_old_tool_settings($course->id, null);
+        $firstsetting = $this->insert_old_tool_settings($course->id, $first->id);
+        $secondsetting = $this->insert_old_tool_settings($course->id, $second->id);
+        // Settings of an activity that no longer exists, and settings whose activity is in another course.
+        $this->insert_old_tool_settings($course->id, $second->id + 777);
+        $this->insert_old_tool_settings($othercourse->id, $first->id);
+
+        upgrade_helper::move_tool_settings_to_resource_links();
+
+        $expected = [
+            $site => null,
+            $coursesetting => null,
+            $firstsetting => $links[$first->id],
+            $secondsetting => $links[$second->id],
+        ];
+        $this->assertEquals($expected, $DB->get_records_menu('lti_tool_settings', null, 'id', 'id, resourcelinkid'));
+        $this->assertTrue($DB->record_exists_select(
+            'upgrade_log',
+            $DB->sql_like('info', ':info'),
+            ['info' => 'Deleted 2 LTI tool settings%']
+        ));
+
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('lti_tool_settings');
+        $this->assertFalse($dbman->field_exists($table, new \xmldb_field('coursemoduleid')));
+        $index = new \xmldb_index('resourcelinkid', XMLDB_INDEX_NOTUNIQUE, ['resourcelinkid']);
+        $this->assertTrue($dbman->index_exists($table, $index));
+
+        // Running the step again changes nothing.
+        upgrade_helper::move_tool_settings_to_resource_links();
+        $this->assertEquals($expected, $DB->get_records_menu('lti_tool_settings', null, 'id', 'id, resourcelinkid'));
+    }
+
+    /**
+     * On an upgrade from 5.3 the core step only adds the field, then mod_lti creates the links and moves the settings.
+     */
+    public function test_tool_settings_move_after_the_links_are_created(): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/upgradelib.php');
+        require_once($CFG->dirroot . '/mod/lti/db/upgrade.php');
+
+        $course = $this->getDataGenerator()->create_course();
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id, 'typeid' => $this->typeid]);
+        $DB->delete_records('lti_resource_link');
+        $this->make_tool_settings_table_5_3_shape();
+        $settingid = $this->insert_old_tool_settings($course->id, $lti->id);
+
+        // Adding the field twice is safe.
+        upgrade_helper::add_tool_settings_resource_link_field();
+        upgrade_helper::add_tool_settings_resource_link_field();
+        $record = $DB->get_record('lti_tool_settings', ['id' => $settingid], '*', MUST_EXIST);
+        $this->assertEquals($lti->id, $record->coursemoduleid);
+        $this->assertNull($record->resourcelinkid);
+
+        set_config('version', 2026121601, 'mod_lti');
+        $this->assertTrue(xmldb_lti_upgrade(2026121601));
+
+        $linkid = $DB->get_field('lti_resource_link', 'id', ['component' => 'mod_lti', 'itemid' => $lti->cmid], MUST_EXIST);
+        $this->assertEquals($linkid, $DB->get_field('lti_tool_settings', 'resourcelinkid', ['id' => $settingid]));
+    }
+
+    public function test_tool_settings_core_upgrade_step_is_wired_to_the_helper(): void {
+        global $CFG;
+
+        $upgrade = file_get_contents($CFG->dirroot . '/lib/db/upgrade.php');
+        $version = '2026121600.02';
+        $this->assertMatchesRegularExpression(
+            '/if \(\$oldversion < ' . preg_quote($version, '/') . '\) \{'
+                . '.*?upgrade_helper::add_tool_settings_resource_link_field\(\);'
+                . '.*?mod_lti_is_installed\(\).*?upgrade_helper::move_tool_settings_to_resource_links\(\);'
                 . '.*?upgrade_main_savepoint\(true, ' . preg_quote($version, '/') . '\);/s',
             $upgrade,
         );
@@ -636,7 +767,7 @@ final class table_upgrade_test extends \advanced_testcase {
             'gradepercent' => 0, 'originalgrade' => 0, 'launchid' => 1, 'state' => 1,
         ]);
         $DB->insert_record('lti_tool_settings', [
-            'typeid' => $this->typeid, 'course' => $course->id, 'coursemoduleid' => 5, 'settings' => '[]',
+            'typeid' => $this->typeid, 'course' => $course->id, 'resourcelinkid' => $link->get('id'), 'settings' => '[]',
             'timecreated' => $now, 'timemodified' => $now,
         ]);
         $DB->insert_record('ltixservice_gradebookservices', [
@@ -647,7 +778,7 @@ final class table_upgrade_test extends \advanced_testcase {
 
         // The activity owned rows are gone.
         $this->assertEquals(0, $DB->count_records('lti_submission'));
-        $this->assertEquals(0, $DB->count_records_select('lti_tool_settings', 'coursemoduleid > 0'));
+        $this->assertEquals(0, $DB->count_records_select('lti_tool_settings', 'resourcelinkid > 0'));
         $this->assertEquals(0, $DB->count_records_select('ltixservice_gradebookservices', 'ltilinkid > 0'));
 
         // The site and course level rows stay, and so do the tables.
@@ -661,7 +792,7 @@ final class table_upgrade_test extends \advanced_testcase {
         $this->assertEquals(1, $DB->count_records('lti_access_tokens', ['typeid' => $this->typeid]));
         $this->assertEquals(1, $DB->count_records('lti_coursevisible', ['typeid' => $this->typeid]));
         $this->assertEquals(1, $DB->count_records('lti_types_categories', ['typeid' => $this->typeid]));
-        $this->assertEquals(1, $DB->count_records('lti_tool_settings', ['typeid' => $this->typeid, 'coursemoduleid' => null,
+        $this->assertEquals(1, $DB->count_records('lti_tool_settings', ['typeid' => $this->typeid, 'resourcelinkid' => null,
             'course' => null]));
         $this->assertTrue($DB->record_exists('lti_tool_settings', ['id' => $courselevelsettingid]));
         $this->assertTrue($DB->record_exists('ltixservice_gradebookservices', ['id' => $courselineitemid]));

@@ -179,16 +179,30 @@ class service_helper {
      * @throws Exception If the activity or its link does not exist.
      */
     public static function get_resource_link_by_activity(int $activityid): resource_link {
-        $cm = get_coursemodule_from_instance('lti', $activityid, 0, false, IGNORE_MISSING);
-        $resourcelink = null;
-        if ($cm) {
-            $resourcelink = resource_link_manager::get_resource_link_by_item('mod_lti', 'mod_lti:activityplacement', $cm->id);
-        }
+        $resourcelink = self::find_resource_link_by_activity($activityid);
         if (!$resourcelink) {
             // The tool may hold a sourcedid for an activity that has been deleted.
             throw new Exception('The requested resource link does not exist');
         }
         return $resourcelink;
+    }
+
+    /**
+     * Find the resource link of a mod_lti activity, if it has one.
+     *
+     * @param int $activityid The id of the lti activity, which is the link id that tools hold.
+     * @return resource_link|null The resource link, or null if the activity or its link does not exist.
+     */
+    public static function find_resource_link_by_activity(int $activityid): ?resource_link {
+        $cm = get_coursemodule_from_instance('lti', $activityid, 0, false, IGNORE_MISSING);
+        if (!$cm) {
+            return null;
+        }
+        return resource_link_manager::get_resource_link_by_item(
+            component: 'mod_lti',
+            itemtype: 'mod_lti:activityplacement',
+            itemid: $cm->id,
+        );
     }
 
     /**

@@ -1544,7 +1544,7 @@ function lti_update_config($config) {
  * @deprecated since Moodle 6.0
  * @param int  $toolproxyid   Id of tool proxy record (or tool ID if negative)
  * @param int  $courseid      Id of course (null if system settings)
- * @param int  $instanceid    Id of course module (null if system or context settings)
+ * @param int  $instanceid    Id of the lti activity (null if system or context settings)
  *
  * @return array  Array settings
  */
@@ -1555,7 +1555,15 @@ function lti_update_config($config) {
 )]
 function lti_get_tool_settings($toolproxyid, $courseid = null, $instanceid = null) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
-    return \core_ltix\helper::get_tool_settings($toolproxyid, $courseid, $instanceid);
+    $linkid = null;
+    if ($instanceid !== null) {
+        $link = \core_ltix\local\ltiservice\service_helper::find_resource_link_by_activity($instanceid);
+        if (!$link) {
+            return [];
+        }
+        $linkid = $link->get('id');
+    }
+    return \core_ltix\helper::get_tool_settings($toolproxyid, $courseid, $linkid);
 }
 
 /**
@@ -1565,7 +1573,7 @@ function lti_get_tool_settings($toolproxyid, $courseid = null, $instanceid = nul
  *  @param array  $settings      Array of settings
  * @param int    $toolproxyid   Id of tool proxy record (or tool ID if negative)
  * @param int    $courseid      Id of course (null if system settings)
- * @param int    $instanceid    Id of course module (null if system or context settings)
+ * @param int    $instanceid    Id of the lti activity (null if system or context settings)
  */
 #[\core\attribute\deprecated(
     since: '6.0',
@@ -1574,7 +1582,12 @@ function lti_get_tool_settings($toolproxyid, $courseid = null, $instanceid = nul
 )]
 function lti_set_tool_settings($settings, $toolproxyid, $courseid = null, $instanceid = null) {
     \core\deprecation::emit_deprecation_if_present(__FUNCTION__);
-    \core_ltix\helper::set_tool_settings($settings, $toolproxyid, $courseid, $instanceid);
+    $linkid = null;
+    if ($instanceid !== null) {
+        // An activity with no link must not fall back to null, which would write the course settings.
+        $linkid = \core_ltix\local\ltiservice\service_helper::get_resource_link_by_activity($instanceid)->get('id');
+    }
+    \core_ltix\helper::set_tool_settings($settings, $toolproxyid, $courseid, $linkid);
 }
 
 /**
