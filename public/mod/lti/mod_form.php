@@ -356,7 +356,11 @@ class mod_lti_mod_form extends moodleform_mod {
 
         // For tools supporting content selection, add the 'Select content button'.
         $config = \core_ltix\helper::get_type_config($tooltypeid);
-        $supportscontentitemselection = !empty($config['contentitem']);
+        $placementconfig = \core_ltix\local\placement\placement_repository::get_placement_config_by_placement_type(
+            $tooltypeid,
+            'mod_lti:activityplacement'
+        );
+        $supportscontentitemselection = !empty($placementconfig->supports_deep_linking);
 
         if ($supportscontentitemselection) {
             // If this is an instance, was it created based on content selection in a prior-edit (need to infer since not stored).
@@ -432,7 +436,7 @@ class mod_lti_mod_form extends moodleform_mod {
         // Tool settings.
         $mform->addElement('hidden', 'typeid', $tooltypeid, ['id' => 'hidden_typeid']);
         $mform->setType('typeid', PARAM_INT);
-        if (!empty($config['contentitem'])) {
+        if ($supportscontentitemselection) {
             $mform->addElement('hidden', 'contentitem', 1);
             $mform->setType('contentitem', PARAM_INT);
         }
