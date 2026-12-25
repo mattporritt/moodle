@@ -1587,6 +1587,51 @@ class helper {
     }
 
     /**
+     * Copies the deep linking settings that a tool was saved with to its activity placement, where the activity form reads them.
+     *
+     * Temporary bridge for the "Supports Deep Linking (Content-Item Message)" option and the content selection URL of the tool
+     * forms, removed with those options in the placement UI slice.
+     *
+     * @param int $toolid The tool ID.
+     * @param object $config The tool configuration being saved.
+     * @return void
+     */
+    private static function set_deep_linking_placement_config(int $toolid, object $config): void {
+        global $DB;
+
+        if (!isset($config->lti_contentitem) && !isset($config->lti_toolurl_ContentItemSelectionRequest)) {
+            return;
+        }
+
+        $stored = $DB->get_records_menu('lti_types_config', ['typeid' => $toolid], 'id', 'name, value');
+        $supported = !empty($stored['contentitem']);
+
+        // A tool without deep linking needs no placement to say so.
+        $placementid = placement_repository::get_placement_id($toolid, 'mod_lti:activityplacement', $supported);
+        if (!$placementid) {
+            return;
+        }
+
+        placement_repository::insert_or_update_placement_config((object) [
+            'placementid' => $placementid,
+            'name' => 'supports_deep_linking',
+            'value' => $supported ? '1' : '0',
+        ]);
+
+        // Like the upgrade, store no empty URL.
+        $url = $stored['toolurl_ContentItemSelectionRequest'] ?? '';
+        if ($url !== '') {
+            placement_repository::insert_or_update_placement_config((object) [
+                'placementid' => $placementid,
+                'name' => 'deep_linking_url',
+                'value' => $url,
+            ]);
+        } else {
+            $DB->delete_records('lti_placement_config', ['placementid' => $placementid, 'name' => 'deep_linking_url']);
+        }
+    }
+
+    /**
      * Shows or hides a tool in the activity chooser of one course, through the status of its activity placement.
      *
      * The course override of a site tool is kept in step, as the backup of an activity reads it.
@@ -1700,6 +1745,7 @@ class helper {
                     }
                 }
             }
+            self::set_deep_linking_placement_config($type->id, $config);
             require_once($CFG->libdir . '/modinfolib.php');
             if ($clearcache) {
                 $sql = "SELECT cm.id, cm.course
@@ -1894,6 +1940,7 @@ class helper {
             if ($showinactivitychooser !== null) {
                 self::set_shown_in_activity_chooser($id, $showinactivitychooser);
             }
+            self::set_deep_linking_placement_config($id, $config);
         }
 
         return $id;
@@ -2061,6 +2108,15 @@ class helper {
 
         if (isset($config['toolurl_ContentItemSelectionRequest'])) {
             $type->lti_toolurl_ContentItemSelectionRequest = $config['toolurl_ContentItemSelectionRequest'];
+        }
+
+        // The activity form reads the deep linking settings from the activity placement, so show what is set there.
+        $placementconfig = placement_repository::get_placement_config_by_placement_type($id, 'mod_lti:activityplacement');
+        if (isset($placementconfig->supports_deep_linking)) {
+            $type->lti_contentitem = $placementconfig->supports_deep_linking;
+        }
+        if (isset($placementconfig->deep_linking_url)) {
+            $type->lti_toolurl_ContentItemSelectionRequest = $placementconfig->deep_linking_url;
         }
 
         if (isset($config['debuglaunch'])) {

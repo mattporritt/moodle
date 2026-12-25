@@ -34,6 +34,8 @@
 
 namespace core_ltix;
 
+use core_ltix\local\placement\placement_repository;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
@@ -1896,5 +1898,84 @@ final class helper_test extends lti_testcase {
             (object) ['lti_coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER]
         );
         $this->assertTrue(helper::is_shown_in_activity_chooser($typeid, $course->id));
+    }
+
+    /**
+     * The deep linking settings of the tool form are mirrored to the activity placement config and read back from it.
+     *
+     * @covers ::add_type
+     * @covers ::update_type
+     * @covers ::get_type_type_config
+     */
+    public function test_deep_linking_settings_are_held_in_the_activity_placement_config(): void {
+        $this->resetAfterTest();
+
+        // A tool saved with deep linking, and preconfigured only, gets a placement that does not show it in the chooser.
+        $type = (object) ['state' => constants::LTI_TOOL_STATE_CONFIGURED, 'name' => 'Deep tool',
+            'baseurl' => 'http://example.com'];
+        $config = (object) [
+            'lti_coursevisible' => constants::LTI_COURSEVISIBLE_PRECONFIGURED,
+            'lti_contentitem' => 1,
+            'lti_toolurl_ContentItemSelectionRequest' => 'http://example.com/select',
+        ];
+        $typeid = helper::add_type($type, $config);
+        $placementconfig = placement_repository::get_placement_config_by_placement_type($typeid, 'mod_lti:activityplacement');
+        $this->assertEquals('1', $placementconfig->supports_deep_linking);
+        $this->assertEquals('http://example.com/select', $placementconfig->deep_linking_url);
+        $this->assertEquals('disabled', $placementconfig->default_usage);
+        $form = helper::get_type_type_config($typeid);
+        $this->assertEquals(1, $form->lti_contentitem);
+        $this->assertEquals('http://example.com/select', $form->lti_toolurl_ContentItemSelectionRequest);
+        $this->assertEquals(constants::LTI_COURSEVISIBLE_PRECONFIGURED, $form->lti_coursevisible);
+
+        // The tool config is still saved, as the launch reads it.
+        $this->assertEquals(1, helper::get_type_config($typeid)['contentitem']);
+
+        // Editing the tool to show it in the chooser keeps the deep linking settings.
+        $showconfig = (object) ['lti_coursevisible' => constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER];
+        helper::update_type((object) ['id' => $typeid], $showconfig);
+        $placementconfig = placement_repository::get_placement_config_by_placement_type($typeid, 'mod_lti:activityplacement');
+        $this->assertEquals('enabled', $placementconfig->default_usage);
+        $this->assertEquals('1', $placementconfig->supports_deep_linking);
+
+        // Editing the settings changes the placement config.
+        helper::update_type((object) ['id' => $typeid], (object) [
+            'lti_contentitem' => 1,
+            'lti_toolurl_ContentItemSelectionRequest' => 'http://example.com/other',
+        ]);
+        $placementconfig = placement_repository::get_placement_config_by_placement_type($typeid, 'mod_lti:activityplacement');
+        $this->assertEquals('http://example.com/other', $placementconfig->deep_linking_url);
+        $this->assertEquals('enabled', $placementconfig->default_usage);
+
+        // An empty URL is not stored, as in the upgrade, and the form reads it back as empty.
+        helper::update_type((object) ['id' => $typeid], (object) ['lti_toolurl_ContentItemSelectionRequest' => '']);
+        $placementconfig = placement_repository::get_placement_config_by_placement_type($typeid, 'mod_lti:activityplacement');
+        $this->assertObjectNotHasProperty('deep_linking_url', $placementconfig);
+        $this->assertEquals('', helper::get_type_type_config($typeid)->lti_toolurl_ContentItemSelectionRequest);
+
+        // Turning deep linking off is read back as off, whatever the URL.
+        helper::update_type((object) ['id' => $typeid], (object) ['lti_contentitem' => 0]);
+        $placementconfig = placement_repository::get_placement_config_by_placement_type($typeid, 'mod_lti:activityplacement');
+        $this->assertEquals('0', $placementconfig->supports_deep_linking);
+        $this->assertEquals(0, helper::get_type_type_config($typeid)->lti_contentitem);
+
+        // A tool saved without deep linking has it off in its placement.
+        $type = (object) ['state' => constants::LTI_TOOL_STATE_CONFIGURED, 'name' => 'Plain tool',
+            'baseurl' => 'http://example.com'];
+        $plainid = helper::add_type($type, (object) ['lti_coursevisible' => constants::LTI_COURSEVISIBLE_PRECONFIGURED,
+            'lti_contentitem' => 0]);
+        $placementconfig = placement_repository::get_placement_config_by_placement_type($plainid, 'mod_lti:activityplacement');
+        $this->assertEquals('0', $placementconfig->supports_deep_linking);
+        $this->assertEquals(0, helper::get_type_type_config($plainid)->lti_contentitem);
+
+        // A hidden tool keeps its settings in a placement for when it is shown again, as after the upgrade.
+        $type = (object) ['state' => constants::LTI_TOOL_STATE_CONFIGURED, 'name' => 'Hidden tool',
+            'baseurl' => 'http://example.com'];
+        $hiddenid = helper::add_type($type, (object) ['lti_coursevisible' => constants::LTI_COURSEVISIBLE_NO,
+            'lti_contentitem' => 1]);
+        $placementconfig = placement_repository::get_placement_config_by_placement_type($hiddenid, 'mod_lti:activityplacement');
+        $this->assertEquals('1', $placementconfig->supports_deep_linking);
+        $this->assertEquals('disabled', $placementconfig->default_usage);
+        $this->assertEquals(constants::LTI_COURSEVISIBLE_NO, helper::get_type($hiddenid)->coursevisible);
     }
 }
