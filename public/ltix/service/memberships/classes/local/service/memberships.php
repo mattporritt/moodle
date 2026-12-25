@@ -25,6 +25,10 @@
 
 namespace ltixservice_memberships\local\service;
 
+use core_availability\info_module;
+use core_ltix\local\lticore\models\resource_link;
+use core_ltix\local\ltiservice\service_helper;
+
 /**
  * A service implementing Memberships.
  *
@@ -123,7 +127,7 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
      *
      * @return string
      * @deprecated since Moodle 3.7 MDL-62599 - please do not use this function any more.
-     * @see memberships::get_members_json($resource, $context, $course, $role, $limitfrom, $limitnum, $lti, $info, $response)
+     * @see memberships::get_members_json()
      */
     public static function get_users_json($resource, $context, $contextid, $tool, $role, $limitfrom, $limitnum, $lti, $info) {
         global $DB;
@@ -137,8 +141,9 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
         $memberships->check_tool($tool->id, null, [self::SCOPE_MEMBERSHIPS_READ]);
 
         $response = new \core_ltix\local\ltiservice\response();
+        $link = empty($lti) ? null : service_helper::get_resource_link_by_activity($lti->id);
 
-        $json = $memberships->get_members_json($resource, $context, $course, $role, $limitfrom, $limitnum, $lti, $info, $response);
+        $json = $memberships->get_members_json($resource, $context, $course, $role, $limitfrom, $limitnum, $link, $info, $response);
 
         return $json;
     }
@@ -152,14 +157,19 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
      * @param string            $role       User role requested (empty if none)
      * @param int               $limitfrom  Position of first record to be returned
      * @param int               $limitnum   Maximum number of records to be returned
-     * @param object            $lti        LTI instance record
-     * @param \core_availability\info_module $info Conditional availability information
-     *      for LTI instance (null if context-level request)
+     * @param resource_link|\stdClass|null $link Resource link (null if context-level request). Passing an lti activity
+     *      record is deprecated since Moodle 6.0.
+     * @param info_module|null  $info       Availability of the link's activity (null if available to all)
      * @param \core_ltix\local\ltiservice\response $response       Response object for the request
      *
      * @return string
      */
-    public function get_members_json($resource, $context, $course, $role, $limitfrom, $limitnum, $lti, $info, $response) {
+    public function get_members_json($resource, $context, $course, $role, $limitfrom, $limitnum, $link, $info, $response) {
+        if ($link !== null && !($link instanceof resource_link)) {
+            debugging('Passing an lti activity record to get_members_json() is deprecated, ' .
+                'please pass the resource link instead.', DEBUG_DEVELOPER);
+            $link = service_helper::get_resource_link_by_activity($link->id);
+        }
 
         $withcapability = '';
         $exclude = [];
@@ -188,12 +198,52 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
             (($response->get_accept() !== 'application/vnd.ims.lis.v2.membershipcontainer+json') &&
             ($this->get_type()->ltiversion === \core_ltix\constants::LTI_VERSION_1P3))
         ) {
-            $json = $this->users_to_json($resource, $users, $course, $exclude, $limitfrom, $limitnum, $lti, $info, $response);
+            $json = $this->users_to_json($resource, $users, $course, $exclude, $limitfrom, $limitnum, $link, $info, $response);
         } else {
-            $json = $this->users_to_jsonld($resource, $users, $course->id, $exclude, $limitfrom, $limitnum, $lti, $info, $response);
+            $contextid = $course->id;
+            $json = $this->users_to_jsonld($resource, $users, $contextid, $exclude, $limitfrom, $limitnum, $link, $info, $response);
         }
 
         return $json;
+    }
+
+    /**
+     * Get the availability restrictions which apply to the members of a resource link.
+     *
+     * Only links in an activity have them.
+     *
+     * @param resource_link $link The resource link.
+     * @return info_module|null The activity availability, or null if the link is available to all users of the course.
+     */
+    public static function get_link_availability(resource_link $link): ?info_module {
+        $context = \core\context::instance_by_id($link->get('contextid'));
+        if (!$context instanceof \core\context\module) {
+            return null;
+        }
+        [, $cm] = get_course_and_cm_from_cmid($context->instanceid);
+        $info = new info_module($cm);
+
+        return $info->is_available_for_all() ? null : $info;
+    }
+
+    /**
+     * Get the External tool activity which owns a resource link.
+     *
+     * Its id is the one tools know the link by, and it holds the teacher's privacy choices.
+     *
+     * @param resource_link|null $link The resource link.
+     * @return \stdClass|null The activity id and typeid, or null if the link does not belong to an External tool activity.
+     */
+    private static function get_link_activity(?resource_link $link): ?\stdClass {
+        global $DB;
+
+        if (!$link || $link->get('component') !== 'mod_lti') {
+            return null;
+        }
+        $context = \core\context::instance_by_id($link->get('contextid'));
+        [, $cm] = get_course_and_cm_from_cmid($context->instanceid, 'lti');
+
+        return $DB->get_record('lti', ['id' => $cm->instance], 'id, typeid', MUST_EXIST);
     }
 
     /**
@@ -208,9 +258,8 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
      * @param array  $exclude             Array of user records to be excluded from the response
      * @param int    $limitfrom           Position of first record to be returned
      * @param int    $limitnum            Maximum number of records to be returned
-     * @param object $lti                 LTI instance record
-     * @param \core_availability\info_module $info Conditional availability information
-     *      for LTI instance (null if context-level request)
+     * @param resource_link|null $link    Resource link (null if context-level request)
+     * @param info_module|null $info      Availability of the link's activity (null if available to all)
      * @param \core_ltix\local\ltiservice\response $response       Response object for the request
      *
      * @return string
@@ -222,7 +271,7 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
         $exclude,
         $limitfrom,
         $limitnum,
-        $lti,
+        $link,
         $info,
         $response
     ) {
@@ -247,6 +296,8 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
 
         $enabledcapabilities = \core_ltix\helper::get_enabled_capabilities($tool);
         $islti2 = $tool->toolproxyid > 0;
+        $activity = self::get_link_activity($link);
+        $instanceconfig = $activity ? \core_ltix\helper::get_type_config_from_instance($activity->id) : null;
         $n = 0;
         $more = false;
         foreach ($users as $user) {
@@ -273,10 +324,6 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
             $membership->status = 'Active';
             $membership->role = explode(',', \core_ltix\helper::get_ims_role($user->id, null, $contextid, true));
 
-            $instanceconfig = null;
-            if (!is_null($lti)) {
-                $instanceconfig = \core_ltix\helper::get_type_config_from_instance($lti->id);
-            }
             $isallowedlticonfig = self::is_allowed_field_set(
                 $toolconfig,
                 $instanceconfig,
@@ -307,19 +354,21 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
                                            'source.value' => format_string($user->username)],
             ];
 
-            if (!is_null($lti)) {
+            if (!is_null($link)) {
                 $message = new \stdClass();
                 $message->message_type = 'basic-lti-launch-request';
-                $conditions = ['courseid' => $contextid, 'itemtype' => 'mod',
-                        'itemmodule' => 'lti', 'iteminstance' => $lti->id];
-
-                if (!empty($lti->servicesalt) && $DB->record_exists('grade_items', $conditions)) {
+                // Sourcedids hold the activity id, as launches do, so only activity links have them.
+                if (
+                    $activity && !empty($link->get('servicesalt')) && $DB->record_exists('grade_items', [
+                        'courseid' => $contextid, 'itemtype' => 'mod', 'itemmodule' => 'lti', 'iteminstance' => $activity->id,
+                    ])
+                ) {
                     $message->lis_result_sourcedid = json_encode(
                         \core_ltix\helper::build_sourcedid(
-                            $lti->id,
+                            $activity->id,
                             $user->id,
-                            $lti->servicesalt,
-                            $lti->typeid
+                            $link->get('servicesalt'),
+                            $activity->typeid
                         )
                     );
                     // Not per specification but added to comply with earlier version of the service.
@@ -351,8 +400,9 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
         if ($more) {
             $nextlimitfrom = $limitfrom + $limitnum;
             $nextpage = "{$resource->get_endpoint()}?limit={$limitnum}&from={$nextlimitfrom}";
-            if (!is_null($lti)) {
-                $nextpage .= "&rlid={$lti->id}";
+            if (!is_null($link)) {
+                $rlid = $activity->id ?? $link->get('id');
+                $nextpage .= "&rlid={$rlid}";
             }
             $arrusers['nextPage'] = $nextpage;
         }
@@ -374,8 +424,8 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
      * @param array   $exclude             Array of user records to be excluded from the response
      * @param int     $limitfrom           Position of first record to be returned
      * @param int     $limitnum            Maximum number of records to be returned
-     * @param object  $lti                 LTI instance record
-     * @param \core_availability\info_module  $info     Conditional availability information for LTI instance
+     * @param resource_link|null $link     Resource link (null if context-level request)
+     * @param info_module|null $info       Availability of the link's activity (null if available to all)
      * @param \core_ltix\local\ltiservice\response $response       Response object for the request
      *
      * @return string
@@ -387,7 +437,7 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
         $exclude,
         $limitfrom,
         $limitnum,
-        $lti,
+        $link,
         $info,
         $response
     ) {
@@ -408,6 +458,8 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
         ];
 
         $islti2 = $tool->toolproxyid > 0;
+        $activity = self::get_link_activity($link);
+        $instanceconfig = $activity ? \core_ltix\helper::get_type_config_from_instance($activity->id) : null;
         $n = 0;
         $more = false;
         foreach ($users as $user) {
@@ -432,10 +484,6 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
             $member->status = 'Active';
             $member->roles = explode(',', \core_ltix\helper::get_ims_role($user->id, null, $course->id, true));
 
-            $instanceconfig = null;
-            if (!is_null($lti)) {
-                $instanceconfig = \core_ltix\helper::get_type_config_from_instance($lti->id);
-            }
             if (!$islti2) {
                 $isallowedlticonfig = self::is_allowed_field_set(
                     $toolconfig,
@@ -475,20 +523,22 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
                                            'source.value' => format_string($user->username)],
             ];
 
-            if (!is_null($lti)) {
+            if (!is_null($link)) {
                 $message = new \stdClass();
                 $message->{'https://purl.imsglobal.org/spec/lti/claim/message_type'} = 'LtiResourceLinkRequest';
-                $conditions = ['courseid' => $course->id, 'itemtype' => 'mod',
-                        'itemmodule' => 'lti', 'iteminstance' => $lti->id];
-
-                if (!empty($lti->servicesalt) && $DB->record_exists('grade_items', $conditions)) {
+                // Sourcedids hold the activity id, as launches do, so only activity links have them.
+                if (
+                    $activity && !empty($link->get('servicesalt')) && $DB->record_exists('grade_items', [
+                        'courseid' => $course->id, 'itemtype' => 'mod', 'itemmodule' => 'lti', 'iteminstance' => $activity->id,
+                    ])
+                ) {
                     $basicoutcome = new \stdClass();
                     $basicoutcome->lis_result_sourcedid = json_encode(
                         \core_ltix\helper::build_sourcedid(
-                            $lti->id,
+                            $activity->id,
                             $user->id,
-                            $lti->servicesalt,
-                            $lti->typeid
+                            $link->get('servicesalt'),
+                            $activity->typeid
                         )
                     );
                     // Add outcome service URL.
@@ -521,8 +571,9 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
         if ($more) {
             $nextlimitfrom = $limitfrom + $limitnum;
             $nextpage = "{$resource->get_endpoint()}?limit={$limitnum}&from={$nextlimitfrom}";
-            if (!is_null($lti)) {
-                $nextpage .= "&rlid={$lti->id}";
+            if (!is_null($link)) {
+                $rlid = $activity->id ?? $link->get('id');
+                $nextpage .= "&rlid={$rlid}";
             }
             $response->add_additional_header("Link: <{$nextpage}>; rel=\"next\"");
         }
