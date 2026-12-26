@@ -24,6 +24,7 @@ namespace core;
  * @copyright 2016 Andrew Nicols <andrew@nicols.co.uk>
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(notification::class)]
 final class notification_test extends \advanced_testcase {
 
     /**
@@ -86,6 +87,25 @@ final class notification_test extends \advanced_testcase {
 
         // Simulate shutdown handler which calls fetch.
         $this->assertCount(2, \core\notification::fetch());
+    }
+
+    /**
+     * A message added to the session is not printed, even after the page has been output.
+     */
+    public function test_add_to_session(): void {
+        global $PAGE;
+
+        $PAGE->set_state(\moodle_page::STATE_PRINTING_HEADER);
+        $PAGE->set_state(\moodle_page::STATE_IN_BODY);
+        $PAGE->set_state(\moodle_page::STATE_DONE);
+
+        \core\notification::add_to_session('Example for another page', \core\notification::ERROR);
+
+        $this->expectOutputString('');
+        $notifications = \core\notification::fetch();
+        $this->assertCount(1, $notifications);
+        $this->assertSame('Example for another page', $notifications[0]->get_message());
+        $this->assertSame(\core\notification::ERROR, $notifications[0]->get_message_type());
     }
 
     /**

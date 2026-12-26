@@ -57,6 +57,7 @@ Feature: Content-Item support
     Then "Select content" "dialogue" should not exist
     And the field "Activity name" matches value "Chapter 1"
     And I should see "Content selected"
+    And I should see "Successfully fetched tool configuration from the selected content."
     And I press "Save and return to course"
     And I should see "Chapter 1" in the "New section" "section"
 
@@ -69,6 +70,7 @@ Feature: Content-Item support
     And I press "Return two items" in the LTI content selection dialogue
     Then "Select content" "dialogue" should not exist
     And I should see "The following items will be added to your course"
+    And I should see "Successfully fetched tool configuration from the selected content."
     And I should see "Chapter 1"
     And I should see "Chapter 2"
     And "Save and display" "button" should not be visible
@@ -87,9 +89,21 @@ Feature: Content-Item support
     Then "Select content" "dialogue" should not exist
     And the field "Activity name" matches value "My activity"
     And I should not see "Content selected"
+    And I should not see "Successfully fetched tool configuration from the selected content."
     # The dialogue can be opened again.
     And I click on "Select content" "button"
     And "Select content" "dialogue" should be visible
+
+  @javascript @_switch_iframe
+  Scenario: An error from the tool is shown to the teacher
+    Given I log in as "teacher1"
+    And I am on "Course 1" course homepage with editing mode on
+    And I add a "Deep linking tool" to section "1" using the activity chooser
+    When I click on "Select content" "button"
+    And I press "Return an error" in the LTI content selection dialogue
+    Then I should see "The tool could not return the content"
+    And I should not see "Content selected"
+    And I should not see "Successfully fetched tool configuration from the selected content."
 
   @javascript @_switch_iframe @accessibility
   Scenario: Double-clicking the Select content button opens one dialogue

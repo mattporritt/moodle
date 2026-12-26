@@ -1,0 +1,10 @@
+issueNumber: MDL-91041
+notes:
+  core:
+    - message: >-
+        Added `\core\notification::add_to_session()`, which adds a message to the
+        session notification stack without printing it on the current page. Use
+        it when another page is to show the message but this page has already
+        been output, for example a page in a dialogue whose opener fetches the
+        message when the dialogue closes.
+      type: improved

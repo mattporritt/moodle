@@ -82,7 +82,21 @@ class notification {
             return;
         }
 
-        // Add the notification directly to the session.
+        self::add_to_session($message, $level);
+    }
+
+    /**
+     * Add a message to the session notification stack, without printing it on the current page.
+     *
+     * Use this when the message is for another page to show, but this page has already been output. For example, a page in
+     * a dialogue, whose opener fetches the message when the dialogue closes. Otherwise use add().
+     *
+     * @param string $message The message to add to the stack
+     * @param string $level   The type of message to add to the stack
+     */
+    public static function add_to_session($message, $level = null): void {
+        global $SESSION;
+
         // This will either be fetched in the header, or by JS in the footer.
         if (!isset($SESSION->notifications) || !array($SESSION->notifications)) {
             // Initialise $SESSION if necessary.

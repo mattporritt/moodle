@@ -65,6 +65,24 @@ final class content_item_to_form_formatter_test extends \advanced_testcase {
     }
 
     /**
+     * Empty custom parameters may be an array, as PHP tools encode an empty one that way.
+     */
+    public function test_format_empty_custom_parameters(): void {
+        $this->resetAfterTest();
+        $tool = $this->create_tool([
+            'name' => 'Tool name',
+            'baseurl' => 'https://example.com/tool',
+            'lti_acceptgrades' => constants::LTI_SETTING_ALWAYS,
+        ]);
+        $item = (object) ['custom' => [], 'lineItem' => (object) ['submissionReview' => (object) ['custom' => []]]];
+
+        $formdata = (new content_item_to_form_formatter())->format([$item], $tool);
+
+        $this->assertSame('', $formdata->instructorcustomparameters);
+        $this->assertSame('', $formdata->lineitemsubreviewparams);
+    }
+
+    /**
      * The tool's grade setting and the line item decide if the activity accepts grades.
      *
      * @param int|string $setting the "Accept grades from the tool" setting of the tool.

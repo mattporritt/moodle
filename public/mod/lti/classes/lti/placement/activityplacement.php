@@ -44,7 +44,7 @@ class activityplacement extends deeplinking_placement_handler {
     }
 
     #[\Override]
-    public static function get_content_item_data_formatter(): content_item_data_formatter {
+    public function get_content_item_data_formatter(): content_item_data_formatter {
         return new content_item_to_form_formatter();
     }
 }

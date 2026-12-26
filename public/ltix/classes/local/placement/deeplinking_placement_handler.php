@@ -42,9 +42,12 @@ abstract class deeplinking_placement_handler implements placement_handler {
     /**
      * Get the formatter that turns the content items a tool returns into the data that this placement uses.
      *
-     * @return content_item_data_formatter|null null to pass the content items on as the tool returned them.
+     * Without a formatter, the placement's JavaScript gets an object with the list of content items in its 'items' property.
+     * The items are in the LTI 1.1 Content-Item format, which the items of an LTI 1.3 tool are converted to.
+     *
+     * @return content_item_data_formatter|null null to pass the content items on without formatting them.
      */
-    public static function get_content_item_data_formatter(): ?content_item_data_formatter {
+    public function get_content_item_data_formatter(): ?content_item_data_formatter {
         return null;
     }
 }

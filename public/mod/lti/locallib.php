@@ -603,7 +603,8 @@ function params_to_string(object $params) {
  */
 #[\core\attribute\deprecated(
     since: '6.0',
-    reason: 'The logic has moved to \\mod_lti\\lti\\placement\\contentitemformatter\\form\\content_item_to_form_formatter',
+    reason: 'Use \\mod_lti\\lti\\placement\\contentitemformatter\\form\\content_item_to_form_formatter::' .
+        'content_item_to_form_data() instead, which takes the item, the tool and then the tool configuration',
     mdl: 'MDL-91041',
 )]
 function content_item_to_form(object $tool, object $typeconfig, object $item): stdClass {

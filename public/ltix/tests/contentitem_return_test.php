@@ -94,9 +94,10 @@ final class contentitem_return_test extends \advanced_testcase {
      *
      * @param array $params the parameters of the return URL.
      * @param array|null $contentitems the content items, or null for a single resource link.
-     * @return array [what the page handed to the form or null, what it threw or null]
+     * @param array $claims any other claims of the response.
+     * @return array [what the page handed to the form or null, what it threw or null, the JSON it was handed as or null]
      */
-    private function post_response(array $params, ?array $contentitems = null): array {
+    private function post_response(array $params, ?array $contentitems = null, array $claims = []): array {
         global $CFG, $SESSION, $USER, $DB, $PAGE, $OUTPUT;
 
         $prefix = 'https://purl.imsglobal.org/spec/lti';
@@ -112,7 +113,7 @@ final class contentitem_return_test extends \advanced_testcase {
             "$prefix-dl/claim/content_items" => $contentitems ?? [
                 ['type' => 'ltiResourceLink', 'title' => 'Chosen quiz', 'url' => 'https://tool.example.com/quiz/42'],
             ],
-        ], $this->toolprivatekey, 'RS256', 'tool-key');
+        ] + $claims, $this->toolprivatekey, 'RS256', 'tool-key');
 
         $_GET = $params;
         $_POST = ['JWT' => $jwt];
@@ -127,11 +128,11 @@ final class contentitem_return_test extends \advanced_testcase {
         $output = ob_get_clean();
         $_GET = $_POST = $_REQUEST = [];
 
-        $returned = null;
+        $json = null;
         if (!$thrown && preg_match('/ data-returndata="([^"]*)"/', $output, $matches)) {
-            $returned = json_decode(htmlspecialchars_decode($matches[1], ENT_QUOTES), true);
+            $json = htmlspecialchars_decode($matches[1], ENT_QUOTES);
         }
-        return [$returned, $thrown];
+        return [$json === null ? null : json_decode($json, true), $thrown, $json];
     }
 
     /**
@@ -180,6 +181,45 @@ final class contentitem_return_test extends \advanced_testcase {
     }
 
     /**
+     * Each response leads to one message, of the right type.
+     *
+     * The page has no HTML output in this test, so Behat covers that the message reaches the page that started the selection.
+     *
+     * @param array $claims the other claims of the response.
+     * @param string $type the type of the expected notification.
+     * @param string|null $message the expected message, or null for the default success message.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('message_provider')]
+    public function test_message_is_left_for_the_opener(array $claims, string $type, ?string $message): void {
+        $this->set_teacher();
+
+        [, $thrown] = $this->post_response($this->start_selection(), claims: $claims);
+
+        $this->assertNull($thrown, (string) $thrown?->getMessage());
+        $notifications = \core\notification::fetch();
+        $this->assertCount(1, $notifications);
+        $this->assertSame($type, $notifications[0]->get_message_type());
+        $this->assertSame(
+            $message ?? get_string('successfullyfetchedtoolconfigurationfromcontent', 'core_ltix'),
+            $notifications[0]->get_message(),
+        );
+    }
+
+    /**
+     * Responses, and the message that each leads to.
+     *
+     * @return array
+     */
+    public static function message_provider(): array {
+        $claim = 'https://purl.imsglobal.org/spec/lti-dl/claim';
+        return [
+            'Success' => [[], \core\notification::SUCCESS, null],
+            'Success with a message from the tool' => [["$claim/msg" => 'All done'], \core\notification::SUCCESS, 'All done'],
+            'Error from the tool' => [["$claim/errormsg" => 'It broke'], \core\notification::ERROR, 'It broke'],
+        ];
+    }
+
+    /**
      * A response with no content items hands nothing to the form.
      */
     public function test_no_items_come_back_as_nothing(): void {
@@ -192,7 +232,7 @@ final class contentitem_return_test extends \advanced_testcase {
     }
 
     /**
-     * A placement with no formatter gets the content items as the tool returned them.
+     * A placement with no formatter gets a list of the content items, in the LTI 1.1 format.
      */
     #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
     public function test_placement_without_a_formatter_gets_the_items(): void {
@@ -203,14 +243,21 @@ final class contentitem_return_test extends \advanced_testcase {
         placements_manager::update_placement_types('fake_fullfeatured');
         $this->set_teacher();
 
-        [$returned, $thrown] = $this->post_response(
-            $this->start_selection(placementtype: 'fake_fullfeatured:myfirstplacementtype')
+        [$returned, $thrown, $json] = $this->post_response(
+            $this->start_selection(placementtype: 'fake_fullfeatured:myfirstplacementtype'),
+            [
+                ['type' => 'ltiResourceLink', 'title' => 'Chapter 1', 'url' => 'https://tool.example.com/1'],
+                ['type' => 'ltiResourceLink', 'title' => 'Chapter 2', 'url' => 'https://tool.example.com/2'],
+            ],
         );
 
         $this->assertNull($thrown, (string) $thrown?->getMessage());
-        $this->assertSame('Chosen quiz', $returned[0]['title']);
-        $this->assertSame('https://tool.example.com/quiz/42', $returned[0]['url']);
-        $this->assertArrayNotHasKey('name', $returned[0]);
+        // A JSON list, not an object with numbered properties. Only decoding to objects tells them apart.
+        $this->assertIsArray(json_decode($json)->items);
+        $this->assertSame(['Chapter 1', 'Chapter 2'], array_column($returned['items'], 'title'));
+        $this->assertSame('LtiLinkItem', $returned['items'][0]['@type']);
+        $this->assertSame('https://tool.example.com/1', $returned['items'][0]['url']);
+        $this->assertArrayNotHasKey('name', $returned['items'][0]);
         // The fixture also registers two invalid placement types, which are reported each time its placement types are loaded.
         $this->assertDebuggingCalledCount(4);
     }

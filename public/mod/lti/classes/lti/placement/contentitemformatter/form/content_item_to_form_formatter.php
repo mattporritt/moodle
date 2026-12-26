@@ -87,7 +87,8 @@ class content_item_to_form_formatter extends content_item_data_formatter {
         }
 
         if (isset($item->custom)) {
-            $data['instructorcustomparameters'] = helper::params_to_string($item->custom);
+            // Cast, as PHP tools encode empty custom parameters as an array.
+            $data['instructorcustomparameters'] = helper::params_to_string((object) $item->custom);
         }
 
         return (object) array_merge($data, $this->get_grade_data($item, $tool, $typeconfig));
@@ -131,7 +132,7 @@ class content_item_to_form_formatter extends content_item_data_formatter {
             $review = $lineitem->submissionReview;
             $data['lineitemsubreviewurl'] = !empty($review->url) ? $review->url : 'DEFAULT';
             if (isset($review->custom)) {
-                $data['lineitemsubreviewparams'] = helper::params_to_string($review->custom);
+                $data['lineitemsubreviewparams'] = helper::params_to_string((object) $review->custom);
             }
         }
 
