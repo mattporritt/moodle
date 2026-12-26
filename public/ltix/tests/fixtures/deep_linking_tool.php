@@ -44,6 +44,7 @@ $choices = [
     'Return one item' => [$item('Chapter 1')],
     'Return two items' => [$item('Chapter 1'), $item('Chapter 2')],
     'Cancel selection' => [],
+    'Return an error' => [],
 ];
 
 echo html_writer::start_tag('html', ['lang' => 'en']);
@@ -56,6 +57,9 @@ foreach ($choices as $label => $items) {
             '@context' => 'http://purl.imsglobal.org/ctx/lti/v1/ContentItem',
             '@graph' => $items,
         ]);
+    }
+    if ($label === 'Return an error') {
+        $params['lti_errormsg'] = 'The tool could not return the content';
     }
     $params = oauth_helper::sign_parameters($params, $returnurl, 'POST', 'behatkey', 'behatsecret');
 

@@ -98,11 +98,11 @@ if (empty($errormsg) && !empty($items)) {
         }
         $contentitems = \core_ltix\helper::get_content_items_from_response($tool, $messagetype, $version, $items);
         if ($contentitems) {
-            // Without a formatter, the placement gets the content items as the tool returned them.
             $formatter = placements_manager::get_instance()
                 ->get_deeplinking_placement_instance($selection->placementtype)
-                ::get_content_item_data_formatter();
-            $returndata = $formatter ? $formatter->format($contentitems, $tool) : (object) $contentitems;
+                ->get_content_item_data_formatter();
+            // Without a formatter, the placement gets the list of content items, in the LTI 1.1 Content-Item format.
+            $returndata = $formatter ? $formatter->format($contentitems, $tool) : (object) ['items' => $contentitems];
         }
     } catch (moodle_exception $e) {
         $errormsg = $e->getMessage();
@@ -118,14 +118,15 @@ $PAGE->requires->js_call_amd('core_ltix/contentitem_return', 'init');
 
 echo $OUTPUT->footer();
 
-// Add messages to notification stack for rendering later.
+// The page that started the selection fetches these messages from the session when the dialogue closes. This page is in
+// that dialogue, so add them after its own header and footer, which would otherwise take them.
 if ($errormsg) {
     // Content item selection has encountered an error.
-    \core\notification::error($errormsg);
+    \core\notification::add_to_session($errormsg, \core\notification::ERROR);
 } else if (!empty($returndata)) {
     // Means success.
     if (!$msg) {
         $msg = get_string('successfullyfetchedtoolconfigurationfromcontent', 'core_ltix');
     }
-    \core\notification::success($msg);
+    \core\notification::add_to_session($msg, \core\notification::SUCCESS);
 }

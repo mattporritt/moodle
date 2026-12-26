@@ -5,7 +5,11 @@ notes:
         The `content_item_to_form()` and
         `lti_tool_configuration_from_content_item()` functions have no direct
         replacement in `core_ltix\helper`. Use
-        `\mod_lti\lti\placement\contentitemformatter\form\content_item_to_form_formatter`,
-        with `\core_ltix\helper::get_content_items_from_response()` to read the
-        content items from the response of the tool.
+        `\mod_lti\lti\placement\contentitemformatter\form\content_item_to_form_formatter`.
+        Its `content_item_to_form_data()` method replaces
+        `content_item_to_form()`, but takes the item, the tool and then the tool
+        configuration. Its `format()` method, with
+        `\core_ltix\helper::get_content_items_from_response()` to read the content
+        items from the response of the tool, replaces
+        `lti_tool_configuration_from_content_item()`.
       type: deprecated

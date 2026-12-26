@@ -69,6 +69,6 @@ final class activityplacement_test extends \advanced_testcase {
     public function test_get_content_item_data_formatter(): void {
         $handler = placements_manager::get_instance()->get_deeplinking_placement_instance('mod_lti:activityplacement');
 
-        $this->assertInstanceOf(content_item_to_form_formatter::class, $handler::get_content_item_data_formatter());
+        $this->assertInstanceOf(content_item_to_form_formatter::class, $handler->get_content_item_data_formatter());
     }
 }
