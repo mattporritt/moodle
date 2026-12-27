@@ -76,6 +76,64 @@ final class placement_service_test extends \advanced_testcase {
     }
 
     /**
+     * Test that a link without a tool uses the launch container of the tool matching its URL, as an activity launch does.
+     *
+     * @param array $tool The tool settings which differ from a configured site tool set to open in a new window.
+     * @param int $linkcontainer The launch container of the link.
+     * @param int $expected The expected launch container.
+     */
+    #[DataProvider('get_launch_container_url_match_provider')]
+    public function test_get_launch_container_for_link_matches_tool_by_url(
+        array $tool,
+        int $linkcontainer,
+        int $expected
+    ): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $this->getDataGenerator()->get_plugin_generator('core_ltix')->create_tool_types($tool + [
+            'name' => 'Test tool',
+            'baseurl' => 'http://example.com/lti',
+            // The generator only sets the tool domain, which URL matching needs, when the tool URL is given.
+            'lti_toolurl' => 'http://example.com/lti',
+            'state' => constants::LTI_TOOL_STATE_CONFIGURED,
+            'lti_launchcontainer' => constants::LTI_LAUNCH_CONTAINER_WINDOW,
+        ]);
+
+        $link = resource_link_manager::create_resource_link(
+            component: 'mod_lti',
+            itemtype: 'mod_lti:activityplacement',
+            context: course::instance($this->getDataGenerator()->create_course()->id),
+            toolid: 0,
+            itemid: 123456,
+            url: 'http://example.com/lti/resource/1',
+            title: 'Link title',
+            launchcontainer: $linkcontainer,
+        );
+
+        $this->assertSame($expected, placement_service::get_launch_container_for_link($link));
+    }
+
+    /**
+     * Data provider for test_get_launch_container_for_link_matches_tool_by_url.
+     *
+     * @return array[] The test cases.
+     */
+    public static function get_launch_container_url_match_provider(): array {
+        $default = constants::LTI_LAUNCH_CONTAINER_DEFAULT;
+        $embed = constants::LTI_LAUNCH_CONTAINER_EMBED;
+        $window = constants::LTI_LAUNCH_CONTAINER_WINDOW;
+        $noblocks = constants::LTI_LAUNCH_CONTAINER_EMBED_NO_BLOCKS;
+
+        return [
+            'Link default uses the matching tool' => [[], $default, $window],
+            'Link value beats the matching tool' => [[], $embed, $embed],
+            'Tool for another domain is not matched' => [['lti_toolurl' => 'http://example.org/lti'], $default, $noblocks],
+            'Pending tool is not matched' => [['state' => constants::LTI_TOOL_STATE_PENDING], $default, $noblocks],
+        ];
+    }
+
+    /**
      * Data provider for test_get_launch_container_for_link.
      *
      * @return array[] The test cases.

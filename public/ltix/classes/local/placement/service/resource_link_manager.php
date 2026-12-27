@@ -19,7 +19,6 @@ namespace core_ltix\local\placement\service;
 use core\context;
 use core_ltix\constants;
 use core_ltix\local\lticore\models\resource_link;
-use core_ltix\local\placement\placements_manager;
 
 /**
  * Placement resource link manager class.
@@ -91,12 +90,15 @@ class resource_link_manager {
             throw new \coding_exception("Invalid context.");
         }
 
-        if (!placements_manager::is_valid_placement_type($itemtype)) {
-            throw new \coding_exception("Invalid placement type.");
+        $placementcomponent = $DB->get_field('lti_placement_type', 'component', ['type' => $itemtype]);
+        if ($placementcomponent === false) {
+            throw new \coding_exception("Invalid placement type: '{$itemtype}'.");
         }
 
-        if ($component !== $DB->get_field('lti_placement_type', 'component', ['type' => $itemtype])) {
-            throw new \coding_exception("Invalid component.");
+        if ($component !== $placementcomponent) {
+            throw new \coding_exception(
+                "Invalid component: '{$component}'. The item type '{$itemtype}' belongs to '{$placementcomponent}'."
+            );
         }
 
         $resourcelink = new resource_link(0, (object) [

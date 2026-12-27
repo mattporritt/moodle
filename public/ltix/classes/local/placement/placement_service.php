@@ -33,11 +33,17 @@ final class placement_service {
      * This lets a placement decide how to present a link before it is launched. The link's launch container is used, then
      * the tool's, then embed without blocks. Phones and tablets always replace the Moodle window.
      *
+     * The tool is the link's tool or, for a link without one, the configured site tool matching the link's URL, as when an
+     * activity is launched.
+     *
      * @param resource_link $link The resource link.
      * @return int One of the \core_ltix\constants::LTI_LAUNCH_CONTAINER_* constants.
      */
     public static function get_launch_container_for_link(resource_link $link): int {
         $typeid = $link->get('typeid');
+        if (!$typeid && ($tool = helper::get_tool_by_url_match($link->get('url')))) {
+            $typeid = $tool->id;
+        }
 
         return (int) helper::get_launch_container(
             (object) ['launchcontainer' => $link->get('launchcontainer')],

@@ -196,7 +196,7 @@ final class resource_link_manager_test extends \advanced_testcase {
                     'title' => 'Resource title',
                 ],
                 [],
-                'Invalid placement type.',
+                "Invalid placement type: 'core_ltix:invalidplacement'.",
             ],
             'Invalid argument provided: item type of another component' => [
                 null,
@@ -209,7 +209,7 @@ final class resource_link_manager_test extends \advanced_testcase {
                     'title' => 'Resource title',
                 ],
                 [],
-                'Invalid component.',
+                "Invalid component: 'core_ltix'. The item type 'mod_lti:activityplacement' belongs to 'mod_lti'.",
             ],
             'Invalid argument provided: context' => [
                 [
