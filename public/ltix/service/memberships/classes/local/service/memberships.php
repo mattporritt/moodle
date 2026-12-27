@@ -157,18 +157,26 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
      * @param string            $role       User role requested (empty if none)
      * @param int               $limitfrom  Position of first record to be returned
      * @param int               $limitnum   Maximum number of records to be returned
-     * @param resource_link|\stdClass|null $link Resource link (null if context-level request). Passing an lti activity
-     *      record is deprecated since Moodle 6.0.
+     * @param resource_link|\stdClass|null $lti Resource link (null if context-level request). Passing an lti activity
+     *      record is deprecated since Moodle 6.0 MDL-88673. The parameter keeps its name for callers naming their arguments.
      * @param info_module|null  $info       Availability of the link's activity (null if available to all)
      * @param \core_ltix\local\ltiservice\response $response       Response object for the request
      *
      * @return string
      */
-    public function get_members_json($resource, $context, $course, $role, $limitfrom, $limitnum, $link, $info, $response) {
-        if ($link !== null && !($link instanceof resource_link)) {
-            debugging('Passing an lti activity record to get_members_json() is deprecated, ' .
+    public function get_members_json($resource, $context, $course, $role, $limitfrom, $limitnum, $lti, $info, $response) {
+        $link = $lti;
+        if ($lti !== null && !($lti instanceof resource_link)) {
+            // TODO: final deprecation of the activity record in MDL-91093.
+            debugging('Passing an lti activity record to get_members_json() is deprecated since Moodle 6.0 (MDL-88673), ' .
                 'please pass the resource link instead.', DEBUG_DEVELOPER);
-            $link = service_helper::get_resource_link_by_activity($link->id);
+            $link = service_helper::get_resource_link_by_activity($lti->id);
+        }
+
+        // The next page names a link by its activity id, so a link without an activity is returned whole.
+        if ($link && $link->get('component') !== 'mod_lti') {
+            $limitfrom = 0;
+            $limitnum = 0;
         }
 
         $withcapability = '';
@@ -205,6 +213,18 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
         }
 
         return $json;
+    }
+
+    /**
+     * Get the resource link which a tool names by the id in an rlid parameter or link memberships URL.
+     *
+     * Tools know the link of an activity by the activity id.
+     *
+     * @param string $rlid The id sent by the tool.
+     * @return resource_link|null The resource link, or null if there is no such activity or link.
+     */
+    public static function get_link_by_rlid(string $rlid): ?resource_link {
+        return ctype_digit($rlid) ? service_helper::find_resource_link_by_activity((int) $rlid) : null;
     }
 
     /**
@@ -400,9 +420,8 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
         if ($more) {
             $nextlimitfrom = $limitfrom + $limitnum;
             $nextpage = "{$resource->get_endpoint()}?limit={$limitnum}&from={$nextlimitfrom}";
-            if (!is_null($link)) {
-                $rlid = $activity->id ?? $link->get('id');
-                $nextpage .= "&rlid={$rlid}";
+            if ($activity) {
+                $nextpage .= "&rlid={$activity->id}";
             }
             $arrusers['nextPage'] = $nextpage;
         }
@@ -571,9 +590,8 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
         if ($more) {
             $nextlimitfrom = $limitfrom + $limitnum;
             $nextpage = "{$resource->get_endpoint()}?limit={$limitnum}&from={$nextlimitfrom}";
-            if (!is_null($link)) {
-                $rlid = $activity->id ?? $link->get('id');
-                $nextpage .= "&rlid={$rlid}";
+            if ($activity) {
+                $nextpage .= "&rlid={$activity->id}";
             }
             $response->add_additional_header("Link: <{$nextpage}>; rel=\"next\"");
         }

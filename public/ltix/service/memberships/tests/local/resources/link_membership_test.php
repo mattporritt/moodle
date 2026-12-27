@@ -19,6 +19,7 @@ namespace ltixservice_memberships\local\resources;
 use core_ltix\constants;
 use core_ltix\local\ltiservice\response;
 use core_ltix\local\ltiservice\service_helper;
+use core_ltix\local\placement\service\resource_link_manager;
 use ltixservice_memberships\local\service\memberships;
 
 /**
@@ -33,6 +34,12 @@ use ltixservice_memberships\local\service\memberships;
 #[\PHPUnit\Framework\Attributes\CoversClass(linkmemberships::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(memberships::class)]
 final class link_membership_test extends \advanced_testcase {
+    /** @var string The media type of the Names and Role Provisioning Services container. */
+    private const NRPS = 'application/vnd.ims.lti-nrps.v2.membershipcontainer+json';
+
+    /** @var string The media type of the older container, the only one link memberships offers. */
+    private const LIS = 'application/vnd.ims.lis.v2.membershipcontainer+json';
+
     #[\Override]
     protected function tearDown(): void {
         unset($_SERVER['HTTP_AUTHORIZATION'], $_SERVER['PATH_INFO'], $_SERVER['REQUEST_METHOD']);
@@ -61,7 +68,7 @@ final class link_membership_test extends \advanced_testcase {
         $typeid = $generator->get_plugin_generator('mod_lti')->create_tool_types($toolconfig + [
             'name' => 'Test tool',
             'baseurl' => 'https://example.com/tool',
-            'ltiversion' => 'LTI-1p3',
+            'ltiversion' => constants::LTI_VERSION_1P3,
             'ltixservice_memberships' => memberships::SERVICE_ENABLED,
             'lti_sendname' => constants::LTI_SETTING_ALWAYS,
             'lti_sendemailaddr' => constants::LTI_SETTING_ALWAYS,
@@ -108,6 +115,7 @@ final class link_membership_test extends \advanced_testcase {
      * @param int $typeid The tool type id.
      * @param string|int|null $linkid The link id requested by the tool.
      * @param array $query Extra query parameters.
+     * @param string|null $accept The media type to request, or null for the one the resource is normally sent.
      * @return response
      */
     private function execute_resource(
@@ -115,7 +123,8 @@ final class link_membership_test extends \advanced_testcase {
         int $courseid,
         int $typeid,
         string|int|null $linkid,
-        array $query = []
+        array $query = [],
+        ?string $accept = null
     ): response {
         $_GET = $query;
         $_SERVER['REQUEST_METHOD'] = 'GET';
@@ -131,8 +140,12 @@ final class link_membership_test extends \advanced_testcase {
         $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $token->token;
 
         $response = new response();
-        $response->set_accept('application/vnd.ims.lti-nrps.v2.membershipcontainer+json');
-        (new $resource(new memberships()))->execute($response);
+        $instance = new $resource(new memberships());
+        $accept ??= $resource === linkmemberships::class ? self::LIS : self::NRPS;
+        // The services endpoint only routes a request to a resource which offers the media type.
+        $this->assertContains($accept, $instance->get_formats());
+        $response->set_accept($accept);
+        $instance->execute($response);
 
         return $response;
     }
@@ -155,7 +168,9 @@ final class link_membership_test extends \advanced_testcase {
         } else {
             foreach ($json->pageOf->membershipSubject->membership as $membership) {
                 $member = $membership->member;
-                $member->message = $membership->message ?? null;
+                if (isset($membership->message)) {
+                    $member->message = $membership->message;
+                }
                 $members[$member->userId] = $member;
             }
         }
@@ -164,14 +179,15 @@ final class link_membership_test extends \advanced_testcase {
     }
 
     /**
-     * Data provider of the two resources which serve memberships for a link.
+     * Data provider of the requests which get memberships for a link.
      *
      * @return array
      */
     public static function resource_provider(): array {
         return [
-            'context memberships with rlid' => [contextmemberships::class],
-            'link memberships' => [linkmemberships::class],
+            'context memberships with rlid' => [contextmemberships::class, self::NRPS],
+            'context memberships with rlid, older container' => [contextmemberships::class, self::LIS],
+            'link memberships' => [linkmemberships::class, self::LIS],
         ];
     }
 
@@ -179,17 +195,19 @@ final class link_membership_test extends \advanced_testcase {
      * The sourcedid given to tools holds the activity id and is accepted against the resource link.
      *
      * @param string $resource The resource class.
+     * @param string $accept The media type requested.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('resource_provider')]
-    public function test_sourcedid_holds_activity_id(string $resource): void {
+    public function test_sourcedid_holds_activity_id(string $resource, string $accept): void {
         $this->resetAfterTest();
         [$course, $typeid, $student] = $this->create_course_with_tool();
         $lti = $this->create_activity(['course' => $course->id, 'typeid' => $typeid]);
 
-        $member = $this->get_members($this->execute_resource($resource, $course->id, $typeid, $lti->id))[$student->id];
+        $member = $this->get_members($this->execute_resource($resource, $course->id, $typeid, $lti->id, [], $accept))[$student->id];
 
-        if (isset($member->resultSourcedId)) {
-            $sourcedid = json_decode($member->resultSourcedId);
+        if ($accept === self::LIS) {
+            $sourcedid = json_decode($member->message[0]->lis_result_sourcedid);
+            $this->assertSame($member->message[0]->lis_result_sourcedid, $member->resultSourcedId);
         } else {
             $claim = 'https://purl.imsglobal.org/spec/lti-bo/claim/basicoutcome';
             $sourcedid = json_decode($member->message[0]->{$claim}->lis_result_sourcedid);
@@ -211,27 +229,33 @@ final class link_membership_test extends \advanced_testcase {
      * The next page keeps the link id that the tool asked for.
      *
      * @param string $resource The resource class.
+     * @param string $accept The media type requested.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('resource_provider')]
-    public function test_next_page_keeps_link_id(string $resource): void {
+    public function test_next_page_keeps_link_id(string $resource, string $accept): void {
         $this->resetAfterTest();
         [$course, $typeid] = $this->create_course_with_tool();
         $lti = $this->create_activity(['course' => $course->id, 'typeid' => $typeid]);
 
-        $response = $this->execute_resource($resource, $course->id, $typeid, $lti->id, ['limit' => 1]);
+        $response = $this->execute_resource($resource, $course->id, $typeid, $lti->id, ['limit' => 1], $accept);
 
         $this->assertCount(1, $this->get_members($response));
-        $headers = (new \ReflectionProperty($response, 'additionalheaders'))->getValue($response);
-        $this->assertStringContainsString("&rlid={$lti->id}>", implode("\n", $headers));
+        if ($accept === self::LIS) {
+            $this->assertStringEndsWith("&rlid={$lti->id}", json_decode($response->get_body())->nextPage);
+        } else {
+            $headers = (new \ReflectionProperty($response, 'additionalheaders'))->getValue($response);
+            $this->assertStringContainsString("&rlid={$lti->id}>", implode("\n", $headers));
+        }
     }
 
     /**
      * Only users who can see the activity are members of its link.
      *
      * @param string $resource The resource class.
+     * @param string $accept The media type requested.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('resource_provider')]
-    public function test_members_limited_by_activity_availability(string $resource): void {
+    public function test_members_limited_by_activity_availability(string $resource, string $accept): void {
         global $CFG;
         $this->resetAfterTest();
         $CFG->enableavailability = true;
@@ -244,7 +268,7 @@ final class link_membership_test extends \advanced_testcase {
             )),
         ]);
 
-        $members = $this->get_members($this->execute_resource($resource, $course->id, $typeid, $lti->id));
+        $members = $this->get_members($this->execute_resource($resource, $course->id, $typeid, $lti->id, [], $accept));
 
         $this->assertArrayHasKey($student->id, $members);
         $this->assertArrayNotHasKey($otherstudent->id, $members);
@@ -273,9 +297,9 @@ final class link_membership_test extends \advanced_testcase {
      */
     public static function delegate_provider(): array {
         $cases = [];
-        foreach (self::resource_provider() as $name => [$resource]) {
-            $cases["{$name}, activity shares"] = [$resource, constants::LTI_SETTING_ALWAYS];
-            $cases["{$name}, activity does not share"] = [$resource, constants::LTI_SETTING_NEVER];
+        foreach (self::resource_provider() as $name => [$resource, $accept]) {
+            $cases["{$name}, activity shares"] = [$resource, $accept, constants::LTI_SETTING_ALWAYS];
+            $cases["{$name}, activity does not share"] = [$resource, $accept, constants::LTI_SETTING_NEVER];
         }
         return $cases;
     }
@@ -284,10 +308,11 @@ final class link_membership_test extends \advanced_testcase {
      * A tool with the legacy "Delegate to teacher" setting shares the name and email only if the activity does.
      *
      * @param string $resource The resource class.
+     * @param string $accept The media type requested.
      * @param int $choice The activity setting.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('delegate_provider')]
-    public function test_name_and_email_delegated_to_activity(string $resource, int $choice): void {
+    public function test_name_and_email_delegated_to_activity(string $resource, string $accept, int $choice): void {
         $this->resetAfterTest();
         [$course, $typeid, $student] = $this->create_course_with_tool([
             'lti_sendname' => constants::LTI_SETTING_DELEGATE,
@@ -300,7 +325,8 @@ final class link_membership_test extends \advanced_testcase {
             'instructorchoicesendemailaddr' => $choice,
         ]);
 
-        $member = $this->get_members($this->execute_resource($resource, $course->id, $typeid, $lti->id))[$student->id];
+        $response = $this->execute_resource($resource, $course->id, $typeid, $lti->id, [], $accept);
+        $member = $this->get_members($response)[$student->id];
 
         $shared = $choice === constants::LTI_SETTING_ALWAYS;
         $this->assertSame($shared, isset($member->name));
@@ -342,9 +368,20 @@ final class link_membership_test extends \advanced_testcase {
      * @param int $typeid The tool type id.
      * @param object $link The resource link, or a deprecated activity record.
      * @param \core_availability\info_module|null $info The availability restrictions.
-     * @return array User id to member.
+     * @param int $limitfrom Position of the first member to return.
+     * @param int $limitnum Maximum number of members to return.
+     * @param string $accept The media type requested.
+     * @return response
      */
-    private function get_service_members(\stdClass $course, int $typeid, object $link, $info): array {
+    private function get_service_response(
+        \stdClass $course,
+        int $typeid,
+        object $link,
+        $info,
+        int $limitfrom = 0,
+        int $limitnum = 0,
+        string $accept = self::NRPS
+    ): response {
         $_SERVER['REQUEST_METHOD'] = 'GET';
         $_SERVER['PATH_INFO'] = "/CourseSection/{$course->id}/bindings/{$typeid}/memberships";
 
@@ -352,20 +389,21 @@ final class link_membership_test extends \advanced_testcase {
         $service->set_type(\core_ltix\helper::get_type($typeid));
         $service->set_typeconfig(\core_ltix\helper::get_type_config($typeid));
         $response = new response();
-        $response->set_accept('application/vnd.ims.lti-nrps.v2.membershipcontainer+json');
+        $response->set_accept($accept);
+        // Callers may name the arguments, so the name of the link parameter must not change.
         $response->set_body($service->get_members_json(
-            new contextmemberships($service),
-            \context_course::instance($course->id),
-            $course,
-            '',
-            0,
-            0,
-            $link,
-            $info,
-            $response
+            resource: new contextmemberships($service),
+            context: \core\context\course::instance($course->id),
+            course: $course,
+            role: '',
+            limitfrom: $limitfrom,
+            limitnum: $limitnum,
+            lti: $link,
+            info: $info,
+            response: $response
         ));
 
-        return $this->get_members($response);
+        return $response;
     }
 
     /**
@@ -374,7 +412,7 @@ final class link_membership_test extends \advanced_testcase {
     public function test_link_in_course_context(): void {
         $this->resetAfterTest();
         [$course, $typeid] = $this->create_course_with_tool();
-        $link = \core_ltix\local\placement\service\resource_link_manager::create_resource_link(
+        $link = resource_link_manager::create_resource_link(
             component: 'core_course',
             itemtype: 'core_course:coursenavigation',
             context: \core\context\course::instance($course->id),
@@ -386,7 +424,7 @@ final class link_membership_test extends \advanced_testcase {
         );
 
         $this->assertNull(memberships::get_link_availability($link));
-        $members = $this->get_service_members($course, $typeid, $link, null);
+        $members = $this->get_members($this->get_service_response($course, $typeid, $link, null));
 
         $this->assertCount(3, $members);
         foreach ($members as $member) {
@@ -396,6 +434,44 @@ final class link_membership_test extends \advanced_testcase {
                 $member->message[0]
             );
         }
+    }
+
+    /**
+     * Data provider of the two member containers.
+     *
+     * @return array
+     */
+    public static function container_provider(): array {
+        return [
+            'Names and Role Provisioning Services' => [self::NRPS],
+            'older container' => [self::LIS],
+        ];
+    }
+
+    /**
+     * A link which no activity owns cannot be named in a next page URL, so all of its members are returned at once.
+     *
+     * @param string $accept The media type requested.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('container_provider')]
+    public function test_link_without_activity_is_not_paged(string $accept): void {
+        $this->resetAfterTest();
+        [$course, $typeid] = $this->create_course_with_tool();
+        $link = resource_link_manager::create_resource_link(
+            component: 'core_course',
+            itemtype: 'core_course:coursenavigation',
+            context: \core\context\course::instance($course->id),
+            toolid: $typeid,
+            itemid: $course->id,
+            url: 'https://example.com/tool',
+            title: 'Course link'
+        );
+
+        $response = $this->get_service_response($course, $typeid, $link, null, 1, 1, $accept);
+
+        $this->assertCount(3, $this->get_members($response));
+        $this->assertObjectNotHasProperty('nextPage', json_decode($response->get_body()));
+        $this->assertEmpty((new \ReflectionProperty($response, 'additionalheaders'))->getValue($response));
     }
 
     /**
@@ -412,7 +488,7 @@ final class link_membership_test extends \advanced_testcase {
                 [\availability_group\condition::get_json($group->id)]
             )),
         ]);
-        $link = \core_ltix\local\placement\service\resource_link_manager::create_resource_link(
+        $link = resource_link_manager::create_resource_link(
             component: 'mod_page',
             itemtype: 'mod_page:link',
             context: \core\context\module::instance($page->cmid),
@@ -422,7 +498,9 @@ final class link_membership_test extends \advanced_testcase {
             title: 'Page link'
         );
 
-        $members = $this->get_service_members($course, $typeid, $link, memberships::get_link_availability($link));
+        $info = memberships::get_link_availability($link);
+
+        $members = $this->get_members($this->get_service_response($course, $typeid, $link, $info));
 
         // The teacher and admin can see hidden activities, the other student cannot.
         $this->assertArrayHasKey($student->id, $members);
@@ -437,10 +515,79 @@ final class link_membership_test extends \advanced_testcase {
         [$course, $typeid] = $this->create_course_with_tool();
         $lti = $this->create_activity(['course' => $course->id, 'typeid' => $typeid]);
 
-        $members = $this->get_service_members($course, $typeid, $lti, null);
+        $members = $this->get_members($this->get_service_response($course, $typeid, $lti, null));
 
-        $this->assertDebuggingCalled();
+        $this->assertDebuggingCalled('Passing an lti activity record to get_members_json() is deprecated since Moodle 6.0 ' .
+            '(MDL-88673), please pass the resource link instead.');
         $this->assertCount(3, $members);
+    }
+
+    /**
+     * Data provider of ids which do not identify any link.
+     *
+     * @return array
+     */
+    public static function missing_link_provider(): array {
+        return [
+            'no such activity' => ['999999'],
+            'not a number' => ['abc'],
+        ];
+    }
+
+    /**
+     * Link memberships of a link which does not exist is not found.
+     *
+     * @param string $linkid The link id.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('missing_link_provider')]
+    public function test_link_memberships_unknown_link(string $linkid): void {
+        $this->resetAfterTest();
+        [$course, $typeid] = $this->create_course_with_tool();
+
+        $response = $this->execute_resource(linkmemberships::class, $course->id, $typeid, $linkid);
+
+        $this->assertNull(memberships::get_link_by_rlid($linkid));
+        $this->assertEmpty($response->get_body());
+        $this->assertSame(404, $response->get_code());
+    }
+
+    /**
+     * An activity which has lost its resource link is not found by either resource.
+     *
+     * @param string $resource The resource class.
+     * @param string $accept The media type requested.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('resource_provider')]
+    public function test_activity_without_link(string $resource, string $accept): void {
+        $this->resetAfterTest();
+        [$course, $typeid] = $this->create_course_with_tool();
+        $lti = $this->create_activity(['course' => $course->id, 'typeid' => $typeid]);
+        resource_link_manager::delete_resource_link(service_helper::get_resource_link_by_activity($lti->id));
+
+        $response = $this->execute_resource($resource, $course->id, $typeid, $lti->id, [], $accept);
+
+        $this->assertEmpty($response->get_body());
+        $this->assertSame(404, $response->get_code());
+    }
+
+    /**
+     * A tool cannot get the members of another tool's link.
+     */
+    public function test_link_memberships_of_another_tool(): void {
+        $this->resetAfterTest();
+        [$course, $typeid] = $this->create_course_with_tool();
+        $lti = $this->create_activity(['course' => $course->id, 'typeid' => $typeid]);
+        $othertypeid = $this->getDataGenerator()->get_plugin_generator('mod_lti')->create_tool_types([
+            'name' => 'Other tool',
+            'baseurl' => 'https://other.example.com/tool',
+            'ltiversion' => constants::LTI_VERSION_1P3,
+            'ltixservice_memberships' => memberships::SERVICE_ENABLED,
+        ]);
+
+        $response = $this->execute_resource(linkmemberships::class, $course->id, $othertypeid, $lti->id);
+
+        $this->assertEmpty($response->get_body());
+        $this->assertSame(403, $response->get_code());
     }
 
     /**

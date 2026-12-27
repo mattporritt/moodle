@@ -26,7 +26,6 @@
 namespace ltixservice_memberships\local\resources;
 
 use core_ltix\local\ltiservice\resource_base;
-use core_ltix\local\ltiservice\service_helper;
 use ltixservice_memberships\local\service\memberships;
 
 /**
@@ -101,12 +100,7 @@ class contextmemberships extends resource_base {
                 throw new \Exception("Not Found: Course instance {$course->id} doesn't exist", 404);
             }
             if (!empty($linkid)) {
-                // Tools know the link of an activity by the activity id.
-                try {
-                    $link = ctype_digit($linkid) ? service_helper::get_resource_link_by_activity((int) $linkid) : null;
-                } catch (\Exception $e) {
-                    $link = null;
-                }
+                $link = memberships::get_link_by_rlid($linkid);
                 $linkcontext = $link ? \core\context::instance_by_id($link->get('contextid')) : null;
                 if (!$linkcontext || $linkcontext->get_course_context()->instanceid != $course->id) {
                     throw new \Exception("Not Found: LTI link {$linkid} doesn't exist", 404);

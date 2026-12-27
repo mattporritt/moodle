@@ -2,6 +2,7 @@ issueNumber: MDL-88673
 notes:
   ltixservice_memberships:
     - message: >
-        `memberships::get_members_json()` now takes the resource link instead
-        of the `lti` activity record. Passing the activity record is deprecated.
+        The `$lti` parameter of `memberships::get_members_json()` now takes the
+        resource link. Passing the `lti` activity record is deprecated. The
+        parameter name is unchanged.
       type: deprecated
