@@ -26,7 +26,6 @@
 namespace ltixservice_memberships\local\resources;
 
 use core_ltix\local\ltiservice\resource_base;
-use core_ltix\local\ltiservice\service_helper;
 use ltixservice_memberships\local\service\memberships;
 
 /**
@@ -74,12 +73,7 @@ class linkmemberships extends resource_base {
             $limitfrom = 0;
         }
 
-        // Tools know the link of an activity by the activity id.
-        try {
-            $link = ctype_digit($linkid) ? service_helper::get_resource_link_by_activity((int) $linkid) : null;
-        } catch (\Exception $e) {
-            $link = null;
-        }
+        $link = memberships::get_link_by_rlid($linkid);
         if (!$link) {
             $response->set_code(404);
             return;
