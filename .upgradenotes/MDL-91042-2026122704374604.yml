@@ -1,0 +1,8 @@
+issueNumber: MDL-91042
+notes:
+  core_ltix:
+    - message: >-
+        `\core_ltix\local\placement\service\resource_link_manager::create_resource_link()`
+        now throws a coding exception if the item type is not a registered
+        placement type, or if it belongs to another component.
+      type: changed
