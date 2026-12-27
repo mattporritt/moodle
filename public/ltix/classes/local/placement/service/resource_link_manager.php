@@ -19,6 +19,7 @@ namespace core_ltix\local\placement\service;
 use core\context;
 use core_ltix\constants;
 use core_ltix\local\lticore\models\resource_link;
+use core_ltix\local\placement\placements_manager;
 
 /**
  * Placement resource link manager class.
@@ -34,8 +35,12 @@ class resource_link_manager {
      * Creates a resource link.
      *
      * This method allows creation of resource links for a specified placement in a given tool.
-     * Before creation is allowed, the context is validated. Placement and tool validation arrive with the placements
-     * backend (slice 3b).
+     * Before creation is allowed, the context is validated, and the item type must be a registered placement type of the
+     * component.
+     *
+     * The tool and its placement are not checked. Placement status controls where a tool is offered, not which links can
+     * exist: activities keep their link when the tool is hidden or switched off. Code offering tools to a user must check
+     * the status itself, with {@see \core_ltix\local\placement\placement_repository::is_placement_enabled_for_tool_in_course()}.
      *
      * This method has many parameters and several of the same type, so call it with named arguments to avoid swapping
      * two of them, for example `create_resource_link(component: 'mod_lti', itemtype: 'mod_lti:activityplacement', ...)`.
@@ -56,7 +61,8 @@ class resource_link_manager {
      * @param string|null $icon The icon associated to the resource link.
      * @param string|null $customparams The additional custom parameters that should be included in launches.
      * @return resource_link The created resource link persistent object.
-     * @throws \coding_exception If the context is not a course or module context.
+     * @throws \coding_exception If the context is not a course or module context, the item type is not a registered placement
+     *                           type, or it belongs to another component.
      * @throws \core\invalid_persistent_exception If the data is not valid, for example a title that is too long.
      */
     public static function create_resource_link(
@@ -75,12 +81,22 @@ class resource_link_manager {
         ?string $icon = null,
         ?string $customparams = null
     ): resource_link {
+        global $DB;
+
         // Validate the context. Currently, tools can only be used within the course or module context. This check ensures
         // that the provided context is one of these two types.
         // NOTE: If tool usage is expanded to support additional contexts in the future, this validation logic will need
         // to be revisited and updated accordingly.
         if (!($context instanceof \core\context\course || $context instanceof \core\context\module)) {
             throw new \coding_exception("Invalid context.");
+        }
+
+        if (!placements_manager::is_valid_placement_type($itemtype)) {
+            throw new \coding_exception("Invalid placement type.");
+        }
+
+        if ($component !== $DB->get_field('lti_placement_type', 'component', ['type' => $itemtype])) {
+            throw new \coding_exception("Invalid component.");
         }
 
         $resourcelink = new resource_link(0, (object) [

@@ -16,8 +16,12 @@
 
 namespace mod_lti;
 
+use core\context;
 use core\context\module;
 use core_courseformat\formatactions;
+use core_ltix\constants;
+use core_ltix\local\placement\placement_repository;
+use core_ltix\local\placement\placement_status;
 use mod_lti\local\activity_resource_link;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -55,6 +59,93 @@ final class restore_resource_link_test extends \advanced_testcase {
         $this->assertSame(format_string($newcm->name, true, ['context' => module::instance($newcm->id)]), $link->get('title'));
         $this->assertSame($DB->get_field('lti', 'name', ['id' => $newcm->instance]), $link->get('title'));
         $this->assertNotSame('Original', $link->get('title'));
+    }
+
+    /**
+     * Test that activities whose tool is no longer offered can be duplicated, and restored from a backup without links.
+     *
+     * A backup made before resource links were backed up has no link, so restoring it creates one.
+     */
+    public function test_activities_of_tools_not_offered(): void {
+        global $CFG, $DB, $USER;
+        require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
+        require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_ltix');
+        $configured = constants::LTI_TOOL_STATE_CONFIGURED;
+        $chooser = constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER;
+        $tools = [
+            'preconfigured' => [constants::LTI_COURSEVISIBLE_PRECONFIGURED, $configured],
+            'donotshow' => [constants::LTI_COURSEVISIBLE_NO, $configured],
+            'pending' => [$chooser, constants::LTI_TOOL_STATE_PENDING],
+            'switchedoff' => [$chooser, $configured],
+        ];
+        $typeids = ['notool' => 0];
+        foreach ($tools as $name => [$coursevisible, $state]) {
+            $typeids[$name] = $generator->create_tool_types([
+                'name' => $name,
+                'baseurl' => "https://{$name}.example.com/launch",
+                'lti_coursevisible' => $coursevisible,
+                'state' => $state,
+            ]);
+        }
+        $placementid = placement_repository::get_placement_id($typeids['switchedoff'], activity_resource_link::ITEMTYPE);
+        placement_repository::set_placement_status(
+            $placementid,
+            context\course::instance($course->id)->id,
+            placement_status::DISABLED
+        );
+
+        foreach ($typeids as $name => $typeid) {
+            $lti = $this->getDataGenerator()->create_module('lti', [
+                'course' => $course->id, 'name' => $name, 'typeid' => $typeid,
+                'toolurl' => "https://{$name}.example.com/launch",
+            ]);
+            $copy = formatactions::cm($course->id)->duplicate(cmid: $lti->cmid);
+            $this->assertEquals($typeid, activity_resource_link::get($copy->id)->get('typeid'), $name);
+        }
+
+        $bc = new \backup_controller(
+            \backup::TYPE_1COURSE,
+            $course->id,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            $USER->id
+        );
+        $bc->execute_plan();
+        $backupid = $bc->get_backupid();
+        $file = $bc->get_results()['backup_destination'];
+        $file->extract_to_pathname(get_file_packer('application/vnd.moodle.backup'), "{$CFG->tempdir}/backup/{$backupid}");
+        $bc->destroy();
+        foreach (glob("{$CFG->tempdir}/backup/{$backupid}/activities/lti_*/lti.xml") as $xmlfile) {
+            $xml = preg_replace('~<ltiresourcelink .*?</ltiresourcelink>~s', '', file_get_contents($xmlfile), -1, $count);
+            $this->assertSame(1, $count);
+            file_put_contents($xmlfile, $xml);
+        }
+
+        $newcourseid = \restore_dbops::create_new_course('Restored', 'restored', $course->category);
+        $rc = new \restore_controller(
+            $backupid,
+            $newcourseid,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            $USER->id,
+            \backup::TARGET_NEW_COURSE
+        );
+        $this->assertTrue($rc->execute_precheck());
+        $rc->execute_plan();
+        $rc->destroy();
+
+        $restored = $DB->get_records('lti', ['course' => $newcourseid]);
+        $this->assertCount(2 * count($typeids), $restored);
+        foreach ($restored as $lti) {
+            $cm = get_coursemodule_from_instance('lti', $lti->id);
+            $this->assertNotNull(activity_resource_link::get($cm->id), $lti->name);
+        }
     }
 
     /**

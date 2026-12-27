@@ -16,7 +16,10 @@
 
 namespace core_ltix\local\placement\service;
 
+use core_ltix\constants;
 use core_ltix\local\lticore\models\resource_link;
+use core_ltix\local\placement\placement_repository;
+use core_ltix\local\placement\placement_status;
 
 /**
  * Resource link manager service tests.
@@ -27,6 +30,19 @@ use core_ltix\local\lticore\models\resource_link;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(resource_link_manager::class)]
 final class resource_link_manager_test extends \advanced_testcase {
+    /**
+     * Register the placement type which the test links are created for.
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+
+        $this->getDataGenerator()->get_plugin_generator('core_ltix')->create_placement_type([
+            'component' => 'core_ltix',
+            'placementtype' => 'core_ltix:validplacement',
+        ]);
+    }
+
     /**
      * Test the method create_resource_link().
      *
@@ -90,6 +106,77 @@ final class resource_link_manager_test extends \advanced_testcase {
     }
 
     /**
+     * Test that a link can be created for a tool whose placement is not enabled in the course.
+     *
+     * @param array|null $tool The tool settings, or null for a link with no tool.
+     * @param bool $placement Whether the tool keeps its placement.
+     * @param bool $switchedoff Whether the placement is switched off in the course.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unchecked_tool_provider')]
+    public function test_create_resource_link_does_not_check_the_tool(
+        ?array $tool,
+        bool $placement = true,
+        bool $switchedoff = false
+    ): void {
+        $this->setAdminUser();
+        $itemtype = 'mod_lti:activityplacement';
+        $course = $this->getDataGenerator()->create_course();
+        $context = \core\context\course::instance($course->id);
+
+        $toolid = 0;
+        if ($tool) {
+            $toolid = $this->getDataGenerator()->get_plugin_generator('core_ltix')->create_tool_types([
+                'name' => 'Example tool',
+                'baseurl' => 'http://example.com/tool/1',
+                'lti_coursevisible' => $tool['coursevisible'],
+                'state' => $tool['state'],
+            ]);
+            if (!$placement) {
+                placement_repository::delete_tool_placements($toolid);
+            }
+            if ($switchedoff) {
+                $placementid = placement_repository::get_placement_id($toolid, $itemtype, true);
+                placement_repository::set_placement_status($placementid, $context->id, placement_status::DISABLED);
+            }
+            $this->assertFalse(placement_repository::is_placement_enabled_for_tool_in_course($itemtype, $toolid, $course->id));
+        }
+
+        $link = resource_link_manager::create_resource_link(
+            component: 'mod_lti',
+            itemtype: $itemtype,
+            context: $context,
+            toolid: $toolid,
+            itemid: 1,
+            url: 'http://example.com/tool/1/resource/1',
+            title: 'Resource title',
+        );
+
+        $this->assertEquals($toolid, $link->get('typeid'));
+    }
+
+    /**
+     * Data provider for test_create_resource_link_does_not_check_the_tool().
+     *
+     * @return array[] The test cases.
+     */
+    public static function unchecked_tool_provider(): array {
+        $configured = constants::LTI_TOOL_STATE_CONFIGURED;
+        $chooser = ['coursevisible' => constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER, 'state' => $configured];
+        $preconfigured = ['coursevisible' => constants::LTI_COURSEVISIBLE_PRECONFIGURED, 'state' => $configured];
+
+        return [
+            'Preconfigured tool not in the activity chooser' => [$preconfigured],
+            'Do not show tool' => [['coursevisible' => constants::LTI_COURSEVISIBLE_NO, 'state' => $configured]],
+            'Pending tool' => [
+                ['coursevisible' => constants::LTI_COURSEVISIBLE_ACTIVITYCHOOSER, 'state' => constants::LTI_TOOL_STATE_PENDING],
+            ],
+            'Tool with no placement' => [$chooser, false],
+            'Tool switched off in the course' => [$chooser, true, true],
+            'No tool' => [null],
+        ];
+    }
+
+    /**
      * Data provider for test_create_resource_link().
      *
      * @return array
@@ -98,6 +185,32 @@ final class resource_link_manager_test extends \advanced_testcase {
         global $SITE;
 
         return [
+            'Invalid argument provided: unknown item type' => [
+                null,
+                [
+                    'component' => 'core_ltix',
+                    'itemtype' => 'core_ltix:invalidplacement',
+                    'context' => \core\context\course::instance($SITE->id),
+                    'itemid' => 1,
+                    'url' => 'http://example.com/tool/1/resource/1',
+                    'title' => 'Resource title',
+                ],
+                [],
+                'Invalid placement type.',
+            ],
+            'Invalid argument provided: item type of another component' => [
+                null,
+                [
+                    'component' => 'core_ltix',
+                    'itemtype' => 'mod_lti:activityplacement',
+                    'context' => \core\context\course::instance($SITE->id),
+                    'itemid' => 1,
+                    'url' => 'http://example.com/tool/1/resource/1',
+                    'title' => 'Resource title',
+                ],
+                [],
+                'Invalid component.',
+            ],
             'Invalid argument provided: context' => [
                 [
                     'coursevisible' => \core_ltix\constants::LTI_COURSEVISIBLE_PRECONFIGURED,
