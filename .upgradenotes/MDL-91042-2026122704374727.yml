@@ -1,0 +1,8 @@
+issueNumber: MDL-91042
+notes:
+  core_ltix:
+    - message: >-
+        Added
+        `\core_ltix\local\placement\placement_service::get_launch_container_for_link()`,
+        which returns the launch container of a resource link.
+      type: improved
