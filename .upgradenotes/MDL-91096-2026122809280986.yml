@@ -1,0 +1,14 @@
+issueNumber: MDL-91096
+notes:
+  core_ltix:
+    - message: >-
+        LTI service plugins now receive a launch context. Implement
+        `service_base::get_launch_params()` instead of
+        `get_launch_parameters()`, and `parse_val()` on resources instead of
+        `parse_value()`. The old methods are deprecated. Plugins which only
+        override them still work.
+        LTI 1.3 launches now fill in `$LtiLink.custom.url` (also sent as
+        the link settings URL) and `$LtiLink.memberships.url`, which were
+        sent with a `{link_id}` placeholder, and `$Results.url` and
+        `$Scores.url`, which were empty.
+      type: deprecated
