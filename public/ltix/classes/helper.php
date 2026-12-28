@@ -54,6 +54,11 @@ use Firebase\JWT\JWT;
 class helper {
     /**
      * Get tools by domain.
+     *
+     * @param string $domain the tool domain
+     * @param int|null $state only tools in this state, or null for any state
+     * @param int|null $courseid also include tools from this course
+     * @return array the matching tool type records
      */
     public static function get_tools_by_domain($domain, $state = null, $courseid = null) {
         global $DB, $SITE;
@@ -89,6 +94,9 @@ class helper {
 
     /**
      * Get domain from url.
+     *
+     * @param string|null $url the URL
+     * @return string|null the domain, or null if the URL has none
      */
     public static function get_domain_from_url($url) {
         $matches = [];
@@ -100,6 +108,11 @@ class helper {
 
     /**
      * Get tools by url.
+     *
+     * @param string $url the tool URL
+     * @param int|null $state only tools in this state, or null for any state
+     * @param int|null $courseid also include tools from this course
+     * @return array the tool type records for the domain of the URL
      */
     public static function get_tools_by_url($url, $state, $courseid = null) {
         $domain = self::get_domain_from_url($url);
@@ -109,6 +122,11 @@ class helper {
 
     /**
      * Get tool by url match.
+     *
+     * @param string $url the tool URL
+     * @param int|null $courseid also include tools from this course
+     * @param int $state only tools in this state
+     * @return stdClass|null the best matching tool type, or null if none matches
      */
     public static function get_tool_by_url_match($url, $courseid = null, $state = LTI_TOOL_STATE_CONFIGURED) {
         $possibletools = self::get_tools_by_url($url, $state, $courseid);
@@ -118,6 +136,11 @@ class helper {
 
     /**
      * Get best tool by url.
+     *
+     * @param string $url the tool URL
+     * @param array $tools the candidate tool type records
+     * @param int|null $courseid tools from other courses score lower
+     * @return stdClass|null the best matching tool type, or null if none matches
      */
     public static function get_best_tool_by_url($url, $tools, $courseid = null) {
         if (count($tools) === 0) {
@@ -166,6 +189,9 @@ class helper {
 
     /**
      * Get url thumbprint.
+     *
+     * @param string $url the URL
+     * @return string the lower case host, path and query, without any leading www.
      */
     public static function get_url_thumbprint($url) {
         // Parse URL requires a schema otherwise everything goes into 'path'.  Fixed 5.4.7 or later.
@@ -1090,6 +1116,9 @@ class helper {
 
     /**
      * Ensure url is https.
+     *
+     * @param string $url the URL, with or without a scheme
+     * @return string the URL using https
      */
     public static function ensure_url_is_https($url) {
         if (!strstr($url, '://')) {
@@ -1444,6 +1473,9 @@ class helper {
 
     /**
      * Get type.
+     *
+     * @param int $typeid the tool type id
+     * @return stdClass|false the tool type record, or false if there is none
      */
     public static function get_type($typeid) {
         global $DB;
@@ -1501,6 +1533,9 @@ class helper {
 
     /**
      * Set state for type.
+     *
+     * @param int $id the tool type id
+     * @param int $state the new state
      */
     public static function set_state_for_type($id, $state) {
         global $DB;
@@ -1510,6 +1545,9 @@ class helper {
 
     /**
      * Update type.
+     *
+     * @param stdClass $type the tool type to update
+     * @param stdClass $config the submitted tool configuration
      */
     public static function update_type($type, $config) {
         global $DB, $CFG;
@@ -1578,6 +1616,9 @@ class helper {
 
     /**
      * Prepare type for save.
+     *
+     * @param stdClass $type the tool type, updated from the configuration
+     * @param stdClass $config the submitted tool configuration, updated in place
      */
     public static function prepare_type_for_save($type, $config) {
         if (isset($config->lti_toolurl)) {
@@ -1680,6 +1721,10 @@ class helper {
 
     /**
      * Add type.
+     *
+     * @param stdClass $type the tool type to add
+     * @param stdClass $config the submitted tool configuration
+     * @return int the id of the new tool type
      */
     public static function add_type($type, $config) {
         global $USER, $SITE, $DB;
@@ -3004,6 +3049,10 @@ class helper {
 
     /**
      * Get tool table.
+     *
+     * @param array $tools the tool type records to list
+     * @param string $id the prefix for the HTML ids of the table
+     * @return string the HTML
      */
     public static function get_tool_table($tools, $id) {
         global $OUTPUT;
@@ -3272,6 +3321,9 @@ class helper {
 
     /**
      * Get shared secrets by key.
+     *
+     * @param string $key the OAuth consumer key
+     * @return array the shared secrets registered for the key
      */
     public static function get_shared_secrets_by_key($key) {
         global $DB;
@@ -3549,6 +3601,10 @@ class helper {
 
     /**
      * Get launch container.
+     *
+     * @param stdClass $lti the external tool instance
+     * @param array $toolconfig the tool type configuration
+     * @return int the launch container to use
      */
     public static function get_launch_container($lti, $toolconfig) {
         if (empty($lti->launchcontainer)) {

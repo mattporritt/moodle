@@ -32,7 +32,10 @@ use core_ltix\oauth_helper;
  */
 class service_helper {
     /**
-     * Get contexts.
+     * Extracts the named contexts from a tool proxy.
+     *
+     * @param stdClass $json the tool proxy
+     * @return array the named contexts
      */
     public static function get_contexts($json) {
 
@@ -50,6 +53,12 @@ class service_helper {
 
     /**
      * Get response xml.
+     *
+     * @param string $codemajor the major status code
+     * @param string $description the status description
+     * @param string $messageref the id of the message being replied to
+     * @param string $messagetype the name of the response body element
+     * @return \SimpleXMLElement the response envelope
      */
     public static function get_response_xml($codemajor, $description, $messageref, $messagetype) {
         $xml = new SimpleXMLElement('<?xml version="1.0" encoding="UTF-8"?><imsx_POXEnvelopeResponse />');
@@ -75,6 +84,9 @@ class service_helper {
 
     /**
      * Parse message id.
+     *
+     * @param \SimpleXMLElement $xml the request envelope
+     * @return string the message id, or an empty string if there is no header
      */
     public static function parse_message_id($xml) {
         if (empty($xml->imsx_POXHeader)) {
@@ -89,6 +101,9 @@ class service_helper {
 
     /**
      * Parse grade replace message.
+     *
+     * @param \SimpleXMLElement $xml the replaceResult request
+     * @return stdClass the parsed score and sourcedId data
      */
     public static function parse_grade_replace_message($xml) {
         $node = $xml->imsx_POXBody->replaceResultRequest->resultRecord->sourcedGUID->sourcedId;
@@ -123,6 +138,9 @@ class service_helper {
 
     /**
      * Parse grade read message.
+     *
+     * @param \SimpleXMLElement $xml the readResult request
+     * @return stdClass the parsed sourcedId data
      */
     public static function parse_grade_read_message($xml) {
         $node = $xml->imsx_POXBody->readResultRequest->resultRecord->sourcedGUID->sourcedId;
@@ -145,6 +163,9 @@ class service_helper {
 
     /**
      * Parse grade delete message.
+     *
+     * @param \SimpleXMLElement $xml the deleteResult request
+     * @return stdClass the parsed sourcedId data
      */
     public static function parse_grade_delete_message($xml) {
         $node = $xml->imsx_POXBody->deleteResultRequest->resultRecord->sourcedGUID->sourcedId;
@@ -167,6 +188,9 @@ class service_helper {
 
     /**
      * Accepts grades.
+     *
+     * @param stdClass $ltiinstance the external tool instance
+     * @return bool whether the tool may send grades
      */
     public static function accepts_grades($ltiinstance) {
         global $DB;
@@ -209,6 +233,12 @@ class service_helper {
 
     /**
      * Update grade.
+     *
+     * @param stdClass $ltiinstance the external tool instance
+     * @param int $userid the user being graded
+     * @param int $launchid the launch the grade belongs to
+     * @param float $gradeval the grade as a fraction of the maximum, from 0 to 1
+     * @return bool whether the gradebook was updated
      */
     public static function update_grade($ltiinstance, $userid, $launchid, $gradeval) {
         global $CFG, $DB;
@@ -267,6 +297,10 @@ class service_helper {
 
     /**
      * Read grade.
+     *
+     * @param stdClass $ltiinstance the external tool instance
+     * @param int $userid the user
+     * @return float|null the grade as a fraction of the maximum, or null if there is none
      */
     public static function read_grade($ltiinstance, $userid) {
         global $CFG;
@@ -288,6 +322,10 @@ class service_helper {
 
     /**
      * Delete grade.
+     *
+     * @param stdClass $ltiinstance the external tool instance
+     * @param int $userid the user
+     * @return bool whether the gradebook was updated
      */
     public static function delete_grade($ltiinstance, $userid) {
         global $CFG;
@@ -304,6 +342,12 @@ class service_helper {
 
     /**
      * Verify message.
+     *
+     * @param string $key the OAuth consumer key
+     * @param array $sharedsecrets the secrets to try
+     * @param string $body the request body
+     * @param array|null $headers the request headers
+     * @return string|false the secret that signed the message, or false if none did
      */
     public static function verify_message($key, $sharedsecrets, $body, $headers = null) {
         foreach ($sharedsecrets as $secret) {

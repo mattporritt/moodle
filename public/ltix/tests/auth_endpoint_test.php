@@ -30,6 +30,7 @@ final class auth_endpoint_test extends \advanced_testcase {
     /**
      * Set up an LTI 1.3 activity, a student and an auth request for it, stored as a login initiation would.
      *
+     * @param string $role the role to enrol the user with
      * @return array [$user, $cm, $launchid]
      */
     private function setup_launch(string $role = 'student'): array {

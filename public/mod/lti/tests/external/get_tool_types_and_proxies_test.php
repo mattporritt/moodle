@@ -60,7 +60,9 @@ final class get_tool_types_and_proxies_test extends externallib_advanced_testcas
 
     /**
      * Create a fully configured tool, optionally based on a proxy.
+     *
      * @param string $uniqueid
+     * @param int|null $proxyid the tool proxy to base the tool on
      * @return int
      */
     protected function create_configured_tool(string $uniqueid, ?int $proxyid): int {
