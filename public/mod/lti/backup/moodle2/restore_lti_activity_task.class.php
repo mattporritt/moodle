@@ -71,20 +71,19 @@ class restore_lti_activity_task extends restore_activity_task {
     }
 
     /**
-     * Create the resource link of the restored activity, if the backup did not have one.
+     * Give the resource link of the restored activity the activity's decoded intro.
      *
-     * This runs after the structure step, so the activity's tool is final. A backup made before resource links were
-     * backed up has no link for the structure step to restore, so the activity gets one as a new activity does.
+     * The link text is a copy of the intro. A link that the structure step created, for a backup without one, copied the
+     * intro before the content links in it were decoded.
      */
     public function after_restore() {
         global $DB;
 
-        if (\mod_lti\local\activity_resource_link::get($this->get_moduleid())) {
-            return;
-        }
-
-        $lti = $DB->get_record('lti', ['id' => $this->get_activityid()], '*', MUST_EXIST);
-        \mod_lti\local\activity_resource_link::save($lti, $this->get_moduleid());
+        $lti = $DB->get_record('lti', ['id' => $this->get_activityid()], 'intro, introformat', MUST_EXIST);
+        \core_ltix\local\placement\service\resource_link_manager::update_resource_link(
+            \mod_lti\local\activity_resource_link::get($this->get_moduleid()),
+            ['text' => $lti->intro, 'textformat' => $lti->introformat]
+        );
     }
 
     /**

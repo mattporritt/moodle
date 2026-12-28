@@ -97,6 +97,151 @@ final class legacy_restore_test extends \advanced_testcase {
             'grade' => 80, 'lineitemresourceid' => 'resource-1', 'lineitemtag' => 'tag-1',
         ]);
 
+        $newcourseid = $this->restore_as_53_backup($course, 3);
+
+        // One course tool for both activities, and each activity has its link.
+        $this->assertEquals(1, $DB->count_records('lti_types', ['course' => $newcourseid]));
+        $newtypeid = $DB->get_field('lti_types', 'id', ['course' => $newcourseid]);
+        $this->assertCount(3, $DB->get_records('lti', ['course' => $newcourseid, 'typeid' => $newtypeid]));
+        foreach (get_fast_modinfo($newcourseid)->get_instances_of('lti') as $cm) {
+            $link = activity_resource_link::get($cm->id);
+            $this->assertNotNull($link);
+            $this->assertEquals($newtypeid, $link->get('typeid'));
+        }
+
+        // The line item of the graded activity came through the shim to the gradebookservices plugin, and only once.
+        $activity = $DB->get_record('lti', ['course' => $newcourseid, 'name' => 'Graded'], '*', MUST_EXIST);
+        $lineitems = $DB->get_records('ltixservice_gradebookservices', ['courseid' => $newcourseid, 'ltilinkid' => $activity->id]);
+        $this->assertCount(1, $lineitems);
+        $lineitem = reset($lineitems);
+        $this->assertEquals('resource-1', $lineitem->resourceid);
+        $this->assertEquals('tag-1', $lineitem->tag);
+        $this->assertNotEmpty($lineitem->gradeitemid);
+    }
+
+    /**
+     * Test that the submissions in a 5.3 backup are restored to the resource link of their activity (MDL-91029).
+     */
+    public function test_restore_of_a_backup_made_before_core_ltix_keeps_submissions(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $alice = $generator->create_and_enrol($course, 'student');
+        $bob = $generator->create_and_enrol($course, 'student');
+        $expected = [
+            'Several' => [[$alice->id, 0.5], [$bob->id, 0.25], [$alice->id, 0.75]],
+            'One' => [[$bob->id, 0.9]],
+            'None' => [],
+        ];
+        foreach ($expected as $name => $submissions) {
+            $activity = $generator->create_module('lti', [
+                'course' => $course->id, 'name' => $name, 'instructorchoiceacceptgrades' => 1, 'grade' => 100,
+            ]);
+            $linkid = activity_resource_link::get($activity->cmid)->get('id');
+            foreach ($submissions as $index => [$userid, $gradepercent]) {
+                $DB->insert_record('lti_submission', [
+                    'ltiresourcelinkid' => $linkid, 'userid' => $userid, 'datesubmitted' => 1000 + $index,
+                    'dateupdated' => 2000 + $index, 'gradepercent' => $gradepercent, 'originalgrade' => $gradepercent,
+                    'launchid' => $index + 1, 'state' => 1,
+                ]);
+            }
+        }
+
+        $newcourseid = $this->restore_as_53_backup($course, 3);
+
+        $total = 0;
+        foreach (get_fast_modinfo($newcourseid)->get_instances_of('lti') as $cm) {
+            $link = activity_resource_link::get($cm->id);
+            $restored = $DB->get_records('lti_submission', ['ltiresourcelinkid' => $link->get('id')], 'datesubmitted');
+            $this->assertEquals(
+                $expected[$cm->name],
+                array_values(array_map(fn($s) => [$s->userid, (float) $s->originalgrade], $restored)),
+                $cm->name
+            );
+            foreach ($restored as $submission) {
+                $this->assertEquals($submission->originalgrade, $submission->gradepercent);
+            }
+            $total += count($restored);
+        }
+        $this->assertSame(4, $total);
+        // The submissions of the source course are untouched, and none of the restored ones is left without a link.
+        $this->assertSame(8, $DB->count_records('lti_submission'));
+        $this->assertSame(0, $DB->count_records('lti_submission', ['ltiresourcelinkid' => 0]));
+    }
+
+    /**
+     * Test that restoring a 5.3 backup without user data creates the resource link and no submissions.
+     */
+    public function test_restore_of_a_backup_made_before_core_ltix_without_user_data(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $student = $generator->create_and_enrol($course, 'student');
+        $activity = $generator->create_module('lti', ['course' => $course->id, 'name' => 'Activity']);
+        $DB->insert_record('lti_submission', [
+            'ltiresourcelinkid' => activity_resource_link::get($activity->cmid)->get('id'), 'userid' => $student->id,
+            'datesubmitted' => 1000, 'dateupdated' => 1000, 'gradepercent' => 0.5, 'originalgrade' => 0.5,
+            'launchid' => 1, 'state' => 1,
+        ]);
+
+        $newcourseid = $this->restore_as_53_backup($course, 1, false);
+
+        $cms = get_fast_modinfo($newcourseid)->get_instances_of('lti');
+        $link = activity_resource_link::get(reset($cms)->id);
+        $this->assertNotNull($link);
+        $this->assertSame(0, $DB->count_records('lti_submission', ['ltiresourcelinkid' => $link->get('id')]));
+        $this->assertSame(1, $DB->count_records('lti_submission'));
+    }
+
+    /**
+     * Test that a content link in the intro is decoded in the text of the resource link that restore creates.
+     */
+    public function test_restore_of_a_backup_made_before_core_ltix_decodes_the_link_text(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $page = $generator->create_module('page', ['course' => $course->id]);
+        $generator->create_module('lti', [
+            'course' => $course->id, 'name' => 'Activity', 'introformat' => FORMAT_HTML,
+            'intro' => "<a href=\"{$CFG->wwwroot}/mod/page/view.php?id={$page->cmid}\">Read this first</a>",
+        ]);
+
+        $newcourseid = $this->restore_as_53_backup($course, 1);
+
+        $modinfo = get_fast_modinfo($newcourseid);
+        $pages = $modinfo->get_instances_of('page');
+        $cms = $modinfo->get_instances_of('lti');
+        $cm = reset($cms);
+        $intro = $DB->get_field('lti', 'intro', ['id' => $cm->instance]);
+        $this->assertStringContainsString("/mod/page/view.php?id=" . reset($pages)->id, $intro);
+        $link = activity_resource_link::get($cm->id);
+        $this->assertSame($intro, $link->get('text'));
+        $this->assertEquals(FORMAT_HTML, $link->get('textformat'));
+    }
+
+    /**
+     * Back up a course, rewrite the backup to the structure of Moodle 5.3, and restore it into a new course.
+     *
+     * A 5.3 backup has no resource link, and holds the plugin data under the old subplugin elements, including those of
+     * plugins that no longer exist.
+     *
+     * @param \stdClass $course The course to back up.
+     * @param int $activities The number of LTI activities in the course.
+     * @param bool $users Whether to include user data.
+     * @return int The id of the restored course.
+     */
+    private function restore_as_53_backup(\stdClass $course, int $activities, bool $users = true): int {
+        global $CFG, $USER;
+
         $controller = new \backup_controller(
             backup::TYPE_1COURSE,
             $course->id,
@@ -105,6 +250,7 @@ final class legacy_restore_test extends \advanced_testcase {
             backup::MODE_GENERAL,
             $USER->id
         );
+        $controller->get_plan()->get_setting('users')->set_value($users);
         $backupid = $controller->get_backupid();
         $controller->execute_plan();
         $file = $controller->get_results()['backup_destination'];
@@ -112,7 +258,7 @@ final class legacy_restore_test extends \advanced_testcase {
         $controller->destroy();
 
         $files = glob("{$CFG->tempdir}/backup/{$backupid}/activities/lti_*/lti.xml");
-        $this->assertCount(3, $files);
+        $this->assertCount($activities, $files);
         foreach ($files as $file) {
             $xml = file_get_contents($file);
             $this->assertStringContainsString('<ltiresourcelink', $xml);
@@ -141,24 +287,7 @@ final class legacy_restore_test extends \advanced_testcase {
         $restore->execute_plan();
         $restore->destroy();
 
-        // One course tool for both activities, and each activity has its link.
-        $this->assertEquals(1, $DB->count_records('lti_types', ['course' => $newcourseid]));
-        $newtypeid = $DB->get_field('lti_types', 'id', ['course' => $newcourseid]);
-        $this->assertCount(3, $DB->get_records('lti', ['course' => $newcourseid, 'typeid' => $newtypeid]));
-        foreach (get_fast_modinfo($newcourseid)->get_instances_of('lti') as $cm) {
-            $link = activity_resource_link::get($cm->id);
-            $this->assertNotNull($link);
-            $this->assertEquals($newtypeid, $link->get('typeid'));
-        }
-
-        // The line item of the graded activity came through the shim to the gradebookservices plugin, and only once.
-        $activity = $DB->get_record('lti', ['course' => $newcourseid, 'name' => 'Graded'], '*', MUST_EXIST);
-        $lineitems = $DB->get_records('ltixservice_gradebookservices', ['courseid' => $newcourseid, 'ltilinkid' => $activity->id]);
-        $this->assertCount(1, $lineitems);
-        $lineitem = reset($lineitems);
-        $this->assertEquals('resource-1', $lineitem->resourceid);
-        $this->assertEquals('tag-1', $lineitem->tag);
-        $this->assertNotEmpty($lineitem->gradeitemid);
+        return $newcourseid;
     }
 
     /**

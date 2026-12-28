@@ -225,20 +225,18 @@ class restore_lti_activity_structure_step extends restore_activity_structure_ste
     protected function after_execute() {
         global $DB;
 
+        // A backup made before resource links were backed up has none to restore, so the activity gets one here, as a new
+        // activity does. The activity's tool is final by now.
+        $link = activity_resource_link::get($this->task->get_moduleid());
+        if (!$link) {
+            $lti = $DB->get_record('lti', ['id' => $this->task->get_activityid()], '*', MUST_EXIST);
+            $link = activity_resource_link::save($lti, $this->task->get_moduleid());
+        }
+
         // Point the restored submissions at the resource link of the restored activity.
         if ($this->newsubmissionids) {
             [$insql, $inparams] = $DB->get_in_or_equal($this->newsubmissionids);
-            $link = $DB->get_record('lti_resource_link', [
-                'component' => activity_resource_link::COMPONENT,
-                'itemtype' => activity_resource_link::ITEMTYPE,
-                'itemid' => $this->task->get_moduleid(),
-            ], 'id');
-            if ($link) {
-                $DB->set_field_select('lti_submission', 'ltiresourcelinkid', $link->id, "id $insql", $inparams);
-            } else {
-                // Without a link the submissions belong to nothing.
-                $DB->delete_records_select('lti_submission', "id $insql", $inparams);
-            }
+            $DB->set_field_select('lti_submission', 'ltiresourcelinkid', $link->get('id'), "id $insql", $inparams);
         }
 
         // Add lti related files, no need to match by itemname (just internally handled context).
