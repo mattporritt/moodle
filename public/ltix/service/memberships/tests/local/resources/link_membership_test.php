@@ -407,11 +407,25 @@ final class link_membership_test extends \advanced_testcase {
     }
 
     /**
+     * Register a placement type, so that a resource link can be created for it.
+     *
+     * @param string $component The component of the placement type.
+     * @param string $placementtype The placement type.
+     */
+    private function register_placement_type(string $component, string $placementtype): void {
+        $this->getDataGenerator()->get_plugin_generator('core_ltix')->create_placement_type([
+            'component' => $component,
+            'placementtype' => $placementtype,
+        ]);
+    }
+
+    /**
      * A link in a course, not owned by any activity, returns the course roster with a message and no sourcedid.
      */
     public function test_link_in_course_context(): void {
         $this->resetAfterTest();
         [$course, $typeid] = $this->create_course_with_tool();
+        $this->register_placement_type('core_course', 'core_course:coursenavigation');
         $link = resource_link_manager::create_resource_link(
             component: 'core_course',
             itemtype: 'core_course:coursenavigation',
@@ -457,6 +471,7 @@ final class link_membership_test extends \advanced_testcase {
     public function test_link_without_activity_is_not_paged(string $accept): void {
         $this->resetAfterTest();
         [$course, $typeid] = $this->create_course_with_tool();
+        $this->register_placement_type('core_course', 'core_course:coursenavigation');
         $link = resource_link_manager::create_resource_link(
             component: 'core_course',
             itemtype: 'core_course:coursenavigation',
@@ -488,6 +503,7 @@ final class link_membership_test extends \advanced_testcase {
                 [\availability_group\condition::get_json($group->id)]
             )),
         ]);
+        $this->register_placement_type('mod_page', 'mod_page:link');
         $link = resource_link_manager::create_resource_link(
             component: 'mod_page',
             itemtype: 'mod_page:link',

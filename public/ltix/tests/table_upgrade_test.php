@@ -386,7 +386,7 @@ final class table_upgrade_test extends \advanced_testcase {
         global $CFG;
 
         $upgrade = file_get_contents($CFG->dirroot . '/lib/db/upgrade.php');
-        $version = '2026121600.02';
+        $version = '2026121600.04';
         $this->assertMatchesRegularExpression(
             '/if \(\$oldversion < ' . preg_quote($version, '/') . '\) \{'
                 . '.*?upgrade_helper::add_tool_settings_resource_link_field\(\);'

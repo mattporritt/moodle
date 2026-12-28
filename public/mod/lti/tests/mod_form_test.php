@@ -118,7 +118,10 @@ final class mod_form_test extends \advanced_testcase {
         [, , , , $data] = prepare_new_moduleinfo_data($course, 'lti', 0);
         $data->typeid = $typeid;
 
+        // The page is set to the activity form, which only builds for a new activity when the request names the tool.
+        $_GET['typeid'] = $typeid;
         new \mod_lti_mod_form($data, 0, null, $course);
+        unset($_GET['typeid']);
 
         $this->assertDebuggingNotCalled();
     }
