@@ -16,7 +16,7 @@
 
 namespace core_ltix\local\lticore\message\context\collection;
 
-use core_ltix\local\lticore\exception\lti_exception;
+use core\exception\coding_exception;
 use core_ltix\local\lticore\message\context\item\message_context;
 
 /**
@@ -53,12 +53,14 @@ readonly class launch_context implements context_collection_interface {
     public static function instance(
         message_context $messagecontext,
         object ...$contexts
-    ) {
+    ): self {
         return new self(new context_collection($messagecontext, ...$contexts));
     }
 
     /**
      * Return a new immutable instance that also contains the given context object.
+     *
+     * An existing object of the same class is replaced in the new instance.
      *
      * @param object $context the context object to add.
      * @return static
@@ -92,7 +94,7 @@ readonly class launch_context implements context_collection_interface {
      *
      * @param string $contextclass fully-qualified class name to look up.
      * @return object the context object.
-     * @throws lti_exception if the context class is not present.
+     * @throws coding_exception if the context class is not present.
      */
     public function require(string $contextclass): object {
         return $this->contextcollection->require($contextclass);

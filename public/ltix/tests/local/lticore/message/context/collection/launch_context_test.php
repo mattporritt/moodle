@@ -16,7 +16,7 @@
 
 namespace core_ltix\local\lticore\message\context\collection;
 
-use core_ltix\local\lticore\exception\lti_exception;
+use core\exception\coding_exception;
 use core_ltix\local\lticore\message\context\item\message_context;
 use core_ltix\local\lticore\message\context\item\pipeline_params_context;
 use core_ltix\local\lticore\message\context\item\oidc_user_context;
@@ -124,14 +124,14 @@ final class launch_context_test extends \basic_testcase {
     }
 
     /**
-     * Test that require() throws lti_exception for an absent class.
+     * Test that require() throws coding_exception for an absent class.
      *
      * @return void
      */
     public function test_require_throws_for_absent_context(): void {
         $launch = launch_context::instance(self::make_message_context());
 
-        $this->expectException(lti_exception::class);
+        $this->expectException(coding_exception::class);
         $launch->require(oidc_user_context::class);
     }
 

@@ -16,7 +16,7 @@
 
 namespace core_ltix\local\lticore\message\context\collection;
 
-use core_ltix\local\lticore\exception\lti_exception;
+use core\exception\coding_exception;
 
 /**
  * Interface for a collection of context objects, which can be used to store and retrieve various types of context information
@@ -30,8 +30,10 @@ interface context_collection_interface {
     /**
      * Return a new immutable context instance where the additional object is also included.
      *
+     * An existing object of the same class is replaced in the new instance.
+     *
      * @param object $context the object to add to the context
-     * @return context_collection
+     * @return static
      */
     public function with(object $context): static;
 
@@ -60,7 +62,7 @@ interface context_collection_interface {
      *
      * @param string $contextclass
      * @return object
-     * @throws lti_exception if the context class cannot be found.
+     * @throws coding_exception if the context class cannot be found.
      */
     public function require(string $contextclass): object;
 }

@@ -16,7 +16,7 @@
 
 namespace core_ltix\local\lticore\message\context\collection;
 
-use core_ltix\local\lticore\exception\lti_exception;
+use core\exception\coding_exception;
 use core_ltix\local\lticore\message\context\item\oidc_user_context;
 use core_ltix\local\lticore\message\context\item\pipeline_params_context;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -128,19 +128,19 @@ final class context_collection_test extends \basic_testcase {
     }
 
     /**
-     * Test that require() throws lti_exception for a class that is not present.
+     * Test that require() throws coding_exception for a class that is not present.
      *
      * @return void
      */
-    public function test_require_throws_lti_exception_for_absent_class(): void {
+    public function test_require_throws_coding_exception_for_absent_class(): void {
         $collection = new context_collection();
 
-        $this->expectException(lti_exception::class);
+        $this->expectException(coding_exception::class);
         $collection->require(pipeline_params_context::class);
     }
 
     /**
-     * Test that the lti_exception message from require() references the missing class.
+     * Test that the coding_exception message from require() references the missing class.
      *
      * @return void
      */
@@ -149,19 +149,20 @@ final class context_collection_test extends \basic_testcase {
 
         try {
             $collection->require(pipeline_params_context::class);
-            $this->fail('Expected lti_exception was not thrown');
-        } catch (lti_exception $e) {
+            $this->fail('Expected coding_exception was not thrown');
+        } catch (coding_exception $e) {
             $this->assertStringContainsString(pipeline_params_context::class, $e->getMessage());
         }
     }
 
     /**
-     * Test that the constructor throws lti_exception when two contexts of the same class are passed.
+     * Test that the constructor throws coding_exception when two contexts of the same class are passed.
      *
      * @return void
      */
     public function test_constructor_throws_on_duplicate_context_class(): void {
-        $this->expectException(lti_exception::class);
+        $this->expectException(coding_exception::class);
+        $this->expectExceptionMessage('Duplicate context class added to collection: ' . pipeline_params_context::class);
         new context_collection(
             new pipeline_params_context(['a' => '1']),
             new pipeline_params_context(['b' => '2']),

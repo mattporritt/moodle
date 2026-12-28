@@ -16,7 +16,7 @@
 
 namespace core_ltix\local\lticore\message\context\collection;
 
-use core_ltix\local\lticore\exception\lti_exception;
+use core\exception\coding_exception;
 
 /**
  * General-purpose immutable collection of typed context objects for an LTI message pipeline.
@@ -37,7 +37,7 @@ final readonly class context_collection implements context_collection_interface 
      * Constructor.
      *
      * @param object ...$contexts one or more context objects to store; each class may appear at most once.
-     * @throws lti_exception if the same context class is provided more than once.
+     * @throws coding_exception if the same context class is provided more than once.
      */
     public function __construct(object ...$contexts) {
         $this->contexts = $this->validate_contexts($contexts);
@@ -48,13 +48,13 @@ final readonly class context_collection implements context_collection_interface 
      *
      * @param array $contexts raw list of context objects.
      * @return array<class-string, object> validated map of class name to object.
-     * @throws lti_exception if duplicate context classes are detected.
+     * @throws coding_exception if duplicate context classes are detected.
      */
     private function validate_contexts(array $contexts): array {
         $validated = [];
         foreach ($contexts as $context) {
             if (isset($validated[$context::class])) {
-                throw new lti_exception("Duplicate context class added to collection: " . $context::class);
+                throw new coding_exception("Duplicate context class added to collection: " . $context::class);
             }
             $validated[$context::class] = $context;
         }
@@ -64,8 +64,10 @@ final readonly class context_collection implements context_collection_interface 
     /**
      * Return a new immutable context instance where the additional object is also included.
      *
+     * An existing object of the same class is replaced in the new instance, unlike in the constructor, which refuses duplicates.
+     *
      * @param object $context the object to add to the context
-     * @return self
+     * @return static
      */
     public function with(object $context): static {
         $newcontexts = $this->contexts;
@@ -102,11 +104,11 @@ final readonly class context_collection implements context_collection_interface 
      *
      * @param string $contextclass
      * @return object
-     * @throws lti_exception if the context class cannot be found.
+     * @throws coding_exception if the context class cannot be found.
      */
     public function require(string $contextclass): object {
         if (!$this->has($contextclass)) {
-            throw new lti_exception(sprintf('%s requires context %s, but it was not provided', self::class, $contextclass));
+            throw new coding_exception(sprintf('%s requires context %s, but it was not provided', self::class, $contextclass));
         }
 
         return $this->contexts[$contextclass];

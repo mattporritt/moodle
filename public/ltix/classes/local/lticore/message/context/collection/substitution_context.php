@@ -23,7 +23,7 @@ use core_ltix\local\lticore\message\context\item\pipeline_params_context;
  * Superset of all data needed by the variable substitution pipelines, or more accurately, their resolvers.
  *
  * Different pipelines can of course have different compositions of resolvers, and therefore data requirements. Factory methods take
- * the roll of ensuring the right context is returned for the pipeline composition/use.
+ * the role of ensuring the right context is returned for the pipeline composition/use.
  *
  * @package    core_ltix
  * @copyright  2026 Jake Dallimore <jrhdallimore@gmail.com>
@@ -34,7 +34,7 @@ final readonly class substitution_context implements context_collection_interfac
     private context_collection $contextcollection;
 
     /**
-     * Ctor.
+     * Constructor.
      *
      * @param context_collection $contextcollection
      */
@@ -65,6 +65,8 @@ final readonly class substitution_context implements context_collection_interfac
 
     /**
      * Return a new immutable instance that also contains the given context object.
+     *
+     * An existing object of the same class is replaced in the new instance.
      *
      * @param object $context the context object to add.
      * @return static
@@ -98,7 +100,7 @@ final readonly class substitution_context implements context_collection_interfac
      *
      * @param string $contextclass fully-qualified class name to look up.
      * @return object the context object.
-     * @throws \core_ltix\local\lticore\exception\lti_exception if the context class is not present.
+     * @throws \core\exception\coding_exception if the context class is not present.
      */
     public function require(string $contextclass): object {
         return $this->contextcollection->require($contextclass);

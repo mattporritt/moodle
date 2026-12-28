@@ -19,6 +19,9 @@ namespace core_ltix\local\lticore\exception;
 /**
  * Exception thrown by the LTI core message and launch code.
  *
+ * As with any moodle_exception, the first argument is a language string identifier, not a message.
+ * Use coding_exception for programming errors.
+ *
  * @package    core_ltix
  * @copyright  2026 Jake Dallimore <jake@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
