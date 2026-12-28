@@ -1,0 +1,11 @@
+issueNumber: MDL-90307
+notes:
+  core_ltix:
+    - message: >-
+        Added LTI message types (`\core_ltix\local\lticore\message\type`),
+        launch and substitution contexts
+        (`\core_ltix\local\lticore\message\context`), the `lti_version` enum,
+        `lti_exception` and `resource_link::is_gradable()`.
+        `\core_ltix\hook_listener` registers the message type registry for
+        dependency injection through the `\core\hook\di_configuration` hook.
+      type: improved
