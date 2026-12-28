@@ -16,15 +16,21 @@
 
 namespace core_ltix\local\ltiservice;
 
-use stdclass;
-use SimpleXMLElement;
-use Exception;
 use coding_exception;
 use core_ltix\helper;
 use core_ltix\local\legacy_plugin_helper;
+use core_ltix\local\lticore\message\context\collection\launch_context;
+use core_ltix\local\lticore\message\context\item\course_context;
+use core_ltix\local\lticore\message\context\item\message_context;
+use core_ltix\local\lticore\message\context\item\resource_link_context;
+use core_ltix\local\lticore\message\context\item\user_context;
+use core_ltix\local\lticore\message\type\message_type_factory;
 use core_ltix\local\lticore\models\resource_link;
 use core_ltix\local\placement\service\resource_link_manager;
 use core_ltix\oauth_helper;
+use Exception;
+use SimpleXMLElement;
+use stdclass;
 
 /**
  * This class exposes functions for LTI 1.3 Service Plugin Management.
@@ -34,6 +40,74 @@ use core_ltix\oauth_helper;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class service_helper {
+    /**
+     * Get the link id that tools know a resource link by.
+     *
+     * Tools hold the activity id, not the id of the resource link, so only the link of an lti activity has one.
+     *
+     * @param resource_link|null $resourcelink The resource link, or null for a launch that has none.
+     * @return int|null The lti activity id, or null if there is no link or it is not an lti activity link.
+     */
+    public static function get_tool_link_id(?resource_link $resourcelink): ?int {
+        if (
+            $resourcelink?->get('component') !== 'mod_lti'
+                || $resourcelink->get('itemtype') !== 'mod_lti:activityplacement'
+        ) {
+            return null;
+        }
+        $cm = get_coursemodule_from_id('lti', $resourcelink->get('itemid'), 0, false, IGNORE_MISSING);
+        return $cm ? (int) $cm->instance : null;
+    }
+
+    /**
+     * Build a launch context for the deprecated service methods, whose arguments do not include one.
+     *
+     * @param string $messagetype The message type, e.g. 'basic-lti-launch-request'.
+     * @param \stdClass $course The course the launch is in.
+     * @param int|null $cmid The course module id of the lti activity being launched, if any.
+     * @param \stdClass|null $user The user launching, if known.
+     * @return launch_context
+     */
+    public static function build_launch_context(
+        string $messagetype,
+        \stdClass $course,
+        ?int $cmid,
+        ?\stdClass $user = null,
+    ): launch_context {
+        $contexts = [new course_context($course)];
+        if ($user) {
+            $contexts[] = new user_context($user);
+        }
+        $resourcelink = $cmid ? resource_link_manager::get_resource_link_by_item(
+            component: 'mod_lti',
+            itemtype: 'mod_lti:activityplacement',
+            itemid: $cmid,
+        ) : null;
+        if ($resourcelink) {
+            $contexts[] = new resource_link_context($resourcelink);
+        }
+
+        $messagetype = \core\di::get(message_type_factory::class)->from_string($messagetype);
+        return launch_context::instance(new message_context($messagetype), ...$contexts);
+    }
+
+    /**
+     * Build a launch context from the current course and request, for the deprecated parse_value() methods.
+     *
+     * @return launch_context
+     */
+    public static function build_request_launch_context(): launch_context {
+        global $COURSE;
+
+        $cmid = optional_param('id', 0, PARAM_INT);
+        if (!$cmid) {
+            $hint = json_decode(optional_param('lti_message_hint', '', PARAM_TEXT));
+            $cmid = (int) ($hint->cmid ?? 0);
+        }
+
+        return self::build_launch_context('basic-lti-launch-request', $COURSE, $cmid);
+    }
+
     /**
      * Get contexts.
      */

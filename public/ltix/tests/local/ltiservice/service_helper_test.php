@@ -24,7 +24,7 @@ namespace core_ltix\local\ltiservice;
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversMethod(\core_ltix\local\ltiservice\service_helper::class, 'parse_message_id')]
-final class service_helper_test extends \basic_testcase {
+final class service_helper_test extends \advanced_testcase {
     /**
      * Test that parse_message_id never fails with good and bad XML.
      *
@@ -100,5 +100,24 @@ XML;
             ['', $noinfo],
             ['', $noidentifier],
         ];
+    }
+
+    /**
+     * Only the link of an lti activity has a link id that tools know, which is the activity id.
+     */
+    public function test_get_tool_link_id(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $lti = $this->getDataGenerator()->create_module('lti', ['course' => $course->id]);
+        $link = \core_ltix\local\placement\service\resource_link_manager::get_resource_link_by_item(
+            component: 'mod_lti',
+            itemtype: 'mod_lti:activityplacement',
+            itemid: $lti->cmid,
+        );
+
+        $this->assertSame((int) $lti->id, service_helper::get_tool_link_id($link));
+        $this->assertNull(service_helper::get_tool_link_id(null));
+        $link->set('itemtype', 'mod_lti:otherplacement');
+        $this->assertNull(service_helper::get_tool_link_id($link));
     }
 }

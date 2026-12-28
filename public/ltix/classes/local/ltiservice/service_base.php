@@ -27,6 +27,11 @@ namespace core_ltix\local\ltiservice;
 
 use core\attribute\deprecated;
 use core\deprecation;
+use core_ltix\local\lticore\message\context\collection\launch_context;
+use core_ltix\local\lticore\message\context\item\course_context;
+use core_ltix\local\lticore\message\context\item\message_context;
+use core_ltix\local\lticore\message\context\item\resource_link_context;
+use core_ltix\local\lticore\message\context\item\user_context;
 use stdClass;
 
 /**
@@ -38,6 +43,9 @@ use stdClass;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 abstract class service_base {
+    /** @var launch_context|null Set while get_launch_params() or parse_val() is calling a plugin's deprecated method. */
+    private ?launch_context $launchcontext = null;
+
     /** Label representing an LTI 2 message type */
     public const LTI_VERSION2P0 = 'LTI-2p0';
     /** Service enabled */
@@ -366,9 +374,62 @@ abstract class service_base {
      * The type is passed to check the configuration and not return parameters for services not used.
      *
      * @return array Key/value pairs to add as launch parameters.
+     * @deprecated since Moodle 6.0 MDL-91096. Use {@see self::get_launch_params()} instead.
      */
+    #[\core\attribute\deprecated(
+        replacement: 'service_base::get_launch_params()',
+        since: '6.0',
+        mdl: 'MDL-91096',
+    )]
     public function get_launch_parameters($messagetype, $courseid, $userid, $typeid, $modlti = null) {
-        return [];
+        // A plugin's get_launch_params() may call its parent here, as may its old method during that call.
+        if ($this->launchcontext || !$this->is_overridden('get_launch_params')) {
+            return [];
+        }
+
+        $type = \core_ltix\helper::get_type($typeid);
+        if (!$type) {
+            return [];
+        }
+        $this->set_type($type);
+        $this->set_typeconfig(\core_ltix\helper::get_type_config($typeid));
+        $cm = $modlti ? get_coursemodule_from_instance('lti', $modlti, $courseid) : false;
+
+        $user = $userid ? \core_user::get_user($userid) : false;
+
+        return $this->get_launch_params(
+            service_helper::build_launch_context($messagetype, get_course($courseid), $cm ? $cm->id : null, $user ?: null)
+        );
+    }
+
+    /**
+     * Return an array of key/values to add to the launch parameters.
+     *
+     * The caller must set the tool type and type config first. Services that need a context for the launch should get it
+     * with $launchcontext->require(), or with $launchcontext->get() if not every launch has it.
+     *
+     * @param launch_context $launchcontext The launch context.
+     * @return array Key/value pairs to add as launch parameters.
+     */
+    public function get_launch_params(launch_context $launchcontext): array {
+        // Plugins written before this method only override get_launch_parameters().
+        if ($this->launchcontext || !$this->is_overridden('get_launch_parameters')) {
+            return [];
+        }
+
+        $this->launchcontext = $launchcontext;
+        try {
+            $link = $launchcontext->get(resource_link_context::class)?->resourcelink;
+            return $this->get_launch_parameters(
+                (string) $launchcontext->require(message_context::class)->messagetype,
+                $launchcontext->require(course_context::class)->course->id,
+                $launchcontext->get(user_context::class)?->user->id,
+                $this->get_type()->id,
+                service_helper::get_tool_link_id($link),
+            );
+        } finally {
+            $this->launchcontext = null;
+        }
     }
 
     /**
@@ -399,7 +460,13 @@ abstract class service_base {
      * @param string $value  Value to be parsed
      *
      * @return string
+     * @deprecated since Moodle 6.0 MDL-91096. Use {@see self::parse_val()} instead.
      */
+    #[\core\attribute\deprecated(
+        replacement: 'service_base::parse_val()',
+        since: '6.0',
+        mdl: 'MDL-91096',
+    )]
     public function parse_value($value) {
 
         if (empty($this->resources)) {
@@ -407,11 +474,54 @@ abstract class service_base {
         }
         if (!empty($this->resources)) {
             foreach ($this->resources as $resource) {
-                $value = $resource->parse_value($value);
+                // A launch context is only set when a plugin's parse_value() is being called by parse_val().
+                $value = $this->launchcontext
+                    ? $resource->parse_val($value, $this->launchcontext)
+                    : $resource->parse_value($value);
             }
         }
 
         return $value;
+    }
+
+    /**
+     * Parse a string for custom substitution parameter variables supported by this service's resources,
+     * using the provided launch context.
+     *
+     * @param string $value Value to be parsed
+     * @param launch_context $launchcontext Launch context for the request
+     *
+     * @return string
+     */
+    final public function parse_val(string $value, launch_context $launchcontext): string {
+        // Plugins written before this method may override parse_value() on the service.
+        if (!$this->launchcontext && $this->is_overridden('parse_value')) {
+            $this->launchcontext = $launchcontext;
+            try {
+                return (string) $this->parse_value($value);
+            } finally {
+                $this->launchcontext = null;
+            }
+        }
+
+        if (empty($this->resources)) {
+            $this->resources = $this->get_resources();
+        }
+        foreach ($this->resources ?: [] as $resource) {
+            $value = $resource->parse_val($value, $launchcontext);
+        }
+
+        return $value;
+    }
+
+    /**
+     * Whether a subclass overrides one of the methods of this class.
+     *
+     * @param string $method The method name.
+     * @return bool
+     */
+    private function is_overridden(string $method): bool {
+        return (new \ReflectionMethod($this, $method))->getDeclaringClass()->getName() !== self::class;
     }
 
     /**

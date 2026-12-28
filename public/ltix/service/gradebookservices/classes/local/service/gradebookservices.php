@@ -27,14 +27,20 @@ namespace ltixservice_gradebookservices\local\service;
 
 use core\attribute\deprecated;
 use core\deprecation;
+use core_ltix\local\lticore\message\context\collection\launch_context;
+use core_ltix\local\lticore\message\context\item\course_context;
+use core_ltix\local\lticore\message\context\item\message_context;
+use core_ltix\local\lticore\message\context\item\resource_link_context;
+use core_ltix\local\lticore\message\type\message_type_factory;
 use core_ltix\local\lticore\models\resource_link;
+use core_ltix\local\ltiservice\resource_base;
+use core_ltix\local\ltiservice\service_base;
+use core_ltix\local\ltiservice\service_helper;
 use core_ltix\local\placement\service\resource_link_manager;
 use ltixservice_gradebookservices\local\resources\lineitem;
 use ltixservice_gradebookservices\local\resources\lineitems;
 use ltixservice_gradebookservices\local\resources\results;
 use ltixservice_gradebookservices\local\resources\scores;
-use core_ltix\local\ltiservice\resource_base;
-use core_ltix\local\ltiservice\service_base;
 use moodle_url;
 
 defined('MOODLE_INTERNAL') || die();
@@ -243,24 +249,47 @@ class gradebookservices extends service_base {
     }
 
     /**
+     * Get the target link URI for a launch, which a submission review launch may override.
+     *
+     * @param string $targetlinkuri The target link URI of the link.
+     * @param launch_context $launchcontext The launch context.
+     * @return string
+     */
+    public function override_target_endpoint(string $targetlinkuri, launch_context $launchcontext): string {
+        global $DB;
+
+        $messagetype = $launchcontext->require(message_context::class)->messagetype;
+        $subreview = \core\di::get(message_type_factory::class)->from_string('LtiSubmissionReviewRequest');
+        $linkid = service_helper::get_tool_link_id($launchcontext->get(resource_link_context::class)?->resourcelink);
+        if (!$messagetype->equals($subreview) || !$linkid) {
+            return $targetlinkuri;
+        }
+
+        // A submission review launch goes to the line item's review URL, if the link has one line item which sets it.
+        $course = $launchcontext->require(course_context::class)->course;
+        $lineitems = $DB->get_records('ltixservice_gradebookservices', ['courseid' => $course->id, 'ltilinkid' => $linkid]);
+        if (count($lineitems) == 1) {
+            $url = reset($lineitems)->subreviewurl;
+            if (!empty($url) && $url != 'DEFAULT') {
+                return $url;
+            }
+        }
+
+        return $targetlinkuri;
+    }
+
+    /**
      * Return an array of key/values to add to the launch parameters.
      *
-     * @param string $messagetype 'basic-lti-launch-request' or 'ContentItemSelectionRequest'.
-     * @param string $courseid the course id.
-     * @param object $user The user id.
-     * @param string $typeid The tool lti type id.
-     * @param string $modlti The id of the lti activity.
-     *
-     * The type is passed to check the configuration
-     * and not return parameters for services not used.
-     *
-     * @return array of key/value pairs to add as launch parameters.
+     * @param launch_context $launchcontext The launch context.
+     * @return array Key/value pairs to add as launch parameters.
      */
-    public function get_launch_parameters($messagetype, $courseid, $user, $typeid, $modlti = null) {
+    public function get_launch_params(launch_context $launchcontext): array {
         global $DB;
+        $courseid = $launchcontext->require(course_context::class)->course->id;
+        $typeid = $this->get_type()->id;
+        $modlti = service_helper::get_tool_link_id($launchcontext->get(resource_link_context::class)?->resourcelink);
         $launchparameters = [];
-        $this->set_type(\core_ltix\helper::get_type($typeid));
-        $this->set_typeconfig(\core_ltix\helper::get_type_config($typeid));
         // Only inject parameters if the service is enabled for this tool.
         if (isset($this->get_typeconfig()['ltixservice_gradesynchronization'])) {
             if (

@@ -25,8 +25,12 @@
 
 namespace ltixservice_gradebookservices\local\resources;
 
-use ltixservice_gradebookservices\local\service\gradebookservices;
+use core_ltix\local\lticore\message\context\collection\launch_context;
+use core_ltix\local\lticore\message\context\item\course_context;
+use core_ltix\local\lticore\message\context\item\resource_link_context;
 use core_ltix\local\ltiservice\resource_base;
+use core_ltix\local\ltiservice\service_helper;
+use ltixservice_gradebookservices\local\service\gradebookservices;
 
 /**
  * A resource implementing LISResult container.
@@ -224,24 +228,23 @@ class scores extends resource_base {
 
     /**
      * Parse a value for custom parameter substitution variables.
-     *
      * @param string $value String to be parsed
-     *
+     * @param launch_context $launchcontext The launch context.
      * @return string
      */
-    public function parse_value($value) {
-        global $COURSE, $CFG;
+    public function parse_val(string $value, launch_context $launchcontext): string {
+        global $CFG;
 
-        if (strpos($value, '$Scores.url') !== false) {
+        if (str_contains($value, '$Scores.url')) {
             require_once($CFG->libdir . '/gradelib.php');
 
+            $courseid = $launchcontext->require(course_context::class)->course->id;
+            $this->params['context_id'] = $courseid;
             $resolved = '';
-            $this->params['context_id'] = $COURSE->id;
-            $id = optional_param('id', 0, PARAM_INT); // Course Module ID.
-            if (!empty($id)) {
-                $cm = get_coursemodule_from_id('lti', $id, 0, false, MUST_EXIST);
-                $id = $cm->instance;
-                $item = grade_get_grades($COURSE->id, 'mod', 'lti', $id);
+            // The variable can be in any launch, so there may be no link.
+            $id = service_helper::get_tool_link_id($launchcontext->get(resource_link_context::class)?->resourcelink);
+            if ($id) {
+                $item = grade_get_grades($courseid, 'mod', 'lti', $id);
                 if ($item && $item->items) {
                     $this->params['item_id'] = $item->items[0]->id;
                     $resolved = parent::get_endpoint();

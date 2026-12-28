@@ -16,6 +16,11 @@
 
 namespace ltixservice_gradebookservices;
 
+use core_ltix\local\lticore\message\context\collection\launch_context;
+use core_ltix\local\lticore\message\context\item\course_context;
+use core_ltix\local\lticore\message\context\item\message_context;
+use core_ltix\local\lticore\message\context\item\resource_link_context;
+use core_ltix\local\lticore\message\type\message_type_factory;
 use mod_lti\local\activity_resource_link;
 use ltixservice_gradebookservices\local\service\gradebookservices;
 
@@ -249,6 +254,37 @@ final class gradebookservices_test extends \advanced_testcase {
 
         $this->assertEquals('https://example.com/lti', $overrides[0]);
         $this->assertEquals("color=blue", $overrides[1]);
+    }
+
+    /**
+     * A submission review launch of a launch context goes to the line item's review URL.
+     */
+    public function test_override_target_endpoint(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $typeid = \core_ltix\helper::add_type(
+            (object) ['state' => \core_ltix\constants::LTI_TOOL_STATE_CONFIGURED, 'baseurl' => 'https://example.com/tool'],
+            (object) ['ltixservice_gradesynchronization' => 2],
+        );
+        $course = $this->getDataGenerator()->create_course();
+        $lti = $this->create_graded_lti($typeid, $course, 'resource-id', 'tag', 'https://subreview.url', 'sub=review');
+        $factory = \core\di::get(message_type_factory::class);
+        $context = fn (string $messagetype) => launch_context::instance(
+            new message_context($factory->from_string($messagetype)),
+            new course_context($course),
+            new resource_link_context(activity_resource_link::get($lti->cmid)),
+        );
+        $service = new gradebookservices();
+
+        $this->assertSame(
+            'https://subreview.url',
+            $service->override_target_endpoint('https://example.com/tool', $context('LtiSubmissionReviewRequest'))
+        );
+        $this->assertSame(
+            'https://example.com/tool',
+            $service->override_target_endpoint('https://example.com/tool', $context('LtiResourceLinkRequest'))
+        );
     }
 
     /**

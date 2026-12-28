@@ -28,6 +28,7 @@ namespace core_ltix\local\ltiservice;
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
+use core_ltix\local\lticore\message\context\collection\launch_context;
 use core_ltix\local\ltiservice\service_helper;
 
 /**
@@ -39,6 +40,9 @@ use core_ltix\local\ltiservice\service_helper;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 abstract class resource_base {
+    /** @var bool Whether parse_val() is calling a plugin's deprecated parse_value(). */
+    private bool $parsingoldway = false;
+
     /**  HTTP Post method */
     public const HTTP_POST = 'POST';
     /**  HTTP Get method */
@@ -339,10 +343,57 @@ abstract class resource_base {
      * @param string $value String to be parsed
      *
      * @return string
+     * @deprecated since Moodle 6.0 MDL-91096. Use {@see self::parse_val()} instead.
      */
+    #[\core\attribute\deprecated(
+        replacement: 'resource_base::parse_val()',
+        since: '6.0',
+        mdl: 'MDL-91096',
+    )]
     public function parse_value($value) {
+        if ($this->parsingoldway || !$this->is_overridden('parse_val')) {
+            return $value;
+        }
+
+        // Only build a launch context, from the request, if the value holds one of this resource's variables.
+        foreach ($this->variables as $variable) {
+            if (str_contains((string) $value, '$' . $variable)) {
+                return $this->parse_val($value, service_helper::build_request_launch_context());
+            }
+        }
 
         return $value;
+    }
+
+    /**
+     * Parse a value for custom parameter substitution variables.
+     *
+     * @param string $value String to be parsed
+     * @param launch_context $launchcontext The launch context.
+     * @return string The value with any variables of this resource substituted.
+     */
+    public function parse_val(string $value, launch_context $launchcontext): string {
+        // Plugins written before this method only override parse_value().
+        if ($this->parsingoldway || !$this->is_overridden('parse_value')) {
+            return $value;
+        }
+
+        $this->parsingoldway = true;
+        try {
+            return (string) $this->parse_value($value);
+        } finally {
+            $this->parsingoldway = false;
+        }
+    }
+
+    /**
+     * Whether a subclass overrides one of the methods of this class.
+     *
+     * @param string $method The method name.
+     * @return bool
+     */
+    private function is_overridden(string $method): bool {
+        return (new \ReflectionMethod($this, $method))->getDeclaringClass()->getName() !== self::class;
     }
 
     /**

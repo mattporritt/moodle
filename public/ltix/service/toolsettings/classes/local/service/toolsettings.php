@@ -25,6 +25,11 @@
 
 namespace ltixservice_toolsettings\local\service;
 
+use core_ltix\local\lticore\message\context\collection\launch_context;
+use core_ltix\local\lticore\message\context\item\course_context;
+use core_ltix\local\lticore\message\context\item\message_context;
+use core_ltix\local\lticore\message\type\message_type_factory;
+
 /**
  * A service implementing Tool Settings.
  *
@@ -181,27 +186,21 @@ class toolsettings extends \core_ltix\local\ltiservice\service_base {
     /**
      * Return an array of key/values to add to the launch parameters.
      *
-     * @param string $messagetype 'basic-lti-launch-request' or 'ContentItemSelectionRequest'.
-     * @param string $courseid The course id.
-     * @param string $user The user id.
-     * @param string $typeid The tool lti type id.
-     * @param string $modlti The id of the lti activity.
-     *
-     * The type is passed to check the configuration
-     * and not return parameters for services not used.
-     *
-     * @return array of key/value pairs to add as launch parameters.
+     * @param launch_context $launchcontext The launch context.
+     * @return array Key/value pairs to add as launch parameters.
      */
-    public function get_launch_parameters($messagetype, $courseid, $user, $typeid, $modlti = null) {
-        global $COURSE;
+    public function get_launch_params(launch_context $launchcontext): array {
+        $courseid = $launchcontext->require(course_context::class)->course->id;
+        $typeid = $this->get_type()->id;
+        $config = $this->get_typeconfig();
 
         $launchparameters = [];
-        $tool = \core_ltix\helper::get_type_type_config($typeid);
-        if (isset($tool->{$this->get_component_id()})) {
-            if ($tool->{$this->get_component_id()} == self::SERVICE_ENABLED && $this->is_used_in_context($typeid, $courseid)) {
+        if (isset($config[$this->get_component_id()])) {
+            if ($config[$this->get_component_id()] == self::SERVICE_ENABLED && $this->is_used_in_context($typeid, $courseid)) {
                 $launchparameters['system_setting_url'] = '$ToolProxy.custom.url';
                 $launchparameters['context_setting_url'] = '$ToolProxyBinding.custom.url';
-                if ($messagetype === 'basic-lti-launch-request') {
+                $resourcelink = \core\di::get(message_type_factory::class)->from_string('basic-lti-launch-request');
+                if ($launchcontext->require(message_context::class)->messagetype->equals($resourcelink)) {
                     $launchparameters['link_setting_url'] = '$LtiLink.custom.url';
                 }
             }

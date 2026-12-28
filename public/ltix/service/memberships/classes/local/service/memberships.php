@@ -26,6 +26,8 @@
 namespace ltixservice_memberships\local\service;
 
 use core_availability\info_module;
+use core_ltix\local\lticore\message\context\collection\launch_context;
+use core_ltix\local\lticore\message\context\item\course_context;
 use core_ltix\local\lticore\models\resource_link;
 use core_ltix\local\ltiservice\service_helper;
 
@@ -645,24 +647,17 @@ class memberships extends \core_ltix\local\ltiservice\service_base {
     /**
      * Return an array of key/values to add to the launch parameters.
      *
-     * @param string $messagetype 'basic-lti-launch-request' or 'ContentItemSelectionRequest'.
-     * @param string $courseid The course id.
-     * @param string $user The user id.
-     * @param string $typeid The tool lti type id.
-     * @param string $modlti The id of the lti activity.
-     *
-     * The type is passed to check the configuration
-     * and not return parameters for services not used.
-     *
-     * @return array of key/value pairs to add as launch parameters.
+     * @param launch_context $launchcontext The launch context.
+     * @return array Key/value pairs to add as launch parameters.
      */
-    public function get_launch_parameters($messagetype, $courseid, $user, $typeid, $modlti = null) {
-        global $COURSE;
+    public function get_launch_params(launch_context $launchcontext): array {
+        $courseid = $launchcontext->require(course_context::class)->course->id;
+        $typeid = $this->get_type()->id;
+        $config = $this->get_typeconfig();
 
         $launchparameters = [];
-        $tool = \core_ltix\helper::get_type_type_config($typeid);
-        if (isset($tool->{$this->get_component_id()})) {
-            if ($tool->{$this->get_component_id()} == parent::SERVICE_ENABLED && $this->is_used_in_context($typeid, $courseid)) {
+        if (isset($config[$this->get_component_id()])) {
+            if ($config[$this->get_component_id()] == parent::SERVICE_ENABLED && $this->is_used_in_context($typeid, $courseid)) {
                 $launchparameters['context_memberships_url'] = '$ToolProxyBinding.memberships.url';
                 $launchparameters['context_memberships_v2_url'] = '$ToolProxyBinding.memberships.url';
                 $launchparameters['context_memberships_versions'] = '1.0,2.0';

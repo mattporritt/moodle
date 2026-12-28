@@ -25,6 +25,8 @@
 
 namespace ltixservice_memberships\local\resources;
 
+use core_ltix\local\lticore\message\context\collection\launch_context;
+use core_ltix\local\lticore\message\context\item\course_context;
 use core_ltix\local\ltiservice\resource_base;
 use ltixservice_memberships\local\service\memberships;
 
@@ -131,19 +133,14 @@ class contextmemberships extends resource_base {
      * Parse a value for custom parameter substitution variables.
      *
      * @param string $value String to be parsed
-     *
+     * @param launch_context $launchcontext The launch context.
      * @return string
      */
-    public function parse_value($value) {
-        global $COURSE, $DB;
-
-        if (strpos($value, '$ToolProxyBinding.memberships.url') !== false) {
-            if ($COURSE->id === SITEID) {
-                $this->params['context_type'] = 'Group';
-            } else {
-                $this->params['context_type'] = 'CourseSection';
-            }
-            $this->params['context_id'] = $COURSE->id;
+    public function parse_val(string $value, launch_context $launchcontext): string {
+        if (str_contains($value, '$ToolProxyBinding.memberships.url')) {
+            $courseid = $launchcontext->require(course_context::class)->course->id;
+            $this->params['context_type'] = $courseid === SITEID ? 'Group' : 'CourseSection';
+            $this->params['context_id'] = $courseid;
             if ($tool = $this->get_service()->get_type()) {
                 $this->params['tool_code'] = $tool->id;
             }
