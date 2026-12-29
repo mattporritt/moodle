@@ -212,7 +212,8 @@ EOD;
 
     /**
      * Parse a value for custom parameter substitution variables.
-     * @param string $value string to be parsed
+     *
+     * @param string $value String to be parsed
      * @param launch_context $launchcontext The launch context.
      * @return string
      */

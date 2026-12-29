@@ -184,8 +184,8 @@ class contextsettings extends \core_ltix\local\ltiservice\resource_base {
      * @return string
      */
     public function parse_val(string $value, launch_context $launchcontext): string {
-        $course = $launchcontext->require(course_context::class)->course;
         if (str_contains($value, '$ToolProxyBinding.custom.url')) {
+            $course = $launchcontext->require(course_context::class)->course;
             if ($course->format == 'site') {
                 $this->params['context_type'] = 'Group';
             } else {

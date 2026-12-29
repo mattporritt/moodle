@@ -20,6 +20,9 @@ defined('MOODLE_INTERNAL') || die();
 
 
 use core_ltix\local\legacy_plugin_helper;
+use core_ltix\local\lticore\message\context\collection\launch_context;
+use core_ltix\local\lticore\message\context\item\message_context;
+use core_ltix\local\lticore\message\type\message_type_factory;
 use core_ltix\local\ltiopenid\registration_helper;
 use core_ltix\local\placement\content_item_selection;
 use core_ltix\local\placement\placement_repository;
@@ -634,11 +637,18 @@ class helper {
      *
      * @return array of custom parameters
      */
-    public static function split_custom_parameters($toolproxy, $tool, $params, $customstr, $islti2 = false) {
+    public static function split_custom_parameters(
+        $toolproxy,
+        $tool,
+        $params,
+        $customstr,
+        $islti2 = false,
+        ?launch_context $launchcontext = null,
+    ) {
         $splitted = self::split_parameters($customstr);
         $retval = [];
         foreach ($splitted as $key => $val) {
-            $val = self::parse_custom_parameter($toolproxy, $tool, $params, $val, $islti2);
+            $val = self::parse_custom_parameter($toolproxy, $tool, $params, $val, $islti2, $launchcontext);
             $key2 = self::map_keyname($key);
             $retval['custom_' . $key2] = $val;
             if (($islti2 || (($tool->ltiversion ?? null) === \core_ltix\constants::LTI_VERSION_1P3)) && ($key != $key2)) {
@@ -658,11 +668,17 @@ class helper {
      *
      * @return array    Array of custom parameters
      */
-    public static function get_custom_parameters($toolproxy, $tool, $params, $parameters) {
+    public static function get_custom_parameters(
+        $toolproxy,
+        $tool,
+        $params,
+        $parameters,
+        ?launch_context $launchcontext = null,
+    ) {
         $retval = [];
         foreach ($parameters as $key => $val) {
             $key2 = self::map_keyname($key);
-            $val = self::parse_custom_parameter($toolproxy, $tool, $params, $val, true);
+            $val = self::parse_custom_parameter($toolproxy, $tool, $params, $val, true, $launchcontext);
             $retval['custom_' . $key2] = $val;
             if ($key != $key2) {
                 $retval['custom_' . $key] = $val;
@@ -682,7 +698,14 @@ class helper {
      *
      * @return string Parsed value of custom parameter
      */
-    public static function parse_custom_parameter($toolproxy, $tool, $params, $value, $islti2) {
+    public static function parse_custom_parameter(
+        $toolproxy,
+        $tool,
+        $params,
+        $value,
+        $islti2,
+        ?launch_context $launchcontext = null,
+    ) {
         // This is required as {${$valarr[0]}->{$valarr[1]}}" may be using the USER or COURSE var.
         global $USER, $COURSE;
 
@@ -711,11 +734,12 @@ class helper {
                         }
                     } else {
                         $val = $value;
+                        $launchcontext ??= service_helper::build_request_launch_context();
                         $services = self::get_services();
                         foreach ($services as $service) {
                             $service->set_tool_proxy($toolproxy);
                             $service->set_type($tool);
-                            $value = $service->parse_value($val);
+                            $value = $service->parse_val($val, $launchcontext);
                             if ($val != $value) {
                                 break;
                             }
@@ -2435,15 +2459,15 @@ class helper {
 
         // Add the parameters configured by the LTI services.
         if ($typeid && !$islti2) {
+            // The services add the same parameters whatever the message type of this launch.
+            // Variables in the parameters are still resolved from the request, so no context is passed to parse them.
+            $cm = get_coursemodule_from_instance('lti', $instance->id, $course->id, false, IGNORE_MISSING);
+            $launchcontext = service_helper::build_launch_context('basic-lti-launch-request', $course, $cm ? $cm->id : null, $USER);
             $services = self::get_services();
             foreach ($services as $service) {
-                $serviceparameters = $service->get_launch_parameters(
-                    'basic-lti-launch-request',
-                    $course->id,
-                    $USER->id,
-                    $typeid,
-                    $instance->id
-                );
+                $service->set_type(self::get_type($typeid));
+                $service->set_typeconfig(self::get_type_config($typeid));
+                $serviceparameters = $service->get_launch_params($launchcontext);
                 foreach ($serviceparameters as $paramkey => $paramvalue) {
                     $requestparams['custom_' . $paramkey] = self::parse_custom_parameter(
                         $toolproxy,
@@ -2553,7 +2577,11 @@ class helper {
         // Add the profile URL.
         $profileservice = self::get_service_by_name('profile');
         $profileservice->set_tool_proxy($toolproxy);
-        $requestparams['tc_profile_url'] = $profileservice->parse_value('$ToolConsumerProfile.url');
+        $messagetype = \core\di::get(message_type_factory::class)->from_string($requestparams['lti_message_type']);
+        $requestparams['tc_profile_url'] = $profileservice->parse_val(
+            '$ToolConsumerProfile.url',
+            launch_context::instance(new message_context($messagetype))
+        );
 
         // Add the return URL.
         $returnurlparams = ['id' => $toolproxy->id, 'sesskey' => sesskey()];
@@ -2784,6 +2812,7 @@ class helper {
      * @param string    $customstr      Custom parameters defined for tool
      * @param string    $instructorcustomstr      Custom parameters defined for this placement
      * @param boolean   $islti2         True if an LTI 2 tool is being launched
+     * @param launch_context|null $launchcontext The launch context, or null to build one from the current course and request.
      *
      * @return array                    Custom parameters
      */
@@ -2794,7 +2823,8 @@ class helper {
         $params,
         $customstr,
         $instructorcustomstr,
-        $islti2
+        $islti2,
+        ?launch_context $launchcontext = null,
     ) {
 
         // Concatenate the custom parameters from the administrator and the instructor
@@ -2802,7 +2832,7 @@ class helper {
         // has given permission.
         $custom = [];
         if ($customstr) {
-            $custom = self::split_custom_parameters($toolproxy, $tool, $params, $customstr, $islti2);
+            $custom = self::split_custom_parameters($toolproxy, $tool, $params, $customstr, $islti2, $launchcontext);
         }
         if ($instructorcustomstr) {
             $custom = array_merge(self::split_custom_parameters(
@@ -2810,7 +2840,8 @@ class helper {
                 $tool,
                 $params,
                 $instructorcustomstr,
-                $islti2
+                $islti2,
+                $launchcontext
             ), $custom);
         }
         if ($islti2) {
@@ -2819,13 +2850,14 @@ class helper {
                 $tool,
                 $params,
                 $tool->parameter,
-                true
+                true,
+                $launchcontext
             ), $custom);
             $settings = self::get_tool_settings($tool->toolproxyid);
-            $custom = array_merge($custom, self::get_custom_parameters($toolproxy, $tool, $params, $settings));
+            $custom = array_merge($custom, self::get_custom_parameters($toolproxy, $tool, $params, $settings, $launchcontext));
             if (!empty($instance->course)) {
                 $settings = self::get_tool_settings($tool->toolproxyid, $instance->course);
-                $custom = array_merge($custom, self::get_custom_parameters($toolproxy, $tool, $params, $settings));
+                $custom = array_merge($custom, self::get_custom_parameters($toolproxy, $tool, $params, $settings, $launchcontext));
                 $resourcelink = !empty($instance->id) ? service_helper::find_resource_link_by_activity($instance->id) : null;
                 if ($resourcelink) {
                     $settings = self::get_tool_settings(
@@ -2837,7 +2869,8 @@ class helper {
                         $toolproxy,
                         $tool,
                         $params,
-                        $settings
+                        $settings,
+                        $launchcontext
                     ));
                 }
             }
@@ -2982,26 +3015,35 @@ class helper {
         if (!empty($typeconfig['customparameters'])) {
             $customstr = $typeconfig['customparameters'];
         }
-        $customparams = self::build_custom_parameters($toolproxy, $tool, $instance, $requestparams, $customstr, '', $islti2);
+        // A content selection has no link yet. The page's id parameter here is the tool type, not a course module.
+        $launchcontext = service_helper::build_launch_context('ContentItemSelectionRequest', $course, null, $USER);
+        $customparams = self::build_custom_parameters(
+            $toolproxy,
+            $tool,
+            $instance,
+            $requestparams,
+            $customstr,
+            '',
+            $islti2,
+            $launchcontext
+        );
         $requestparams = array_merge($requestparams, $customparams);
 
         // Add the parameters configured by the LTI services.
         if ($id && !$islti2) {
             $services = self::get_services();
             foreach ($services as $service) {
-                $serviceparameters = $service->get_launch_parameters(
-                    'ContentItemSelectionRequest',
-                    $course->id,
-                    $USER->id,
-                    $id
-                );
+                $service->set_type(self::get_type($id));
+                $service->set_typeconfig(self::get_type_config($id));
+                $serviceparameters = $service->get_launch_params($launchcontext);
                 foreach ($serviceparameters as $paramkey => $paramvalue) {
                     $requestparams['custom_' . $paramkey] = self::parse_custom_parameter(
                         $toolproxy,
                         $tool,
                         $requestparams,
                         $paramvalue,
-                        $islti2
+                        $islti2,
+                        $launchcontext
                     );
                 }
             }

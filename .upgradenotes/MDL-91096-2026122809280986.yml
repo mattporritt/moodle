@@ -4,11 +4,18 @@ notes:
     - message: >-
         LTI service plugins now receive a launch context. Implement
         `service_base::get_launch_params()` instead of
-        `get_launch_parameters()`, and `parse_val()` on resources instead of
-        `parse_value()`. The old methods are deprecated. Plugins which only
-        override them still work.
+        `get_launch_parameters()`, and `resource_base::parse_val()` instead of
+        `parse_value()`. This includes plugins which override `parse_value()`
+        on the service, as `service_base::parse_val()` is final. The old
+        methods are deprecated. Plugins which only override them still work,
+        and still receive the `basic-lti-launch-request` and
+        `ContentItemSelectionRequest` message type names.
+        `core_ltix` launches now call the new methods.
         LTI 1.3 launches now fill in `$LtiLink.custom.url` (also sent as
         the link settings URL) and `$LtiLink.memberships.url`, which were
         sent with a `{link_id}` placeholder, and `$Results.url` and
-        `$Scores.url`, which were empty.
+        `$Scores.url`, which were empty. Content selection has no link, so it
+        no longer reads one from the request.
+        `LtiDeepLinkingRequest` is now a registered message type, with
+        `ContentItemSelectionRequest` as an alias.
       type: deprecated

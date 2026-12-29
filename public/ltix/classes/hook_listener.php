@@ -46,6 +46,12 @@ class hook_listener {
                             'basic-lti-launch-request', // Version 1.1/2.0.
                         ],
                     ),
+                    new message_type_definition(
+                        'LtiDeepLinkingRequest', // Canonical value is v1p3.
+                        [
+                            'ContentItemSelectionRequest', // Version 1.1/2.0.
+                        ],
+                    ),
                 ]);
             },
         );

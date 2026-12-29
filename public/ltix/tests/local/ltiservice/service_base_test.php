@@ -161,7 +161,7 @@ final class service_base_test extends \advanced_testcase {
             'service parse_value' => [
                 \core_ltix\local\ltiservice\service_base::class,
                 'parse_value',
-                'service_base::parse_val()',
+                'resource_base::parse_val()',
             ],
             'resource parse_value' => [
                 \core_ltix\local\ltiservice\resource_base::class,
@@ -456,6 +456,130 @@ final class service_base_test extends \advanced_testcase {
     }
 
     /**
+     * A plugin that only overrides get_launch_parameters() receives the message type names that method was written for.
+     *
+     * @param string $messagetype The message type of the launch context.
+     * @param string $expected The message type the plugin receives.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('message_type_provider')]
+    public function test_old_launch_parameters_receive_the_old_message_types(string $messagetype, string $expected): void {
+        $this->resetAfterTest();
+        [$course, , $typeid, , $link] = $this->create_launch_fixtures();
+        $service = new class extends service_base {
+            #[\Override]
+            public function get_resources() {
+                return [];
+            }
+
+            #[\Override]
+            public function get_launch_parameters($messagetype, $courseid, $userid, $typeid, $modlti = null) {
+                return ['messagetype' => $messagetype];
+            }
+        };
+        $service->set_type(\core_ltix\helper::get_type($typeid));
+
+        $params = $service->get_launch_params($this->create_launch_context($course, $link, $messagetype));
+
+        $this->assertSame(['messagetype' => $expected], $params);
+    }
+
+    /**
+     * Provides message types and the names the deprecated methods know them by.
+     *
+     * @return array
+     */
+    public static function message_type_provider(): array {
+        return [
+            'resource link, 1.1 name' => ['basic-lti-launch-request', 'basic-lti-launch-request'],
+            'resource link, 1.3 name' => ['LtiResourceLinkRequest', 'basic-lti-launch-request'],
+            'deep linking, 1.1 name' => ['ContentItemSelectionRequest', 'ContentItemSelectionRequest'],
+            'deep linking, 1.3 name' => ['LtiDeepLinkingRequest', 'ContentItemSelectionRequest'],
+            'submission review' => ['LtiSubmissionReviewRequest', 'LtiSubmissionReviewRequest'],
+        ];
+    }
+
+    /**
+     * A plugin resource that only implements parse_val() is called by the deprecated methods, without listing its variables.
+     */
+    public function test_resource_with_only_parse_val(): void {
+        global $COURSE;
+
+        $this->resetAfterTest();
+        [$course] = $this->create_launch_fixtures();
+        $COURSE = $course;
+        $service = new class extends service_base {
+            #[\Override]
+            public function get_resources() {
+                return [new class ($this) extends resource_base {
+                    #[\Override]
+                    public function execute($response) {
+                    }
+
+                    #[\Override]
+                    public function parse_val(string $value, launch_context $launchcontext): string {
+                        return str_replace('$New.variable', 'substituted', $value);
+                    }
+                }];
+            }
+        };
+
+        $this->assertSame('substituted', $service->parse_value('$New.variable'));
+    }
+
+    /**
+     * The tool settings service only needs a course for the values that use it.
+     */
+    public function test_tool_settings_values_without_a_course(): void {
+        $this->resetAfterTest();
+        [, , $typeid] = $this->create_launch_fixtures();
+        $service = \core_ltix\helper::get_service_by_name('toolsettings');
+        $service->set_type(\core_ltix\helper::get_type($typeid));
+        $messagetype = \core\di::get(message_type_factory::class)->from_string('basic-lti-launch-request');
+
+        $value = $service->parse_val('plain', launch_context::instance(new message_context($messagetype)));
+
+        $this->assertSame('plain', $value);
+    }
+
+    /**
+     * A content selection has no link, even when its id parameter matches the course module of an lti activity.
+     */
+    public function test_content_selection_does_not_use_the_link_of_another_activity(): void {
+        $this->resetAfterTest();
+        [$course, , $typeid, $lti] = $this->create_launch_fixtures();
+        $this->add_custom_parameters($typeid);
+        // On the content selection page, this parameter is the tool type id.
+        $_GET = ['id' => $lti->cmid];
+
+        $request = \core_ltix\helper::build_content_item_selection_request(
+            $typeid,
+            $course,
+            new \moodle_url('/course/view.php', ['id' => $course->id]),
+        );
+
+        $this->assertStringContainsString('/links/{link_id}/memberships', $request->params['custom_link_memberships']);
+    }
+
+    /**
+     * Gives a tool a custom parameter holding the link memberships URL.
+     *
+     * @param int $typeid The tool ID.
+     */
+    private function add_custom_parameters(int $typeid): void {
+        foreach (
+            [
+                'customparameters' => 'link_memberships=$LtiLink.memberships.url',
+                'sendname' => \core_ltix\constants::LTI_SETTING_NEVER,
+                'sendemailaddr' => \core_ltix\constants::LTI_SETTING_NEVER,
+                'acceptgrades' => \core_ltix\constants::LTI_SETTING_NEVER,
+                'ltiversion' => \core_ltix\constants::LTI_VERSION_1,
+            ] as $name => $value
+        ) {
+            \core_ltix\helper::update_config((object) ['typeid' => $typeid, 'name' => $name, 'value' => $value]);
+        }
+    }
+
+    /**
      * A plugin resource that only overrides parse_value() still substitutes its variables.
      */
     public function test_resource_with_only_parse_value(): void {
@@ -527,11 +651,11 @@ final class service_base_test extends \advanced_testcase {
             $service->get_launch_parameters('basic-lti-launch-request', $course->id, 2, $typeid)
         );
         $this->assertSame('value!', $service->parse_val('value', $launchcontext));
-        $this->assertSame('value', $service->parse_value('value'));
+        $this->assertSame('value!', $service->parse_value('value'));
     }
 
     /**
-     * The LTI 2.0 registration request carries the profile URL, which only the deprecated parse_value() can resolve.
+     * The LTI 2.0 registration request carries the profile URL, from the profile service.
      */
     public function test_registration_request_has_the_profile_url(): void {
         $this->resetAfterTest();

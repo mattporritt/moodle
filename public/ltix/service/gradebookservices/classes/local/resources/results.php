@@ -262,6 +262,7 @@ class results extends resource_base {
 
     /**
      * Parse a value for custom parameter substitution variables.
+     *
      * @param string $value The value to be parsed.
      * @param launch_context $launchcontext The launch context.
      * @return string

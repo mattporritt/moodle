@@ -355,14 +355,7 @@ abstract class resource_base {
             return $value;
         }
 
-        // Only build a launch context, from the request, if the value holds one of this resource's variables.
-        foreach ($this->variables as $variable) {
-            if (str_contains((string) $value, '$' . $variable)) {
-                return $this->parse_val($value, service_helper::build_request_launch_context());
-            }
-        }
-
-        return $value;
+        return $this->parse_val((string) $value, service_helper::build_request_launch_context());
     }
 
     /**

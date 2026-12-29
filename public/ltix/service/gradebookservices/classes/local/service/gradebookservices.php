@@ -29,9 +29,7 @@ use core\attribute\deprecated;
 use core\deprecation;
 use core_ltix\local\lticore\message\context\collection\launch_context;
 use core_ltix\local\lticore\message\context\item\course_context;
-use core_ltix\local\lticore\message\context\item\message_context;
 use core_ltix\local\lticore\message\context\item\resource_link_context;
-use core_ltix\local\lticore\message\type\message_type_factory;
 use core_ltix\local\lticore\models\resource_link;
 use core_ltix\local\ltiservice\resource_base;
 use core_ltix\local\ltiservice\service_base;
@@ -246,36 +244,6 @@ class gradebookservices extends service_base {
                 'isarray' => false,
             ],
         ];
-    }
-
-    /**
-     * Get the target link URI for a launch, which a submission review launch may override.
-     *
-     * @param string $targetlinkuri The target link URI of the link.
-     * @param launch_context $launchcontext The launch context.
-     * @return string
-     */
-    public function override_target_endpoint(string $targetlinkuri, launch_context $launchcontext): string {
-        global $DB;
-
-        $messagetype = $launchcontext->require(message_context::class)->messagetype;
-        $subreview = \core\di::get(message_type_factory::class)->from_string('LtiSubmissionReviewRequest');
-        $linkid = service_helper::get_tool_link_id($launchcontext->get(resource_link_context::class)?->resourcelink);
-        if (!$messagetype->equals($subreview) || !$linkid) {
-            return $targetlinkuri;
-        }
-
-        // A submission review launch goes to the line item's review URL, if the link has one line item which sets it.
-        $course = $launchcontext->require(course_context::class)->course;
-        $lineitems = $DB->get_records('ltixservice_gradebookservices', ['courseid' => $course->id, 'ltilinkid' => $linkid]);
-        if (count($lineitems) == 1) {
-            $url = reset($lineitems)->subreviewurl;
-            if (!empty($url) && $url != 'DEFAULT') {
-                return $url;
-            }
-        }
-
-        return $targetlinkuri;
     }
 
     /**

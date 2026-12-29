@@ -60,7 +60,7 @@ class service_helper {
     }
 
     /**
-     * Build a launch context for the deprecated service methods, whose arguments do not include one.
+     * Build a launch context for a launch in a course, with the link of the lti activity if there is one.
      *
      * @param string $messagetype The message type, e.g. 'basic-lti-launch-request'.
      * @param \stdClass $course The course the launch is in.

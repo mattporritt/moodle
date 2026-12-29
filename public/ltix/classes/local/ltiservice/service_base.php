@@ -32,6 +32,8 @@ use core_ltix\local\lticore\message\context\item\course_context;
 use core_ltix\local\lticore\message\context\item\message_context;
 use core_ltix\local\lticore\message\context\item\resource_link_context;
 use core_ltix\local\lticore\message\context\item\user_context;
+use core_ltix\local\lticore\message\type\message_type;
+use core_ltix\oauth_helper;
 use stdClass;
 
 /**
@@ -421,7 +423,7 @@ abstract class service_base {
         try {
             $link = $launchcontext->get(resource_link_context::class)?->resourcelink;
             return $this->get_launch_parameters(
-                (string) $launchcontext->require(message_context::class)->messagetype,
+                self::get_legacy_message_type($launchcontext->require(message_context::class)->messagetype),
                 $launchcontext->require(course_context::class)->course->id,
                 $launchcontext->get(user_context::class)?->user->id,
                 $this->get_type()->id,
@@ -460,10 +462,11 @@ abstract class service_base {
      * @param string $value  Value to be parsed
      *
      * @return string
-     * @deprecated since Moodle 6.0 MDL-91096. Use {@see self::parse_val()} instead.
+     * @deprecated since Moodle 6.0 MDL-91096. Callers should use {@see self::parse_val()}. That method is final, so a plugin
+     *             which overrides this one should implement {@see resource_base::parse_val()} on its resources instead.
      */
     #[\core\attribute\deprecated(
-        replacement: 'service_base::parse_val()',
+        replacement: 'resource_base::parse_val()',
         since: '6.0',
         mdl: 'MDL-91096',
     )]
@@ -512,6 +515,17 @@ abstract class service_base {
         }
 
         return $value;
+    }
+
+    /**
+     * Get the name the deprecated methods know a message type by, such as 'basic-lti-launch-request'.
+     *
+     * @param message_type $messagetype The message type of a launch context, which may use an LTI 1.3 name.
+     * @return string
+     */
+    private static function get_legacy_message_type(message_type $messagetype): string {
+        $legacyname = array_search($messagetype->canonical(), oauth_helper::get_jwt_message_type_mapping(), true);
+        return $legacyname ?: $messagetype->value();
     }
 
     /**
