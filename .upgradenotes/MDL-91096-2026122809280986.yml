@@ -10,12 +10,18 @@ notes:
         methods are deprecated. Plugins which only override them still work,
         and still receive the `basic-lti-launch-request` and
         `ContentItemSelectionRequest` message type names.
-        `core_ltix` launches now call the new methods.
-        LTI 1.3 launches now fill in `$LtiLink.custom.url` (also sent as
-        the link settings URL) and `$LtiLink.memberships.url`, which were
-        sent with a `{link_id}` placeholder, and `$Results.url` and
-        `$Scores.url`, which were empty. Content selection has no link, so it
-        no longer reads one from the request.
+        `core_ltix` launches now call the new methods. A plugin which extends a
+        core service or resource, and overrides only `get_launch_parameters()`
+        on the service or `parse_value()` on the resource, must move to the new
+        methods, because launches no longer call its override.
         `LtiDeepLinkingRequest` is now a registered message type, with
         `ContentItemSelectionRequest` as an alias.
       type: deprecated
+    - message: >-
+        LTI 1.3 launches now fill in `$LtiLink.custom.url` (also sent as
+        the link settings URL) and `$LtiLink.memberships.url`, which were
+        sent with a `{link_id}` placeholder, and `$Results.url` and
+        `$Scores.url`, which were empty. The link settings URL is only sent
+        for the link of an External tool activity. Content selection has no
+        link, so it no longer reads one from the request.
+      type: changed

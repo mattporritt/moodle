@@ -28,7 +28,9 @@ namespace ltixservice_toolsettings\local\service;
 use core_ltix\local\lticore\message\context\collection\launch_context;
 use core_ltix\local\lticore\message\context\item\course_context;
 use core_ltix\local\lticore\message\context\item\message_context;
+use core_ltix\local\lticore\message\context\item\resource_link_context;
 use core_ltix\local\lticore\message\type\message_type_factory;
+use core_ltix\local\ltiservice\service_helper;
 
 /**
  * A service implementing Tool Settings.
@@ -200,7 +202,9 @@ class toolsettings extends \core_ltix\local\ltiservice\service_base {
                 $launchparameters['system_setting_url'] = '$ToolProxy.custom.url';
                 $launchparameters['context_setting_url'] = '$ToolProxyBinding.custom.url';
                 $resourcelink = \core\di::get(message_type_factory::class)->from_string('basic-lti-launch-request');
-                if ($launchcontext->require(message_context::class)->messagetype->equals($resourcelink)) {
+                // Tools know a link by its activity id, so only the link of an activity has a URL they can use.
+                $linkid = service_helper::get_tool_link_id($launchcontext->get(resource_link_context::class)?->resourcelink);
+                if ($linkid && $launchcontext->require(message_context::class)->messagetype->equals($resourcelink)) {
                     $launchparameters['link_setting_url'] = '$LtiLink.custom.url';
                 }
             }

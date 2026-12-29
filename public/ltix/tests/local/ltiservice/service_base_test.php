@@ -395,6 +395,33 @@ final class service_base_test extends \advanced_testcase {
     }
 
     /**
+     * The link settings URL is only sent for the link of an activity, which tools can address.
+     */
+    public function test_link_setting_url_is_only_sent_for_an_activity_link(): void {
+        $this->resetAfterTest();
+        [$course, , $typeid, , $link] = $this->create_launch_fixtures();
+        $otherlink = new resource_link(0, (object) [
+            'typeid' => $typeid,
+            'component' => 'core_ltix',
+            'itemtype' => 'core_ltix:otherplacement',
+            'itemid' => 1,
+            'contextid' => \context_course::instance($course->id)->id,
+            'url' => 'https://example.com/tool',
+            'title' => 'Other link',
+        ]);
+        $service = \core_ltix\helper::get_service_by_name('toolsettings');
+        $service->set_type(\core_ltix\helper::get_type($typeid));
+        $service->set_typeconfig(\core_ltix\helper::get_type_config($typeid));
+
+        $activityparams = $service->get_launch_params($this->create_launch_context($course, $link));
+        $otherparams = $service->get_launch_params($this->create_launch_context($course, $otherlink));
+
+        $this->assertSame('$LtiLink.custom.url', $activityparams['link_setting_url']);
+        $this->assertArrayNotHasKey('link_setting_url', $otherparams);
+        $this->assertArrayHasKey('context_setting_url', $otherparams);
+    }
+
+    /**
      * A plugin that only overrides get_launch_params() gets the user from callers of the deprecated method.
      */
     public function test_get_launch_parameters_passes_the_user(): void {
