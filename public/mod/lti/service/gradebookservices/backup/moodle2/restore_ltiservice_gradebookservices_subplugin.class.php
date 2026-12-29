@@ -202,8 +202,10 @@ class restore_ltiservice_gradebookservices_subplugin extends restore_subplugin {
      * We call the after_restore_lti to update the grade_items id's that we didn't know in the moment of creating
      * the gradebookservices rows.
      *
-     * Backups made before Moodle 3.9 did not include gradebookservices data, so for those the missing row is added
-     * by {@see self::add_missing_row_for_pre_39_backup()}.
+     * A row can be missing after that. Backups made before Moodle 3.9 did not include one for each activity, and later
+     * backups can miss it for an activity with a tool selected: an LTI 2 tool, a tool changed after the row was made, or
+     * a row linked to another activity. In those cases it is added by {@see self::add_missing_row()}.
+     * An activity with no tool selected (a manual tool URL) had no row, so a later backup gets none.
      */
     protected function after_restore_lti() {
         global $DB;
@@ -222,8 +224,8 @@ class restore_ltiservice_gradebookservices_subplugin extends restore_subplugin {
                 $DB->update_record('ltiservice_gradebookservices', $gbs);
             }
         }
-        if ($this->is_pre_39_backup()) {
-            $this->add_missing_row_for_pre_39_backup($courseid);
+        if ($this->is_pre_39_backup() || $DB->get_field('lti', 'typeid', ['id' => $activitytask->get_activityid()])) {
+            $this->add_missing_row($courseid);
         }
     }
 
@@ -241,14 +243,11 @@ class restore_ltiservice_gradebookservices_subplugin extends restore_subplugin {
     }
 
     /**
-     * Add the gradebookservices row that a pre 3.9 backup could not include, for the restored instance.
-     *
-     * Later backups carry the row, so a row missing there is intentional (for example a manual tool URL that
-     * only matches a course tool) and must not be created.
+     * Add the gradebookservices row of the restored instance if it has a grade item but no row.
      *
      * @param int $courseid The id of the course being restored into.
      */
-    private function add_missing_row_for_pre_39_backup(int $courseid): void {
+    private function add_missing_row(int $courseid): void {
         global $DB;
         $gi = $DB->get_record('grade_items', array('itemtype' => 'mod', 'itemmodule' => 'lti', 'courseid' => $courseid,
             'iteminstance' => $this->task->get_activityid()));

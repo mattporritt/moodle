@@ -23,6 +23,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
 require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
+require_once($CFG->dirroot . '/mod/lti/locallib.php');
 
 /**
  * Tests that a course restore does not add gradebookservices rows.
@@ -206,8 +207,8 @@ final class restore_row_count_test extends \advanced_testcase {
     }
 
     /**
-     * A backup from a Moodle 3.9 development site has no gradebookservices data to add rows from either, but is not
-     * older than 3.9: version_compare() sorts "3.9dev" before "3.9", so the build number must also be checked.
+     * A backup from a Moodle 3.9 development site is not older than 3.9, although version_compare() sorts "3.9dev"
+     * before "3.9". The build number must also be checked, so the rows come from the backup data only.
      */
     public function test_restore_of_a_39_dev_backup_adds_no_rows(): void {
         $this->resetAfterTest();
@@ -218,5 +219,85 @@ final class restore_row_count_test extends \advanced_testcase {
         $newcourseid = $this->backup_and_restore($course, '3.9dev', 2020010100);
 
         $this->assertSame($before, $this->rows_per_activity($newcourseid));
+    }
+
+    /**
+     * An LTI 2 activity keeps its row, although the backup does not export it.
+     */
+    public function test_restore_keeps_the_row_of_a_tool_proxy_activity(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_lti');
+        $generator->create_tool_proxies([
+            'lti_registrationname' => 'Proxy',
+            'lti_registrationurl' => 'https://proxy.example.com/reg',
+        ]);
+        $proxyid = $DB->get_field('lti_tool_proxies', 'id', ['name' => 'Proxy'], MUST_EXIST);
+        $typeid = $generator->create_tool_types([
+            'name' => 'Proxy tool',
+            'baseurl' => 'https://proxy.example.com/launch',
+            'state' => LTI_TOOL_STATE_CONFIGURED,
+            'toolproxyid' => $proxyid,
+            'ltiversion' => 'LTI-2p0',
+            'enabledcapability' => 'Result.autocreate',
+            'ltiservice_gradesynchronization' => 2,
+        ]);
+        $this->getDataGenerator()->create_module('lti', [
+            'course' => $course->id, 'name' => 'Proxy activity', 'typeid' => $typeid,
+            'instructorchoiceacceptgrades' => 1, 'grade' => 80,
+        ]);
+        $this->assertSame(['Proxy activity' => 1], $this->rows_per_activity($course->id));
+
+        $newcourseid = $this->backup_and_restore($course);
+
+        $this->assertSame(['Proxy activity' => 1], $this->rows_per_activity($newcourseid));
+        $row = $DB->get_record('ltiservice_gradebookservices', ['courseid' => $newcourseid], '*', MUST_EXIST);
+        $this->assertEquals($typeid, $row->typeid);
+        $this->assertEquals($proxyid, $row->toolproxyid);
+    }
+
+    /**
+     * An activity moved to another tool keeps a row, although the backup only looks for rows of its current tool.
+     * An activity with a manual URL still gets none.
+     */
+    public function test_restore_keeps_the_row_of_an_activity_moved_to_another_tool(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->create_course();
+        $typeid = $this->getDataGenerator()->get_plugin_generator('mod_lti')->create_course_tool_types([
+            'course' => $course->id, 'name' => 'Other tool', 'baseurl' => 'https://other.example.com/launch',
+            'lti_ltiversion' => 'LTI-1p0', 'lti_resourcekey' => 'key', 'lti_password' => 'secret',
+            'ltiservice_gradesynchronization' => 2,
+        ]);
+        $DB->set_field('lti', 'typeid', $typeid, ['course' => $course->id, 'name' => 'Tool activity 3']);
+        $before = $this->rows_per_activity($course->id);
+
+        $newcourseid = $this->backup_and_restore($course);
+
+        $this->assertSame($before, $this->rows_per_activity($newcourseid));
+    }
+
+    /**
+     * Restores made before MDL-74310 could link a row to another activity. Duplicating the activity still adds a row.
+     */
+    public function test_duplicate_adds_a_row_when_the_row_is_linked_to_another_activity(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->create_course();
+        $first = $DB->get_field('lti', 'id', ['course' => $course->id, 'name' => 'Tool activity 1'], MUST_EXIST);
+        $second = $DB->get_field('lti', 'id', ['course' => $course->id, 'name' => 'Tool activity 2'], MUST_EXIST);
+        $DB->set_field('ltiservice_gradebookservices', 'ltilinkid', $first, ['ltilinkid' => $second]);
+        $cm = get_coursemodule_from_instance('lti', $second, $course->id, false, MUST_EXIST);
+
+        \core_courseformat\formatactions::cm($course->id)->duplicate(cmid: $cm->id);
+
+        $rows = $this->rows_per_activity($course->id);
+        $originals = ['Manual URL activity', 'Tool activity 1', 'Tool activity 2', 'Tool activity 3'];
+        $copies = array_diff_key($rows, array_flip($originals));
+        $this->assertSame([1], array_values($copies));
     }
 }
