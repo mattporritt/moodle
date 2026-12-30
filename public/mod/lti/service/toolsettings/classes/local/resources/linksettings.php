@@ -207,10 +207,12 @@ class linksettings extends \mod_lti\local\ltiservice\resource_base {
     public function parse_value($value) {
 
         if (strpos($value, '$LtiLink.custom.url') !== false) {
+            $resolved = '';
             if ($id = $this->get_launch_instance_id()) {
                 $this->params['link_id'] = $id;
+                $resolved = parent::get_endpoint();
             }
-            $value = str_replace('$LtiLink.custom.url', parent::get_endpoint(), $value);
+            $value = str_replace('$LtiLink.custom.url', $resolved, $value);
         }
         return $value;
 

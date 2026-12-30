@@ -25,15 +25,21 @@ global $CFG;
 require_once($CFG->dirroot . '/mod/lti/locallib.php');
 
 /**
- * Tests for the service URLs sent when an activity is launched.
+ * Tests for the service URLs sent in LTI launches.
  *
  * @package    mod_lti
  * @copyright  2026 Matt Porritt <matt.porritt@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversFunction('lti_get_launch_data')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_split_custom_parameters')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('lti_build_content_item_selection_request')]
 #[\PHPUnit\Framework\Attributes\CoversClass(\mod_lti\local\ltiservice\resource_base::class)]
 final class launch_service_urls_test extends \advanced_testcase {
+    /** @var string Custom parameters asking for each of the service URLs. */
+    private const PROBES = "link_probe=\$LtiLink.custom.url\nmemberships_probe=\$LtiLink.memberships.url\n" .
+        "lineitem_probe=\$LineItem.url\nresults_probe=\$Results.url\nscores_probe=\$Scores.url";
+
     /**
      * Data provider of the ways an activity is launched without its course module id in the request.
      *
@@ -43,6 +49,8 @@ final class launch_service_urls_test extends \advanced_testcase {
         return [
             'LTI 1.3 launch, graded' => ['1.3.0', false, true],
             'LTI 1.3 launch, not graded' => ['1.3.0', false, false],
+            'LTI 1.1 launch, graded' => ['LTI-1p0', false, true],
+            'LTI 1.1 launch, not graded' => ['LTI-1p0', false, false],
             'Web service, LTI 1.3, graded' => ['1.3.0', true, true],
             'Web service, LTI 1.1, graded' => ['LTI-1p0', true, true],
             'Web service, LTI 1.1, not graded' => ['LTI-1p0', true, false],
@@ -117,6 +125,171 @@ final class launch_service_urls_test extends \advanced_testcase {
         $this->assertEquals("{$lineitem}?type_id={$typeid}", $params['custom_lineitem_url']);
         $this->assertEquals("{$lineitem}/results", $params['custom_results_probe']);
         $this->assertEquals("{$lineitem}/scores", $params['custom_scores_probe']);
+    }
+
+    /**
+     * Variables set in the activity's own custom parameters resolve to the URLs of that activity.
+     */
+    public function test_activity_custom_parameters(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        [$course, $instance] = $this->create_activity('LTI-1p0', '', [
+            'instructorcustomparameters' => self::PROBES,
+        ]);
+        $item = \grade_item::fetch(['itemmodule' => 'lti', 'iteminstance' => $instance->id]);
+
+        $result = mod_lti_external::get_tool_launch_data($instance->id);
+        $params = array_column($result['parameters'], 'value', 'name');
+
+        $services = "{$CFG->wwwroot}/mod/lti/services.php";
+        $lineitem = "{$services}/{$course->id}/lineitems/{$item->id}/lineitem";
+        $this->assertEquals("{$services}/links/{$instance->id}/custom", $params['custom_link_probe']);
+        $this->assertEquals("{$services}/links/{$instance->id}/memberships", $params['custom_memberships_probe']);
+        $this->assertStringStartsWith("{$lineitem}?type_id=", $params['custom_lineitem_probe']);
+        $this->assertEquals("{$lineitem}/results", $params['custom_results_probe']);
+        $this->assertEquals("{$lineitem}/scores", $params['custom_scores_probe']);
+    }
+
+    /**
+     * An activity with no tool type cannot use the grade services, so no URLs are sent for them.
+     */
+    public function test_grade_service_urls_without_tool_type(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $this->getDataGenerator()->create_module('lti', [
+            'course' => $course->id,
+            'typeid' => 0,
+            'toolurl' => 'http://example.com/tool',
+            'grade' => 100,
+            'instructorchoiceacceptgrades' => LTI_SETTING_ALWAYS,
+            'instructorcustomparameters' => "lineitem_probe=\$LineItem.url\nresults_probe=\$Results.url\n" .
+                "scores_probe=\$Scores.url",
+        ]);
+        $this->assertNotFalse(\grade_item::fetch(['itemmodule' => 'lti', 'iteminstance' => $instance->id]));
+
+        $result = mod_lti_external::get_tool_launch_data($instance->id);
+        $params = array_column($result['parameters'], 'value', 'name');
+
+        $this->assertSame('', $params['custom_lineitem_probe']);
+        $this->assertSame('', $params['custom_results_probe']);
+        $this->assertSame('', $params['custom_scores_probe']);
+        $this->assertDebuggingNotCalled();
+    }
+
+    /**
+     * Data provider of the request parameters which identify the activity being launched.
+     *
+     * @return array
+     */
+    public static function request_provider(): array {
+        return [
+            'Course module id' => ['id'],
+            'LTI message hint' => ['lti_message_hint'],
+        ];
+    }
+
+    /**
+     * A caller which does not give the activity gets the one named in the request.
+     *
+     * @param string $parameter The request parameter holding the course module id.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('request_provider')]
+    public function test_activity_read_from_request(string $parameter): void {
+        global $CFG, $COURSE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        [$course, $instance, $typeid] = $this->create_activity('LTI-1p0');
+        $item = \grade_item::fetch(['itemmodule' => 'lti', 'iteminstance' => $instance->id]);
+        $COURSE = $course;
+        $cmid = $instance->cmid;
+        $_GET[$parameter] = $parameter === 'id' ? $cmid : json_encode(['cmid' => $cmid]);
+
+        $params = lti_split_custom_parameters(null, lti_get_type($typeid), [], self::PROBES);
+
+        $services = "{$CFG->wwwroot}/mod/lti/services.php";
+        $lineitem = "{$services}/{$course->id}/lineitems/{$item->id}/lineitem";
+        $this->assertEquals("{$services}/links/{$instance->id}/custom", $params['custom_link_probe']);
+        $this->assertEquals("{$services}/links/{$instance->id}/memberships", $params['custom_memberships_probe']);
+        $this->assertEquals("{$lineitem}?type_id={$typeid}", $params['custom_lineitem_probe']);
+        $this->assertEquals("{$lineitem}/results", $params['custom_results_probe']);
+        $this->assertEquals("{$lineitem}/scores", $params['custom_scores_probe']);
+    }
+
+    /**
+     * Data provider of the values of the content selection page's id parameter, which is a tool type id.
+     *
+     * @return array
+     */
+    public static function content_selection_id_provider(): array {
+        return [
+            'Matching the course module of an activity' => [true],
+            'Matching no course module' => [false],
+        ];
+    }
+
+    /**
+     * Content selection launches no activity, so the request's id is not read as a course module id.
+     *
+     * @param bool $matchescm Whether the id in the request is also the course module id of an activity.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('content_selection_id_provider')]
+    public function test_content_selection(bool $matchescm): void {
+        global $COURSE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        [$course, $instance, $typeid] = $this->create_activity('LTI-1p0', self::PROBES);
+        $COURSE = $course;
+        $_GET['id'] = $matchescm ? $instance->cmid : $instance->cmid + 1000;
+
+        $returnurl = new \moodle_url('/mod/lti/contentitem_return.php');
+        $params = lti_build_content_item_selection_request($typeid, $course, $returnurl)->params;
+
+        $this->assertSame('', $params['custom_link_probe']);
+        $this->assertSame('', $params['custom_memberships_probe']);
+        $this->assertSame('', $params['custom_lineitem_probe']);
+        $this->assertSame('', $params['custom_results_probe']);
+        $this->assertSame('', $params['custom_scores_probe']);
+    }
+
+    /**
+     * Create a graded activity which uses a tool with all the services enabled.
+     *
+     * @param string $ltiversion The LTI version of the tool.
+     * @param string $toolparameters The custom parameters of the tool.
+     * @param array $record Extra fields of the activity.
+     * @return array The course, the activity and the tool type id.
+     */
+    private function create_activity(string $ltiversion, string $toolparameters = '', array $record = []): array {
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $typeid = $generator->get_plugin_generator('mod_lti')->create_tool_types([
+            'name' => 'Tool',
+            'baseurl' => 'http://example.com/tool',
+            'ltiversion' => $ltiversion,
+            'clientid' => 'client',
+            'state' => LTI_TOOL_STATE_CONFIGURED,
+            'lti_acceptgrades' => LTI_SETTING_ALWAYS,
+            'lti_customparameters' => $toolparameters,
+            'ltiservice_toolsettings' => 1,
+            'ltiservice_memberships' => 1,
+            'ltiservice_gradesynchronization' => 2,
+        ]);
+        $instance = $generator->create_module('lti', $record + [
+            'course' => $course->id,
+            'typeid' => $typeid,
+            'toolurl' => 'http://example.com/tool',
+            'grade' => 100,
+            'instructorchoiceacceptgrades' => LTI_SETTING_ALWAYS,
+        ]);
+        $instance->cmid = get_coursemodule_from_instance('lti', $instance->id)->id;
+
+        return [$course, $instance, $typeid];
     }
 
     /**

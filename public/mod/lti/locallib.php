@@ -1008,7 +1008,8 @@ function lti_build_custom_parameters($toolproxy, $tool, $instance, $params, $cus
     // Instructor parameters are only taken into consideration if the administrator
     // has given permission.
     $custom = array();
-    $instanceid = $instance->id ?? null;
+    // Zero tells the services that no activity is being launched, as in content selection.
+    $instanceid = $instance->id ?? 0;
     if ($customstr) {
         $custom = lti_split_custom_parameters($toolproxy, $tool, $params, $customstr, $islti2, $instanceid);
     }
@@ -1165,8 +1166,15 @@ function lti_build_content_item_selection_request($id, $course, moodle_url $retu
             $serviceparameters = $service->get_launch_parameters('ContentItemSelectionRequest',
                 $course->id, $USER->id , $id);
             foreach ($serviceparameters as $paramkey => $paramvalue) {
-                $requestparams['custom_' . $paramkey] = lti_parse_custom_parameter($toolproxy, $tool, $requestparams, $paramvalue,
-                    $islti2);
+                // No activity is being launched, so the request's id parameter must not be read as one.
+                $requestparams['custom_' . $paramkey] = lti_parse_custom_parameter(
+                    $toolproxy,
+                    $tool,
+                    $requestparams,
+                    $paramvalue,
+                    $islti2,
+                    0
+                );
             }
         }
     }
@@ -1983,7 +1991,7 @@ function lti_split_parameters($customstr) {
  * @param array     $params         LTI launch parameters
  * @param string    $customstr      String containing the parameters
  * @param boolean   $islti2         True if an LTI 2 tool is being launched
- * @param int|null  $instanceid     The id of the activity being launched
+ * @param int|null  $instanceid     The id of the activity being launched, zero if none, null to read it from the request
  *
  * @return array of custom parameters
  */
@@ -1994,7 +2002,7 @@ function lti_split_custom_parameters($toolproxy, $tool, $params, $customstr, $is
         $val = lti_parse_custom_parameter($toolproxy, $tool, $params, $val, $islti2, $instanceid);
         $key2 = lti_map_keyname($key);
         $retval['custom_'.$key2] = $val;
-        if (($islti2 || ($tool->ltiversion === LTI_VERSION_1P3)) && ($key != $key2)) {
+        if (($islti2 || (($tool->ltiversion ?? null) === LTI_VERSION_1P3)) && ($key != $key2)) {
             $retval['custom_'.$key] = $val;
         }
     }
@@ -2008,7 +2016,7 @@ function lti_split_custom_parameters($toolproxy, $tool, $params, $customstr, $is
  * @param object    $tool           Tool instance object
  * @param array     $params         LTI launch parameters
  * @param array     $parameters     Array containing the parameters
- * @param int|null  $instanceid     The id of the activity being launched
+ * @param int|null  $instanceid     The id of the activity being launched, zero if none, null to read it from the request
  *
  * @return array    Array of custom parameters
  */
@@ -2033,7 +2041,7 @@ function lti_get_custom_parameters($toolproxy, $tool, $params, $parameters, $ins
  * @param array     $params         LTI launch parameters
  * @param string    $value          Custom parameter value
  * @param boolean   $islti2         True if an LTI 2 tool is being launched
- * @param int|null  $instanceid     The id of the activity being launched
+ * @param int|null  $instanceid     The id of the activity being launched, zero if none, null to read it from the request
  *
  * @return string Parsed value of custom parameter
  */

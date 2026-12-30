@@ -167,7 +167,7 @@ abstract class service_base {
     /**
      * Get the id of the activity being launched.
      *
-     * @return int|null Null when not known.
+     * @return int|null Zero when not launching an activity, null when not known.
      */
     public function get_launch_instance_id(): ?int {
         return $this->launchinstanceid;
@@ -176,7 +176,7 @@ abstract class service_base {
     /**
      * Set the id of the activity being launched, for use in parse_value().
      *
-     * @param int|null $instanceid The id of the lti record.
+     * @param int|null $instanceid The id of the lti record, zero when not launching an activity, null when not known.
      */
     public function set_launch_instance_id(?int $instanceid): void {
         $this->launchinstanceid = $instanceid;
