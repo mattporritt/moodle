@@ -1,0 +1,14 @@
+issueNumber: MDL-91105
+notes:
+  mod_lti:
+    - message: >-
+        LTI service plugins can now find the activity being launched in
+        `parse_value()` without reading the page request, using
+        `\mod_lti\local\ltiservice\resource_base::get_launch_instance_id()`.
+        Code which calls `lti_split_custom_parameters()`,
+        `lti_get_custom_parameters()` or `lti_parse_custom_parameter()` directly
+        can pass the new optional `$instanceid` argument: the id of the lti
+        record, or zero when no activity is being launched.
+        `\mod_lti\local\ltiservice\service_base` has the matching
+        `set_launch_instance_id()` and `get_launch_instance_id()` methods.
+      type: improved

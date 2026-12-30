@@ -57,6 +57,7 @@ class linkmemberships extends resource_base {
         $this->template = '/links/{link_id}/memberships';
         $this->variables[] = 'LtiLink.memberships.url';
         $this->formats[] = 'application/vnd.ims.lis.v2.membershipcontainer+json';
+        $this->formats[] = 'application/vnd.ims.lti-nrps.v2.membershipcontainer+json';
         $this->methods[] = 'GET';
 
     }
@@ -91,7 +92,7 @@ class linkmemberships extends resource_base {
             $response->set_code(403);
             return;
         }
-        if (!($course = $DB->get_record('course', array('id' => $lti->course), 'id', IGNORE_MISSING))) {
+        if (!($course = $DB->get_record('course', ['id' => $lti->course], 'id,shortname,fullname', IGNORE_MISSING))) {
             $response->set_code(404);
             return;
         }
@@ -109,7 +110,6 @@ class linkmemberships extends resource_base {
         $json = $this->get_service()->get_members_json($this, $context, $course, $role,
                                                        $limitfrom, $limitnum, $lti, $info, $response);
 
-        $response->set_content_type($this->formats[0]);
         $response->set_body($json);
     }
 
@@ -139,10 +139,12 @@ class linkmemberships extends resource_base {
     public function parse_value($value) {
 
         if (strpos($value, '$LtiLink.memberships.url') !== false) {
+            $resolved = '';
             if ($id = $this->get_launch_instance_id()) {
                 $this->params['link_id'] = $id;
+                $resolved = parent::get_endpoint();
             }
-            $value = str_replace('$LtiLink.memberships.url', parent::get_endpoint(), $value);
+            $value = str_replace('$LtiLink.memberships.url', $resolved, $value);
         }
         return $value;
 

@@ -325,10 +325,10 @@ class lineitem extends resource_base {
             require_once($CFG->libdir . '/gradelib.php');
 
             $this->params['context_id'] = $COURSE->id;
-            if ($tool = $this->get_service()->get_type()) {
+            // The services need a tool type, which some older activities do not have.
+            $tool = $this->get_service()->get_type();
+            if ($tool && ($id = $this->get_launch_instance_id())) {
                 $this->params['tool_code'] = $tool->id;
-            }
-            if ($id = $this->get_launch_instance_id()) {
                 $item = grade_get_grades($COURSE->id, 'mod', 'lti', $id);
                 if ($item && $item->items) {
                     $this->params['item_id'] = $item->items[0]->id;
