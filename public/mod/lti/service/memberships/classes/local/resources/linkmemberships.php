@@ -139,10 +139,8 @@ class linkmemberships extends resource_base {
     public function parse_value($value) {
 
         if (strpos($value, '$LtiLink.memberships.url') !== false) {
-            $id = optional_param('id', 0, PARAM_INT); // Course Module ID.
-            if (!empty($id)) {
-                $cm = get_coursemodule_from_id('lti', $id, 0, false, MUST_EXIST);
-                $this->params['link_id'] = $cm->instance;
+            if ($id = $this->get_launch_instance_id()) {
+                $this->params['link_id'] = $id;
             }
             $value = str_replace('$LtiLink.memberships.url', parent::get_endpoint(), $value);
         }
