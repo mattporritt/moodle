@@ -112,6 +112,12 @@ if ($launchcontainer == LTI_LAUNCH_CONTAINER_EMBED_NO_BLOCKS) {
 } else if ($launchcontainer == LTI_LAUNCH_CONTAINER_REPLACE_MOODLE_WINDOW) {
     if (!$forceview) {
         $url = new moodle_url('/mod/lti/launch.php', array('id' => $cm->id));
+        if ($action) {
+            $url->param('action', $action);
+        }
+        if ($foruserid) {
+            $url->param('user', $foruserid);
+        }
         redirect($url);
     }
 } else { // Handles LTI_LAUNCH_CONTAINER_DEFAULT, LTI_LAUNCH_CONTAINER_EMBED, LTI_LAUNCH_CONTAINER_WINDOW.
@@ -153,7 +159,7 @@ unset($SESSION->lti_initiatelogin_status);
 if (($launchcontainer == LTI_LAUNCH_CONTAINER_WINDOW)) {
     if (!$forceview) {
         echo "<script language=\"javascript\">//<![CDATA[\n";
-        echo "window.open('{$launchurl->out(true)}','lti-$cm->id');";
+        echo "window.open('{$launchurl->out(false)}','lti-$cm->id');";
         echo "//]]\n";
         echo "</script>\n";
         echo "<p>".get_string("basiclti_in_new_window", "lti")."</p>\n";

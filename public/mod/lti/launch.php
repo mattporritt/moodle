@@ -76,7 +76,7 @@ if ($typeid) {
         if ($config->lti_ltiversion === LTI_VERSION_1P3) {
             if (!isset($SESSION->lti_initiatelogin_status)) {
                 $msgtype = 'basic-lti-launch-request';
-                if ($action === 'gradeReport') {
+                if ($action === 'gradeReport' && $foruserid) {
                     $msgtype = 'LtiSubmissionReviewRequest';
                 }
                 // Do Completion and trigger events before launching the external tool and thus leaving Moodle.
