@@ -358,13 +358,16 @@ abstract class resource_base {
     }
 
     /**
-     * Get the id of the activity being launched, falling back to the request when the launch did not provide it.
+     * Get the id of the activity being launched.
+     *
+     * The request is read only when the caller did not say which activity, if any, is being launched.
      *
      * @return int|null Null when not launching an activity.
      */
     protected function get_launch_instance_id(): ?int {
-        if ($instanceid = $this->get_service()->get_launch_instance_id()) {
-            return $instanceid;
+        $instanceid = $this->get_service()->get_launch_instance_id();
+        if ($instanceid !== null) {
+            return $instanceid ?: null;
         }
 
         $cmid = optional_param('id', 0, PARAM_INT);
