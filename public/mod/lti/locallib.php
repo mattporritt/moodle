@@ -612,8 +612,14 @@ function lti_get_launch_data($instance, $nonce = '', $messagetype = 'basic-lti-l
             $serviceparameters = $service->get_launch_parameters('basic-lti-launch-request',
                     $course->id, $USER->id , $typeid, $instance->id);
             foreach ($serviceparameters as $paramkey => $paramvalue) {
-                $requestparams['custom_' . $paramkey] = lti_parse_custom_parameter($toolproxy, $tool, $requestparams, $paramvalue,
-                    $islti2);
+                $requestparams['custom_' . $paramkey] = lti_parse_custom_parameter(
+                    $toolproxy,
+                    $tool,
+                    $requestparams,
+                    $paramvalue,
+                    $islti2,
+                    $instance->id
+                );
             }
         }
     }
@@ -1002,24 +1008,25 @@ function lti_build_custom_parameters($toolproxy, $tool, $instance, $params, $cus
     // Instructor parameters are only taken into consideration if the administrator
     // has given permission.
     $custom = array();
+    $instanceid = $instance->id ?? null;
     if ($customstr) {
-        $custom = lti_split_custom_parameters($toolproxy, $tool, $params, $customstr, $islti2);
+        $custom = lti_split_custom_parameters($toolproxy, $tool, $params, $customstr, $islti2, $instanceid);
     }
     if ($instructorcustomstr) {
-        $custom = array_merge(lti_split_custom_parameters($toolproxy, $tool, $params,
-            $instructorcustomstr, $islti2), $custom);
+        $instructorcustom = lti_split_custom_parameters($toolproxy, $tool, $params, $instructorcustomstr, $islti2, $instanceid);
+        $custom = array_merge($instructorcustom, $custom);
     }
     if ($islti2) {
-        $custom = array_merge(lti_split_custom_parameters($toolproxy, $tool, $params,
-            $tool->parameter, true), $custom);
+        $toolcustom = lti_split_custom_parameters($toolproxy, $tool, $params, $tool->parameter, true, $instanceid);
+        $custom = array_merge($toolcustom, $custom);
         $settings = lti_get_tool_settings($tool->toolproxyid);
-        $custom = array_merge($custom, lti_get_custom_parameters($toolproxy, $tool, $params, $settings));
+        $custom = array_merge($custom, lti_get_custom_parameters($toolproxy, $tool, $params, $settings, $instanceid));
         if (!empty($instance->course)) {
             $settings = lti_get_tool_settings($tool->toolproxyid, $instance->course);
-            $custom = array_merge($custom, lti_get_custom_parameters($toolproxy, $tool, $params, $settings));
+            $custom = array_merge($custom, lti_get_custom_parameters($toolproxy, $tool, $params, $settings, $instanceid));
             if (!empty($instance->id)) {
                 $settings = lti_get_tool_settings($tool->toolproxyid, $instance->course, $instance->id);
-                $custom = array_merge($custom, lti_get_custom_parameters($toolproxy, $tool, $params, $settings));
+                $custom = array_merge($custom, lti_get_custom_parameters($toolproxy, $tool, $params, $settings, $instanceid));
             }
         }
     }
@@ -1976,14 +1983,15 @@ function lti_split_parameters($customstr) {
  * @param array     $params         LTI launch parameters
  * @param string    $customstr      String containing the parameters
  * @param boolean   $islti2         True if an LTI 2 tool is being launched
+ * @param int|null  $instanceid     The id of the activity being launched
  *
  * @return array of custom parameters
  */
-function lti_split_custom_parameters($toolproxy, $tool, $params, $customstr, $islti2 = false) {
+function lti_split_custom_parameters($toolproxy, $tool, $params, $customstr, $islti2 = false, $instanceid = null) {
     $splitted = lti_split_parameters($customstr);
     $retval = array();
     foreach ($splitted as $key => $val) {
-        $val = lti_parse_custom_parameter($toolproxy, $tool, $params, $val, $islti2);
+        $val = lti_parse_custom_parameter($toolproxy, $tool, $params, $val, $islti2, $instanceid);
         $key2 = lti_map_keyname($key);
         $retval['custom_'.$key2] = $val;
         if (($islti2 || ($tool->ltiversion === LTI_VERSION_1P3)) && ($key != $key2)) {
@@ -2000,14 +2008,15 @@ function lti_split_custom_parameters($toolproxy, $tool, $params, $customstr, $is
  * @param object    $tool           Tool instance object
  * @param array     $params         LTI launch parameters
  * @param array     $parameters     Array containing the parameters
+ * @param int|null  $instanceid     The id of the activity being launched
  *
  * @return array    Array of custom parameters
  */
-function lti_get_custom_parameters($toolproxy, $tool, $params, $parameters) {
+function lti_get_custom_parameters($toolproxy, $tool, $params, $parameters, $instanceid = null) {
     $retval = array();
     foreach ($parameters as $key => $val) {
         $key2 = lti_map_keyname($key);
-        $val = lti_parse_custom_parameter($toolproxy, $tool, $params, $val, true);
+        $val = lti_parse_custom_parameter($toolproxy, $tool, $params, $val, true, $instanceid);
         $retval['custom_'.$key2] = $val;
         if ($key != $key2) {
             $retval['custom_'.$key] = $val;
@@ -2024,10 +2033,11 @@ function lti_get_custom_parameters($toolproxy, $tool, $params, $parameters) {
  * @param array     $params         LTI launch parameters
  * @param string    $value          Custom parameter value
  * @param boolean   $islti2         True if an LTI 2 tool is being launched
+ * @param int|null  $instanceid     The id of the activity being launched
  *
  * @return string Parsed value of custom parameter
  */
-function lti_parse_custom_parameter($toolproxy, $tool, $params, $value, $islti2) {
+function lti_parse_custom_parameter($toolproxy, $tool, $params, $value, $islti2, $instanceid = null) {
     // This is required as {${$valarr[0]}->{$valarr[1]}}" may be using the USER or COURSE var.
     global $USER, $COURSE;
 
@@ -2060,6 +2070,7 @@ function lti_parse_custom_parameter($toolproxy, $tool, $params, $value, $islti2)
                     foreach ($services as $service) {
                         $service->set_tool_proxy($toolproxy);
                         $service->set_type($tool);
+                        $service->set_launch_instance_id($instanceid);
                         $value = $service->parse_value($val);
                         if ($val != $value) {
                             break;

@@ -358,6 +358,25 @@ abstract class resource_base {
     }
 
     /**
+     * Get the id of the activity being launched, falling back to the request when the launch did not provide it.
+     *
+     * @return int|null Null when not launching an activity.
+     */
+    protected function get_launch_instance_id(): ?int {
+        if ($instanceid = $this->get_service()->get_launch_instance_id()) {
+            return $instanceid;
+        }
+
+        $cmid = optional_param('id', 0, PARAM_INT);
+        if (!$cmid) {
+            $hint = json_decode(optional_param('lti_message_hint', '', PARAM_TEXT));
+            $cmid = $hint->cmid ?? 0;
+        }
+
+        return $cmid ? (int) get_coursemodule_from_id('lti', $cmid, 0, false, MUST_EXIST)->instance : null;
+    }
+
+    /**
      * Parse the template for variables.
      *
      * @return array

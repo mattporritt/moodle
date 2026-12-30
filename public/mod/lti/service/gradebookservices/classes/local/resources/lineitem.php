@@ -328,19 +328,7 @@ class lineitem extends resource_base {
             if ($tool = $this->get_service()->get_type()) {
                 $this->params['tool_code'] = $tool->id;
             }
-            $id = optional_param('id', 0, PARAM_INT); // Course Module ID.
-            if (empty($id)) {
-                $hint = optional_param('lti_message_hint', "", PARAM_TEXT);
-                if ($hint) {
-                    $hintdec = json_decode($hint);
-                    if (isset($hintdec->cmid)) {
-                        $id = $hintdec->cmid;
-                    }
-                }
-            }
-            if (!empty($id)) {
-                $cm = get_coursemodule_from_id('lti', $id, 0, false, MUST_EXIST);
-                $id = $cm->instance;
+            if ($id = $this->get_launch_instance_id()) {
                 $item = grade_get_grades($COURSE->id, 'mod', 'lti', $id);
                 if ($item && $item->items) {
                     $this->params['item_id'] = $item->items[0]->id;

@@ -64,6 +64,8 @@ abstract class service_base {
     private $type;
     /** @var array LTI type config array for the current service request. */
     private $typeconfig;
+    /** @var int|null The id of the activity being launched. */
+    private $launchinstanceid;
     /** @var array Instances of the resources associated with this service. */
     protected $resources;
 
@@ -160,6 +162,24 @@ abstract class service_base {
 
         return $this->type;
 
+    }
+
+    /**
+     * Get the id of the activity being launched.
+     *
+     * @return int|null Null when not known.
+     */
+    public function get_launch_instance_id(): ?int {
+        return $this->launchinstanceid;
+    }
+
+    /**
+     * Set the id of the activity being launched, for use in parse_value().
+     *
+     * @param int|null $instanceid The id of the lti record.
+     */
+    public function set_launch_instance_id(?int $instanceid): void {
+        $this->launchinstanceid = $instanceid;
     }
 
     /**
