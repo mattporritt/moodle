@@ -36,6 +36,7 @@ $contenttype = isset($_SERVER['CONTENT_TYPE']) ? explode(';', $_SERVER['CONTENT_
 
 $ok = ($_SERVER['REQUEST_METHOD'] === 'POST') && ($contenttype === 'application/x-www-form-urlencoded');
 $error = 'invalid_request';
+$errordescription = '';
 
 $clientassertion = optional_param('client_assertion', '', PARAM_TEXT);
 $clientassertiontype = optional_param('client_assertion_type', '', PARAM_TEXT);
@@ -71,7 +72,9 @@ if ($ok) {
             lti_verify_jwt_signature($tool->id, $claims['sub'], $clientassertion);
             $ok = true;
         } catch (Exception $e) {
-            $error = $e->getMessage();
+            // The error code is a fixed value, as the message may be translated.
+            $error = 'invalid_client';
+            $errordescription = $e->getMessage();
             $ok = false;
         }
     } else {
@@ -94,23 +97,20 @@ if ($ok) {
     $token = lti_new_access_token($tool->id, $scopes);
     $expiry = LTI_ACCESS_TOKEN_LIFE;
     $permittedscopes = implode(' ', $scopes);
-    $body = <<< EOD
-{
-  "access_token" : "{$token->token}",
-  "token_type" : "Bearer",
-  "expires_in" : {$expiry},
-  "scope" : "{$permittedscopes}"
-}
-EOD;
+    $data = [
+        'access_token' => $token->token,
+        'token_type' => 'Bearer',
+        'expires_in' => $expiry,
+        'scope' => $permittedscopes,
+    ];
 } else {
     $response->set_code(400);
-    $body = <<< EOD
-{
-  "error" : "{$error}"
-}
-EOD;
+    $data = ['error' => $error];
+    if ($errordescription !== '') {
+        $data['error_description'] = $errordescription;
+    }
 }
 
-$response->set_body($body);
+$response->set_body(json_encode($data, JSON_UNESCAPED_SLASHES));
 
 $response->send();
