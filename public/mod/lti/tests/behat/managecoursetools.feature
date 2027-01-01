@@ -288,3 +288,13 @@ Feature: Manage course tools
     And I should see "Show in activity chooser" in the "Teaching Tool 1" "table_row"
     And I should see "Don't show in activity chooser" in the "Teaching Tool 2" "table_row"
     And I should see "Show in activity chooser" in the "Course Tool 1" "table_row"
+
+  Scenario: A course tool cannot be edited from another course
+    Given the following "course" exists:
+      | fullname  | Course 2 |
+      | shortname | C2       |
+    And the following "mod_lti > course tools" exist:
+      | name          | baseurl                  | course |
+      | Course 2 tool | https://example.com/tool | C2     |
+    And I log in as "teacher1"
+    Then editing the "Course 2 tool" tool in course "C1" should fail with "You do not have permissions to edit this tool type."

@@ -74,7 +74,7 @@ if ($launchid) {
     $messagelaunch = LtiMessageLaunch::fromCache($launchid, $issdb, $sesscache, $cookie, $serviceconnector);
 }
 if (empty($messagelaunch)) {
-    throw new moodle_exception('Bad launch. Message launch data could not be found');
+    throw new moodle_exception('ltiadvlauncherror:launchdatanotfound', 'enrol_lti');
 }
 
 // Authenticate the platform user, which could be an instructor, an admin or a learner.
