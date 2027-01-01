@@ -117,6 +117,7 @@ $string['errordeeplinkingnotsupported'] = 'Deep linking is not turned on for thi
 $string['errorincorrectconsumerkey'] = 'Consumer key is incorrect.';
 $string['errorinvaliddata'] = 'Invalid data: {$a}';
 $string['errorinvalidresponseformat'] = 'Invalid Content-Item response format.';
+$string['errorresourcelinkactivitynotfound'] = 'The External tool activity for this link can\'t be found.';
 $string['errortooltypenotfound'] = 'LTI tool type not found.';
 $string['existing_window'] = 'Existing window';
 $string['external_tool_types'] = 'Preconfigured tools';

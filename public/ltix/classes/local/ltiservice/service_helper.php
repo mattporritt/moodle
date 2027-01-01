@@ -35,6 +35,25 @@ use core_ltix\oauth_helper;
  */
 class service_helper {
     /**
+     * Get the link id that tools know a resource link by.
+     *
+     * Tools hold the activity id, not the id of the resource link, so only the link of an lti activity has one.
+     *
+     * @param resource_link|null $resourcelink The resource link, or null for a launch that has none.
+     * @return int|null The lti activity id, or null if there is no link or it is not an lti activity link.
+     */
+    public static function get_tool_link_id(?resource_link $resourcelink): ?int {
+        if (
+            $resourcelink?->get('component') !== 'mod_lti'
+                || $resourcelink->get('itemtype') !== 'mod_lti:activityplacement'
+        ) {
+            return null;
+        }
+        $cm = get_coursemodule_from_id('lti', $resourcelink->get('itemid'), 0, false, IGNORE_MISSING);
+        return $cm ? (int) $cm->instance : null;
+    }
+
+    /**
      * Get contexts.
      */
     public static function get_contexts($json) {
