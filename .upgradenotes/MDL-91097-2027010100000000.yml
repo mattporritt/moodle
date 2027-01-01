@@ -1,0 +1,14 @@
+issueNumber: MDL-91097
+notes:
+  core_ltix:
+    - message: >
+        Added classes for LTI messages and tokens, request builders for resource
+        link launches in LTI 1.1, 1.3 and 2.0, role and payload converters, and
+        `tool_registration_repository`. Launches do not use them yet.
+      type: improved
+    - message: >
+        `oauth_helper::get_jwt_message_type_mapping()` now maps
+        `ContentItemSelection` to `LtiDeepLinkingResponse`. The entry was the
+        wrong way round. Code that looks up `LtiDeepLinkingResponse` as a key
+        needs updating.
+      type: changed
