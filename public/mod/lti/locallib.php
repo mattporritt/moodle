@@ -1368,7 +1368,7 @@ function lti_verify_jwt_signature($typeid, $consumerkey, $jwtparam) {
         throw new moodle_exception('errortooltypenotfound', 'mod_lti');
     }
     if (isset($tool->toolproxyid)) {
-        throw new moodle_exception('JWT security not supported with LTI 2');
+        throw new moodle_exception('errorjwtlti2', 'mod_lti');
     }
 
     $typeconfig = lti_get_type_config($typeid);
@@ -1382,19 +1382,19 @@ function lti_verify_jwt_signature($typeid, $consumerkey, $jwtparam) {
     if (empty($typeconfig['keytype']) || $typeconfig['keytype'] === LTI_RSA_KEY) {
         $publickey = $typeconfig['publickey'] ?? '';
         if (empty($publickey)) {
-            throw new moodle_exception('No public key configured');
+            throw new moodle_exception('errorkeynotconfigured', 'mod_lti');
         }
         // Attemps to verify jwt with RSA key.
         JWT::decode($jwtparam, new Key($publickey, 'RS256'));
     } else if ($typeconfig['keytype'] === LTI_JWK_KEYSET) {
         $keyseturl = $typeconfig['publickeyset'] ?? '';
         if (empty($keyseturl)) {
-            throw new moodle_exception('No public keyset configured');
+            throw new moodle_exception('errorkeysetnotconfigured', 'mod_lti');
         }
         // Attempts to verify jwt with jwk keyset.
         lti_verify_with_keyset($jwtparam, $keyseturl, $tool->clientid);
     } else {
-        throw new moodle_exception('Invalid public key type');
+        throw new moodle_exception('errorinvalidpublickeytype', 'mod_lti');
     }
 
     return $tool;
@@ -4579,7 +4579,7 @@ function lti_new_access_token($typeid, $scopes) {
         $numtries ++;
         $generatedtoken = md5(uniqid(rand(), 1));
         if ($numtries > 5) {
-            throw new moodle_exception('Failed to generate LTI access token');
+            throw new moodle_exception('erroraccesstokengeneration', 'mod_lti');
         }
     } while ($DB->record_exists('lti_access_tokens', array('token' => $generatedtoken)));
     $newtoken = new stdClass();

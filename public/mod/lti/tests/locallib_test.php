@@ -1282,7 +1282,7 @@ MwIDAQAB
 
         $typeid = lti_add_type($type, $data);
 
-        $this->expectExceptionMessage('JWT security not supported with LTI 2');
+        $this->expectExceptionMessage(get_string('errorjwtlti2', 'mod_lti'));
         lti_verify_jwt_signature($typeid, '', '');
     }
 
@@ -1328,8 +1328,43 @@ MwIDAQAB
         $config->lti_keytype = LTI_RSA_KEY;
         $typeid = lti_add_type($type, $config);
 
-        $this->expectExceptionMessage('No public key configured');
+        $this->expectExceptionMessage(get_string('errorkeynotconfigured', 'mod_lti'));
         lti_verify_jwt_signature($typeid, 'consumerkey', '');
+    }
+
+    /**
+     * Test lti_verify_jwt_signature() when the key configuration is incomplete or unknown.
+     *
+     * @param string $keytype The configured key type.
+     * @param string $errorcode The expected error string identifier.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('lti_verify_jwt_signature_bad_key_config_provider')]
+    public function test_lti_verify_jwt_signature_bad_key_config(string $keytype, string $errorcode): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $type = (object) [
+            'state' => LTI_TOOL_STATE_CONFIGURED,
+            'name' => 'Test tool',
+            'clientid' => 'consumerkey',
+            'baseurl' => $this->getExternalTestFileUrl('/test.html'),
+        ];
+        $typeid = lti_add_type($type, (object) ['lti_keytype' => $keytype]);
+
+        $this->expectExceptionMessage(get_string($errorcode, 'mod_lti'));
+        lti_verify_jwt_signature($typeid, 'consumerkey', '');
+    }
+
+    /**
+     * Provider for test_lti_verify_jwt_signature_bad_key_config().
+     *
+     * @return array
+     */
+    public static function lti_verify_jwt_signature_bad_key_config_provider(): array {
+        return [
+            'No keyset URL' => ['JWK_KEYSET', 'errorkeysetnotconfigured'],
+            'Unknown key type' => ['NOT_A_KEY_TYPE', 'errorinvalidpublickeytype'],
+        ];
     }
 
     /**

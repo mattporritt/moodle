@@ -37,7 +37,7 @@ require_capability('mod/lti:addcoursetool', context_course::instance($courseid))
 if (!empty($typeid)) {
     $type = lti_get_type_type_config($typeid);
     if ($type->course != $courseid || $type->course == get_site()->id) {
-        throw new moodle_exception('You do not have permissions to edit this tool type.');
+        throw new moodle_exception('errorcannotedittooltype', 'mod_lti');
     }
 } else {
     $type = (object) ['lti_clientid' => null];

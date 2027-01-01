@@ -252,7 +252,8 @@ final class types_helper_test extends mod_lti_testcase {
 
         // Restricted category no allowed.
         $this->expectException('moodle_exception');
-        $this->expectExceptionMessage('You are not allowed to change this setting for this tool.');
+        // Anchored, so that a missing string ("error/...") does not match.
+        $this->expectExceptionMessageMatches('/^' . preg_quote(get_string('errorcannotchangetoolsetting', 'mod_lti'), '/') . '/');
         types_helper::override_type_showinactivitychooser($tool4id, $course->id, $context, false);
 
         // Restricted category allowed.

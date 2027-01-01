@@ -857,7 +857,7 @@ class mod_lti_external extends external_api {
             if (in_array($state, array(1, 2, 3))) {
                 $type->state = $state;
             } else {
-                throw new moodle_exception("Invalid state: $state - must be 1, 2, or 3");
+                throw new moodle_exception('errorinvalidtoolstate', 'mod_lti', '', $state);
             }
         }
 
