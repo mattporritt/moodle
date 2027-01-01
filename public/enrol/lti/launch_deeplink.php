@@ -68,7 +68,7 @@ if ($launchid) {
     $messagelaunch = LtiMessageLaunch::fromCache($launchid, $issdb, $sesscache, $cookie, $serviceconnector);
 }
 if (empty($messagelaunch)) {
-    throw new moodle_exception('Bad launch. Deep linking launch data could not be found');
+    throw new moodle_exception('ltiadvlauncherror:deeplinkdatanotfound', 'enrol_lti');
 }
 
 // Authenticate the instructor.

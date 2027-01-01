@@ -42,7 +42,22 @@ namespace mod_lti\local\ltiopenid;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\mod_lti\local\ltiopenid\jwks_helper::class)]
-final class jwks_helper_test extends \basic_testcase {
+final class jwks_helper_test extends \advanced_testcase {
+    /**
+     * Test get_jwks() refuses a private key which is not an RSA key.
+     */
+    public function test_get_jwks_with_non_rsa_key(): void {
+        $this->resetAfterTest();
+
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        openssl_pkey_export($key, $privatekey);
+        set_config('privatekey', $privatekey, 'mod_lti');
+        set_config('kid', 'testkid', 'mod_lti');
+
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('errorinvalidopensslkeys', 'mod_lti'));
+        jwks_helper::get_jwks();
+    }
 
     /**
      * Test the fix_jwks_alg method with a range of inputs.
