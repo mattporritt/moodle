@@ -1,0 +1,11 @@
+issueNumber: MDL-91098
+notes:
+  core_ltix:
+    - message: >-
+        A new variable substitution pipeline replaces variables such as
+        `$User.id` in custom parameters, without depending on a `mod_lti`
+        activity. Get a substitutor from
+        `\core_ltix\local\lticore\message\substitution\factory\variable_substitutor_factory`.
+        Service plugins resolve their own variables through `parse_val()`.
+        Launches do not use it yet.
+      type: improved
