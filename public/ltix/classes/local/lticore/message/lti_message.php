@@ -62,7 +62,8 @@ final class lti_message {
      * @return string the string of HTML + JS.
      */
     public function to_html_form(): string {
-        $html = "<form action=\"" . htmlspecialchars($this->get_url(), ENT_COMPAT) . "\" name=\"ltiMessagePostForm\" id=\"ltiMessagePostForm\" method=\"post\" " .
+        $action = htmlspecialchars($this->get_url(), ENT_COMPAT);
+        $html = "<form action=\"{$action}\" name=\"ltiMessagePostForm\" id=\"ltiMessagePostForm\" method=\"post\" " .
             "encType=\"application/x-www-form-urlencoded\">\n";
 
         foreach ($this->get_parameters() as $key => $value) {

@@ -80,12 +80,18 @@ final class lti_1px_payload_converter {
         $payload = [];
         foreach ($claimspayload as $claim => $props) {
             if (array_key_exists($claim, $reversemap)) {
+                // Claims are supplied by tools. Skip any which do not have the shape the mapping expects.
+                $isgroup = is_array($reversemap[$claim]);
+                if ($isgroup && !is_array($props)) {
+                    continue;
+                }
+
                 if (!is_array($props)) {
                     $payload[$reversemap[$claim]] = $props;
                     continue;
                 }
 
-                if (empty($props) || array_is_list($props)) {
+                if (!$isgroup && (empty($props) || array_is_list($props))) {
                     // This first conditional handles the content items case and was ported from oauth_helper::convert_from_jwt().
                     // It makes the assumption that an array of arrays IS the content items claim and sets $value = $props
                     // (the array of arrays), assuming that it's going to end up in $payload['content_items'] and be fixed in a
@@ -101,7 +107,14 @@ final class lti_1px_payload_converter {
                     continue;
                 }
 
+                if (!$isgroup) {
+                    continue;
+                }
+
                 foreach ($props as $name => $prop) {
+                    if (!isset($reversemap[$claim][$name])) {
+                        continue;
+                    }
                     if (is_array($prop)) {
                         $prop = implode(',', $prop);
                     } else if (is_bool($prop)) {
@@ -111,11 +124,11 @@ final class lti_1px_payload_converter {
                 }
             } else {
                 // Special handling for custom and extension claims, which aren't mapped in JWT mapping.
-                if ($claim === $claimprefix . '/claim/custom') {
+                if ($claim === $claimprefix . '/claim/custom' && is_array($props)) {
                     foreach ($props as $name => $prop) {
                         $payload['custom_' . $name] = $prop;
                     }
-                } else if ($claim === $claimprefix . '/claim/ext') {
+                } else if ($claim === $claimprefix . '/claim/ext' && is_array($props)) {
                     foreach ($props as $name => $prop) {
                         $payload['ext_' . $name] = $prop;
                     }
@@ -328,14 +341,26 @@ final class lti_1px_payload_converter {
     private function convert_to_lis_v1_vocab(array $claimspayload): array {
         $claimprefix = constants::LTI_JWT_CLAIM_PREFIX;
 
+        // Claims are supplied by tools, so only lists of strings can be converted. Anything else is dropped.
+        $strings = fn($values) => array_values(array_filter($values, 'is_string'));
+
         if (isset($claimspayload[$claimprefix . '/claim/context']['type'])) {
-            $claimspayload[$claimprefix . '/claim/context']['type']
-                = $this->lisvocabconverter->to_v1_context_types($claimspayload[$claimprefix . '/claim/context']['type']);
+            $types = $claimspayload[$claimprefix . '/claim/context']['type'];
+            if (is_array($types) && array_is_list($types)) {
+                $claimspayload[$claimprefix . '/claim/context']['type']
+                    = $this->lisvocabconverter->to_v1_context_types($strings($types));
+            } else {
+                unset($claimspayload[$claimprefix . '/claim/context']['type']);
+            }
         }
 
         if (isset($claimspayload[$claimprefix . '/claim/roles'])) {
-            $claimspayload[$claimprefix . '/claim/roles'] =
-                $this->lisvocabconverter->to_v1_roles($claimspayload[$claimprefix . '/claim/roles']);
+            $roles = $claimspayload[$claimprefix . '/claim/roles'];
+            if (is_array($roles) && array_is_list($roles)) {
+                $claimspayload[$claimprefix . '/claim/roles'] = $this->lisvocabconverter->to_v1_roles($strings($roles));
+            } else {
+                unset($claimspayload[$claimprefix . '/claim/roles']);
+            }
         }
 
         return $claimspayload;

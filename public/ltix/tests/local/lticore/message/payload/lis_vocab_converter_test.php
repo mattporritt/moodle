@@ -168,7 +168,7 @@ final class lis_vocab_converter_test extends \basic_testcase {
                     'http://purl.imsglobal.org/vocab/lis/v2/membership#Mentor' => 'urn:lti:role:ims/lis/Mentor',
                     'http://purl.imsglobal.org/vocab/lis/v2/membership#Manager' => 'urn:lti:role:ims/lis/Manager',
                     'http://purl.imsglobal.org/vocab/lis/v2/membership#Member' => 'urn:lti:role:ims/lis/Member',
-                    'http://purl.imsglobal.org/vocab/lis/v2/membership#Officer' => null,
+                    'http://purl.imsglobal.org/vocab/lis/v2/membership#Officer' => 'http://purl.imsglobal.org/vocab/lis/v2/membership#Officer',
                     // Context sub-roles.
                     'http://purl.imsglobal.org/vocab/lis/v2/membership/Administrator#Administrator' => 'urn:lti:role:ims/lis/Administrator/Administrator',
                     'http://purl.imsglobal.org/vocab/lis/v2/membership/Administrator#Developer' => 'urn:lti:role:ims/lis/Administrator/Developer',
@@ -205,7 +205,7 @@ final class lis_vocab_converter_test extends \basic_testcase {
                     'http://purl.imsglobal.org/vocab/lis/v2/membership/Manager#AreaManager' => 'urn:lti:role:ims/lis/Manager/AreaManager',
                     'http://purl.imsglobal.org/vocab/lis/v2/membership/Manager#CourseCoordinator' => 'urn:lti:role:ims/lis/Manager/CourseCoordinator',
                     'http://purl.imsglobal.org/vocab/lis/v2/membership/Manager#ExternalObserver' => 'urn:lti:role:ims/lis/Manager/ExternalObserver',
-                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Manager#Manager' => null,
+                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Manager#Manager' => 'http://purl.imsglobal.org/vocab/lis/v2/membership/Manager#Manager',
                     'http://purl.imsglobal.org/vocab/lis/v2/membership/Manager#Observer' => 'urn:lti:role:ims/lis/Manager/Observer',
                     'http://purl.imsglobal.org/vocab/lis/v2/membership/Member#Member' => 'urn:lti:role:ims/lis/Member/Member',
                     'http://purl.imsglobal.org/vocab/lis/v2/membership/Mentor#Advisor' => 'urn:lti:role:ims/lis/Mentor/Advisor',
@@ -220,11 +220,11 @@ final class lis_vocab_converter_test extends \basic_testcase {
                     'http://purl.imsglobal.org/vocab/lis/v2/membership/Mentor#Mentor' => 'urn:lti:role:ims/lis/Mentor/Mentor',
                     'http://purl.imsglobal.org/vocab/lis/v2/membership/Mentor#Reviewer' => 'urn:lti:role:ims/lis/Mentor/Reviewer',
                     'http://purl.imsglobal.org/vocab/lis/v2/membership/Mentor#Tutor' => 'urn:lti:role:ims/lis/Mentor/Tutor',
-                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Chair' => null,
-                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Communications' => null,
-                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Secretary' => null,
-                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Treasurer' => null,
-                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Vice-Chair' => null,
+                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Chair' => 'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Chair',
+                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Communications' => 'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Communications',
+                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Secretary' => 'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Secretary',
+                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Treasurer' => 'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Treasurer',
+                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Vice-Chair' => 'http://purl.imsglobal.org/vocab/lis/v2/membership/Officer#Vice-Chair',
                 ],
             ],
             'LIS v1 simple names/context role handles' => [
@@ -285,14 +285,13 @@ final class lis_vocab_converter_test extends \basic_testcase {
                     'TeachingAssistant/Grader' => 'urn:lti:role:ims/lis/TeachingAssistant/Grader',
                 ],
             ],
-            'Invalid role strings examples' => [
+            'Unknown roles are returned unchanged' => [
                 'inputexpectedmap' => [
-                    'invalid' => null,
-                    null => null,
-                    'TeachingAssistant/INVALID' => null,
-                    'urn:lti:role:ims/lis/INVALID' => null,
-                    'Learner#Learner' => null,
-                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Learner#INVALID' => null,
+                    'invalid' => 'invalid',
+                    'TeachingAssistant/INVALID' => 'TeachingAssistant/INVALID',
+                    'urn:lti:role:ims/lis/INVALID' => 'urn:lti:role:ims/lis/INVALID',
+                    'Learner#Learner' => 'Learner#Learner',
+                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Learner#INVALID' => 'http://purl.imsglobal.org/vocab/lis/v2/membership/Learner#INVALID',
                 ],
             ],
         ];
@@ -564,14 +563,13 @@ final class lis_vocab_converter_test extends \basic_testcase {
                     'TeachingAssistant/Grader' => 'http://purl.imsglobal.org/vocab/lis/v2/membership/Instructor#Grader',
                 ],
             ],
-            'A list of invalid role strings and other unmappable types' => [
+            'Unknown roles are returned unchanged' => [
                 'inputexpectedmap' => [
-                    'invalid' => null,
-                    null => null,
-                    'urn:lti:role:ims/lis/INVALID' => null,
-                    'Learner#Learner' => null,
-                    'http://purl.imsglobal.org/vocab/lis/v2/membership#INVALID' => null,
-                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Learner#INVALID' => null,
+                    'invalid' => 'invalid',
+                    'urn:lti:role:ims/lis/INVALID' => 'urn:lti:role:ims/lis/INVALID',
+                    'Learner#Learner' => 'Learner#Learner',
+                    'http://purl.imsglobal.org/vocab/lis/v2/membership#INVALID' => 'http://purl.imsglobal.org/vocab/lis/v2/membership#INVALID',
+                    'http://purl.imsglobal.org/vocab/lis/v2/membership/Learner#INVALID' => 'http://purl.imsglobal.org/vocab/lis/v2/membership/Learner#INVALID',
                 ],
             ],
             'Test using the deprecated v2 role prefixes' => [
@@ -736,5 +734,28 @@ final class lis_vocab_converter_test extends \basic_testcase {
                 ],
             ],
         ];
+    }
+
+    /**
+     * The legacy v2 system and institution roles used by LTI 2p0 are accepted as input.
+     */
+    public function test_legacy_v2_roles_as_input(): void {
+        $converter = new lis_vocab_converter();
+        $legacy = 'http://purl.imsglobal.org/vocab/lis/v2/person#';
+        $roles = [$legacy . 'Student', $legacy . 'SysAdmin', $legacy . 'Administrator', $legacy . 'Unknown'];
+
+        $this->assertSame([
+            'urn:lti:instrole:ims/lis/Student',
+            'urn:lti:sysrole:ims/lis/SysAdmin',
+            'urn:lti:instrole:ims/lis/Administrator',
+            $legacy . 'Unknown',
+        ], $converter->to_v1_roles($roles));
+        $this->assertSame([
+            'http://purl.imsglobal.org/vocab/lis/v2/institution/person#Student',
+            'http://purl.imsglobal.org/vocab/lis/v2/system/person#SysAdmin',
+            'http://purl.imsglobal.org/vocab/lis/v2/institution/person#Administrator',
+            $legacy . 'Unknown',
+        ], $converter->to_v2_roles($roles));
+        $this->assertSame($roles, $converter->to_v2_roles($roles, true));
     }
 }

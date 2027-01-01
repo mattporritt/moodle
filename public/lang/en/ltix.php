@@ -118,7 +118,6 @@ $string['errorincorrectconsumerkey'] = 'Consumer key is incorrect.';
 $string['errorinvaliddata'] = 'Invalid data: {$a}';
 $string['errorinvalidresponseformat'] = 'Invalid Content-Item response format.';
 $string['errorresourcelinkactivitynotfound'] = 'The External tool activity for this link can\'t be found.';
-$string['errorresourcelinkidcapability'] = 'The tool needs the ResourceLink.id capability to launch this link.';
 $string['errortoolproxymissing'] = 'This LTI 2.0 tool has no tool registration.';
 $string['errortooltypenotfound'] = 'LTI tool type not found.';
 $string['existing_window'] = 'Existing window';

@@ -63,7 +63,7 @@ final class v1p1_resource_link_launch_request_builder_test extends \advanced_tes
         return new resource_link(0, (object) array_merge([
             'id' => 24,
             'typeid' => 123,
-            'contextid' => 456,
+            'contextid' => SYSCONTEXTID,
             'url' => 'https://tool.example.com/lti/resource/1',
             'title' => 'Resource 1',
             'text' => 'A plain text description of resource 1',
@@ -345,5 +345,48 @@ final class v1p1_resource_link_launch_request_builder_test extends \advanced_tes
             ->build_message(self::make_toolconfig(), $resourcelink);
 
         return $message->get_parameters()['resource_link_id'];
+    }
+
+    /**
+     * Parameters in the query string of the launch URL are signed, but not posted again.
+     */
+    public function test_launch_url_with_query_string(): void {
+        $toolconfig = self::make_toolconfig();
+        $url = 'https://tool.example.com/launch?a=1&b=two%20words';
+        $message = (new v1p1_resource_link_launch_request_builder())
+            ->build_message($toolconfig, self::make_resource_link(['url' => $url]));
+
+        $this->assertSame($url, $message->get_url());
+        $this->assertArrayNotHasKey('a', $message->get_parameters());
+        $this->assertArrayNotHasKey('b', $message->get_parameters());
+
+        // Verify as a tool does, with the query string parameters read from the URL and the rest from the body.
+        $store = new TrivialOAuthDataStore();
+        $store->add_consumer($toolconfig->config->resourcekey, $toolconfig->config->password);
+        $server = new OAuthServer($store);
+        $server->add_signature_method(new OAuthSignatureMethod_HMAC_SHA1());
+        $request = new OAuthRequest('POST', $url, $message->get_parameters() + ['a' => '1', 'b' => 'two words']);
+        $this->assertIsArray($server->verify_request($request));
+    }
+
+    /**
+     * The description is formatted in the context of the link, so filters turned on there apply.
+     */
+    public function test_description_formatted_in_link_context(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $context = \context_course::instance($course->id);
+        filter_set_global_state('multilang', TEXTFILTER_OFF);
+        filter_set_local_state('multilang', $context->id, TEXTFILTER_ON);
+
+        $resourcelink = self::make_resource_link([
+            'contextid' => $context->id,
+            'text' => '<span lang="en" class="multilang">Hello</span><span lang="fr" class="multilang">Bonjour</span>',
+            'textformat' => FORMAT_HTML,
+        ]);
+        $message = (new v1p1_resource_link_launch_request_builder())
+            ->build_message(self::make_toolconfig(), $resourcelink);
+
+        $this->assertSame('Hello', $message->get_parameters()['resource_link_description']);
     }
 }

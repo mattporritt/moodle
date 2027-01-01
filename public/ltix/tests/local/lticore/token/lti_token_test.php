@@ -424,4 +424,34 @@ final class lti_token_test extends \basic_testcase {
         $this->expectException(\Exception::class);
         lti_token::from_jwt_with_keyset('not.a.jwt', $jwks);
     }
+
+    /**
+     * Test that from_jwt_with_keyset() accepts a key set whose keys have no 'alg', which is optional.
+     */
+    public function test_from_jwt_with_keyset_without_alg(): void {
+        ['privatekey' => $privatekey, 'jwks' => $jwks] = self::generate_rsa_key_pair('kid-1');
+        ['jwks' => $otherjwks] = self::generate_rsa_key_pair('kid-2');
+        $keyset = ['keys' => array_merge($jwks['keys'], $otherjwks['keys'])];
+        foreach ($keyset['keys'] as $index => $key) {
+            unset($keyset['keys'][$index]['alg']);
+        }
+        $jwt = (new lti_token(['sub' => 'user-1']))->to_jwt($privatekey, kid: 'kid-1');
+
+        $this->assertSame('user-1', lti_token::from_jwt_with_keyset($jwt, $keyset)->get_claim('sub'));
+    }
+
+    /**
+     * Test that boolean and float claims keep their type.
+     */
+    public function test_boolean_and_float_claims(): void {
+        ['privatekey' => $privatekey, 'jwks' => $jwks] = self::generate_rsa_key_pair('kid-1');
+        $token = (new lti_token([]))->add_claim('flag', false)->add_claim('score', 2.5);
+
+        $this->assertFalse($token->get_claim('flag'));
+        $this->assertSame(2.5, $token->get_claim('score'));
+
+        $decoded = lti_token::from_jwt_with_keyset($token->to_jwt($privatekey, kid: 'kid-1'), $jwks);
+        $this->assertFalse($decoded->get_claim('flag'));
+        $this->assertSame(2.5, $decoded->get_claim('score'));
+    }
 }

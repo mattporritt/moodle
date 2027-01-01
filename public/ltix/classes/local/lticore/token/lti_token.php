@@ -16,6 +16,7 @@
 
 namespace core_ltix\local\lticore\token;
 
+use core_ltix\local\ltiopenid\jwks_helper;
 use Firebase\JWT\JWT;
 use Firebase\JWT\JWK;
 
@@ -50,6 +51,10 @@ final class lti_token {
      */
     public static function from_jwt_with_keyset(string $jwt, array $keyset): self {
         // Validate + decode the JWT into its component claims.
+        // The 'alg' of a key is optional, but the library needs it. Take it from the JWT header for the key used,
+        // and drop any other key without it.
+        $keyset = jwks_helper::fix_jwks_alg($keyset, $jwt);
+        $keyset['keys'] = array_filter($keyset['keys'], fn($key) => isset($key['alg']));
         $claims = JWT::decode($jwt, JWK::parseKeySet($keyset));
         $claims = json_decode(json_encode($claims), true); // Convert to array.
 
@@ -62,11 +67,11 @@ final class lti_token {
      * Returns the same instance to allow method chaining.
      *
      * @param string $name the claim name. Must be a non-empty string.
-     * @param string|int|object|array $value the claim value.
+     * @param string|int|float|bool|object|array $value the claim value.
      * @return self this instance.
      * @throws \coding_exception if the claim name is empty.
      */
-    public function add_claim(string $name, string|int|object|array $value): self {
+    public function add_claim(string $name, string|int|float|bool|object|array $value): self {
         if ($name === '') {
             throw new \coding_exception('Claim name must not be empty.');
         }
@@ -78,9 +83,9 @@ final class lti_token {
      * Return the value of a claim by name, or null if it is not present.
      *
      * @param string $name the claim name.
-     * @return string|int|object|array|null the claim value, or null if not set.
+     * @return string|int|float|bool|object|array|null the claim value, or null if not set.
      */
-    public function get_claim(string $name): string|int|object|array|null {
+    public function get_claim(string $name): string|int|float|bool|object|array|null {
         return $this->claims[$name] ?? null;
     }
 

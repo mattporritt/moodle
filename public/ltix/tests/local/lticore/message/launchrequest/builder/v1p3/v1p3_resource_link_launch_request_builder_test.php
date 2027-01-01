@@ -64,7 +64,7 @@ final class v1p3_resource_link_launch_request_builder_test extends \advanced_tes
         return new resource_link(0, (object) array_merge([
             'id' => 24,
             'typeid' => 123,
-            'contextid' => 456,
+            'contextid' => SYSCONTEXTID,
             'url' => 'https://tool.example.com/lti/resource/1',
             'title' => 'Resource 1',
             'text' => 'A plain text description of resource 1',
@@ -419,5 +419,27 @@ final class v1p3_resource_link_launch_request_builder_test extends \advanced_tes
         $claims = self::decode_message_hint($message->get_parameters());
 
         return $claims[constants::LTI_JWT_CLAIM_PREFIX . '/claim/resource_link']['id'];
+    }
+
+    /**
+     * The description is formatted in the context of the link, so filters turned on there apply.
+     */
+    public function test_description_formatted_in_link_context(): void {
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $context = \context_course::instance($course->id);
+        filter_set_global_state('multilang', TEXTFILTER_OFF);
+        filter_set_local_state('multilang', $context->id, TEXTFILTER_ON);
+
+        $resourcelink = self::make_resource_link([
+            'contextid' => $context->id,
+            'text' => '<span lang="en" class="multilang">Hello</span><span lang="fr" class="multilang">Bonjour</span>',
+            'textformat' => FORMAT_HTML,
+        ]);
+        $message = (new v1p3_resource_link_launch_request_builder())
+            ->build_message(self::make_toolconfig(), $resourcelink, userid: 103001);
+
+        $claims = self::decode_message_hint($message->get_parameters());
+        $this->assertSame('Hello', $claims[constants::LTI_JWT_CLAIM_PREFIX . '/claim/resource_link']['description']);
     }
 }

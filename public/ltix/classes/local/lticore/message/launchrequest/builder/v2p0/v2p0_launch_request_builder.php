@@ -18,8 +18,8 @@ namespace core_ltix\local\lticore\message\launchrequest\builder\v2p0;
 
 use core_ltix\local\lticore\exception\lti_exception;
 use core_ltix\local\lticore\lti_version;
+use core_ltix\local\lticore\message\launchrequest\launch_signer;
 use core_ltix\local\lticore\message\lti_message;
-use core_ltix\oauth_helper;
 
 /**
  * Base class handling the creation of launch request messages for all LTI 2p0 messages.
@@ -40,6 +40,7 @@ abstract class v2p0_launch_request_builder {
      * @param string $userid the user id
      * @param array $roles any LTI roles the user should have
      * @param array $extraparams any optional parameters, which will vary depending on the message type being implemented.
+     * @param array $requiredparams params which are sent whatever capabilities the tool has enabled.
      * @return lti_message the built message.
      */
     final protected function build(
@@ -48,7 +49,8 @@ abstract class v2p0_launch_request_builder {
         string $launchurl,
         string $userid = '',
         array $roles = [],
-        array $extraparams = []
+        array $extraparams = [],
+        array $requiredparams = []
     ): lti_message {
         if (empty($toolconfig->toolproxy)) {
             throw new lti_exception('errortoolproxymissing', 'core_ltix');
@@ -63,16 +65,11 @@ abstract class v2p0_launch_request_builder {
 
         // Filter parameters depending on the tool's enabled LTI capabilities.
         $params = $this->enforce_tool_capabilities($toolconfig, $params);
+        $params = array_merge($params, $requiredparams);
 
         // Include oauth_callback before signing so it is covered by the signature (1.0A compliance).
         $params['oauth_callback'] = 'about:blank';
-        $params = oauth_helper::sign_parameters(
-            $params,
-            $launchurl,
-            'POST',
-            $toolconfig->toolproxy->guid,
-            $toolconfig->toolproxy->secret
-        );
+        $params = launch_signer::sign($params, $launchurl, $toolconfig->toolproxy->guid, $toolconfig->toolproxy->secret);
 
         return new lti_message($launchurl, $params);
     }

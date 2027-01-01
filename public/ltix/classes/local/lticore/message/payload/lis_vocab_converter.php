@@ -128,7 +128,7 @@ final class lis_vocab_converter {
 
         // The context roles and sub-roles below don't map to v2 using the exact same principal role name (TeachingAssistant
         // doesn't exist in v2). Sub-roles are mapped to replacement roles within the 'Instructor' principal role in v2, using the
-        // same sub-role name. The context role itself is mapped to the v2 sub-role Instructor#SecondaryTeacher.
+        // same sub-role name. The context role itself is mapped to the v2 sub-role Instructor#SecondaryInstructor.
         'urn:lti:role:ims/lis/TeachingAssistant' => 'http://purl.imsglobal.org/vocab/lis/v2/membership/Instructor#SecondaryInstructor',
         'urn:lti:role:ims/lis/TeachingAssistant/TeachingAssistant' => 'http://purl.imsglobal.org/vocab/lis/v2/membership/Instructor#TeachingAssistant',
         'urn:lti:role:ims/lis/TeachingAssistant/TeachingAssistantSection' => 'http://purl.imsglobal.org/vocab/lis/v2/membership/Instructor#TeachingAssistantSection',
@@ -160,7 +160,8 @@ final class lis_vocab_converter {
      *  Note:
      *  - Supports v1 FQ roles, v2 FQ roles, and v1 simple names/context role handles in the input array.
      *  - Does not remove duplicates from the output array. Output will match input in size.
-     *  - Returns null for any roles not mappable to v1 roles.
+     *  - Also supports the legacy v2 system and institution roles used by LTI 2p0.
+     *  - Returns any roles not mappable to v1 roles unchanged, as current launches do.
      *
      * @param array $roles the array of roles to convert.
      * @return array the array of converted roles.
@@ -176,13 +177,18 @@ final class lis_vocab_converter {
             array_flip(self::LIS_V1_TO_V2_ROLES_MAP),
             // Add context role handles => v1 roles.
             $this->get_context_role_handle_to_v1_role_map(),
+            // Add legacy v2 roles => v1 roles.
+            array_map(
+                fn($v2role) => array_search($v2role, self::LIS_V1_TO_V2_ROLES_MAP),
+                $this->get_legacy_v2_to_v2_role_map()
+            ),
             // Add v1 roles => v1 roles.
             array_combine(array_keys(self::LIS_V1_TO_V2_ROLES_MAP), array_keys(self::LIS_V1_TO_V2_ROLES_MAP))
         );
 
         // Get the v1 values from the map, preserving the order of the input array.
         return array_map(
-            fn($key) => $fullmap[$key] ?? null,
+            fn($key) => $fullmap[$key] ?? $key,
             $roles
         );
     }
@@ -193,7 +199,8 @@ final class lis_vocab_converter {
      * Note:
      * - Supports v1 FQ roles, v2 FQ roles, and v1 simple names/context role handles in the input array.
      * - Does not remove duplicates from the output array. Output will match input in size.
-     * - Returns null for any roles not mappable to v2 roles.
+     * - Also supports the legacy v2 system and institution roles used by LTI 2p0.
+     * - Returns any roles not mappable to v2 roles unchanged, as current launches do.
      *
      * @param array $roles the array of roles strings to convert.
      * @param bool $usedeprecatedv2roleprefixes whether to return the v2 roles using the deprecated system/institution role prefix.
@@ -210,13 +217,15 @@ final class lis_vocab_converter {
             self::LIS_V1_TO_V2_ROLES_MAP,
             // Add context role simple names => v2 roles.
             $this->get_context_role_handle_to_v2_role_map(),
+            // Add legacy v2 roles => v2 roles.
+            $this->get_legacy_v2_to_v2_role_map(),
             // Add v2 roles => v2 roles.
             array_combine($this->get_all_v2_roles(), $this->get_all_v2_roles())
         );
 
-        // Get the v2 values from the map, or null, preserving the order of the input array.
+        // Get the v2 values from the map, preserving the order of the input array.
         $v2roles = array_map(
-            fn($key) => $fullmap[$key] ?? null,
+            fn($key) => $fullmap[$key] ?? $key,
             $roles
         );
 
@@ -328,6 +337,26 @@ final class lis_vocab_converter {
             }
             return $role;
         }, $v2roles);
+    }
+
+    /**
+     * Returns an array mapping the legacy v2 system and institution roles to their v2 roles.
+     *
+     * The legacy prefix does not say which of the two a role is. Where a name is both, such as Administrator, the institution
+     * role is used, as it grants less.
+     *
+     * @return array the map.
+     */
+    private function get_legacy_v2_to_v2_role_map(): array {
+        $map = [];
+        // System roles are listed before institution roles, so the latter win.
+        foreach (self::LIS_V1_TO_V2_ROLES_MAP as $v2role) {
+            $legacyrole = $this->convert_to_deprecated_v2_role_prefixes([$v2role])[0];
+            if ($legacyrole !== $v2role) {
+                $map[$legacyrole] = $v2role;
+            }
+        }
+        return $map;
     }
 
     /**

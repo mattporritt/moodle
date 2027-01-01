@@ -1020,4 +1020,50 @@ final class lti_1px_payload_converter_test extends \basic_testcase {
 
         $this->assertEquals('my-custom-launch', $converted['lti_message_type']);
     }
+
+    /**
+     * Claims are supplied by tools, so any which do not have the expected shape are skipped.
+     *
+     * @param array $claims The claims, with names relative to the LTI claim prefix.
+     * @param array $expected The expected params.
+     */
+    #[DataProvider('unexpected_claims_provider')]
+    public function test_claims_to_params_skips_unexpected_claims(array $claims, array $expected): void {
+        $prefixed = [];
+        foreach ($claims as $name => $value) {
+            $prefixed['https://purl.imsglobal.org/spec/lti/claim/' . $name] = $value;
+        }
+
+        $converter = new lti_1px_payload_converter(new lis_vocab_converter());
+
+        $this->assertSame($expected, $converter->claims_to_params($prefixed));
+    }
+
+    /**
+     * Data provider for test_claims_to_params_skips_unexpected_claims().
+     *
+     * @return array
+     */
+    public static function unexpected_claims_provider(): array {
+        return [
+            'unknown member of a group' => [
+                ['context' => ['id' => '5', 'vendor_extra' => 'x']],
+                ['context_id' => '5'],
+            ],
+            'string where a group is expected' => [['context' => 'x'], []],
+            'list where a group is expected' => [['context' => ['x']], []],
+            'empty group' => [['context' => []], []],
+            'group where a single value is expected' => [['roles' => ['a' => 'b']], []],
+            'string where the roles are expected' => [['roles' => 'Learner'], []],
+            'role which is not a string' => [
+                ['roles' => [['x'], 'http://purl.imsglobal.org/vocab/lis/v2/membership#Learner']],
+                ['roles' => 'urn:lti:role:ims/lis/Learner'],
+            ],
+            'string where the context types are expected' => [
+                ['context' => ['id' => '5', 'type' => 'CourseSection']],
+                ['context_id' => '5'],
+            ],
+            'string where custom or extension claims are expected' => [['custom' => 'x', 'ext' => 'y'], []],
+        ];
+    }
 }

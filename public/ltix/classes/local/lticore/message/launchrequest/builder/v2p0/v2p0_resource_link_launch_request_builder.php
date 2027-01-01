@@ -16,7 +16,7 @@
 
 namespace core_ltix\local\lticore\message\launchrequest\builder\v2p0;
 
-use core_ltix\local\lticore\exception\lti_exception;
+use core_ltix\local\lticore\message\launchrequest\resource_link_description;
 use core_ltix\local\lticore\message\launchrequest\resource_link_id;
 use core_ltix\local\lticore\message\lti_message;
 use core_ltix\local\lticore\models\resource_link;
@@ -46,14 +46,6 @@ class v2p0_resource_link_launch_request_builder extends v2p0_launch_request_buil
         array $roles = [],
         array $extraparams = []
     ): lti_message {
-        // Tool capabilities control parameter inclusion, including the required resource_link_id (which is controlled by the
-        // capability 'ResourceLink.id'). Should the capability prevent it's inclusion, the launch message cannot be built.
-        $allparams = array_merge($extraparams, $this->create_required_request_params($resourcelink));
-        $filteredparams = $this->enforce_tool_capabilities($toolconfig, $allparams);
-        if (!isset($filteredparams['resource_link_id'])) {
-            throw new lti_exception('errorresourcelinkidcapability', 'core_ltix');
-        }
-
         return $this->build(
             toolconfig: $toolconfig,
             messagetype: 'basic-lti-launch-request',
@@ -61,7 +53,9 @@ class v2p0_resource_link_launch_request_builder extends v2p0_launch_request_buil
             userid: $userid,
             roles: $roles,
             // Required params take precedence over extra params.
-            extraparams: $allparams
+            extraparams: array_merge($extraparams, $this->create_required_request_params($resourcelink)),
+            // Sent even without the 'ResourceLink.id' capability, as current launches do.
+            requiredparams: ['resource_link_id' => resource_link_id::for_link($resourcelink)]
         );
     }
 
@@ -83,20 +77,11 @@ class v2p0_resource_link_launch_request_builder extends v2p0_launch_request_buil
      * @return array the array of claims.
      */
     protected function create_required_request_params(resource_link $resourcelink): array {
-        // Format the description and convert to plain text.
-        $description = $resourcelink->get('text');
-        if (!is_null($description)) {
-            $formatteddescription = format_text($description, $resourcelink->get('textformat'));
-            $textdescription = trim(html_to_text($formatteddescription, 0, false));
-            // This may look weird, but this is required for new lines
-            // so we generate the same OAuth signature as the tool provider.
-            $textdescription = str_replace("\n", "\r\n", $textdescription);
-        }
+        $description = resource_link_description::for_link($resourcelink);
 
         return [
-            'resource_link_id' => resource_link_id::for_link($resourcelink),
             'resource_link_title' => $resourcelink->get('title'),
-            ...(isset($textdescription) ? ['resource_link_description' => $textdescription] : []),
+            ...($description !== null ? ['resource_link_description' => $description] : []),
         ];
     }
 }

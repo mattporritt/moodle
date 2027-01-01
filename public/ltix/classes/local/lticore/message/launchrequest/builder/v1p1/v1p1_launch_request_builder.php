@@ -17,8 +17,8 @@
 namespace core_ltix\local\lticore\message\launchrequest\builder\v1p1;
 
 use core_ltix\local\lticore\lti_version;
+use core_ltix\local\lticore\message\launchrequest\launch_signer;
 use core_ltix\local\lticore\message\lti_message;
-use core_ltix\oauth_helper;
 
 /**
  * Base class handling the creation of launch request messages for all LTI 1p1 messages.
@@ -58,7 +58,7 @@ abstract class v1p1_launch_request_builder {
         if (!empty($consumerkey) && !empty($secret)) {
             // Include oauth_callback before signing so it is covered by the signature (1.0A compliance).
             $params['oauth_callback'] = 'about:blank';
-            $params = oauth_helper::sign_parameters($params, $launchurl, 'POST', $consumerkey, $secret);
+            $params = launch_signer::sign($params, $launchurl, $consumerkey, $secret);
         }
 
         return new lti_message($launchurl, $params);
