@@ -142,7 +142,8 @@ final class toggle_showinactivitychooser_test extends \mod_lti_testcase {
         ]);
         $tool = $DB->get_record('lti_types', ['name' => 'site tool preconfigured and activity chooser, restricted to category 2']);
         $this->expectException('moodle_exception');
-        $this->expectExceptionMessage('You are not allowed to change this setting for this tool.');
+        // Anchored, so that a missing string ("error/...") does not match.
+        $this->expectExceptionMessageMatches('/^' . preg_quote(get_string('errorcannotchangetoolsetting', 'mod_lti'), '/') . '/');
         toggle_showinactivitychooser::execute($tool->id, $course->id, true);
 
         $ltigenerator = $this->getDataGenerator()->get_plugin_generator('mod_lti');

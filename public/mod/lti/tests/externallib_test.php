@@ -538,6 +538,10 @@ final class externallib_test extends mod_lti_testcase {
         $this->assertEquals('New name', $type['name']);
         $this->assertEquals('New description', $type['description']);
         $this->assertEquals('Pending', $type['state']['text']);
+
+        // A state outside the valid range is refused.
+        $this->expectExceptionMessage(get_string('errorinvalidtoolstate', 'mod_lti', 4));
+        mod_lti_external::update_tool_type($type['id'], '', '', 4);
     }
 
     /**
