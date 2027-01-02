@@ -1,0 +1,11 @@
+issueNumber: MDL-91099
+notes:
+  core_ltix:
+    - message: >-
+        A new parameter pipeline builds the parameters of a resource link launch
+        for each LTI version. Get a builder from
+        `\core_ltix\local\lticore\message\payload\parameters\pipeline\factory\parameters_builder_factory`.
+        Service plugins add their parameters through `get_launch_params()`.
+        Launches do not use it yet, and the API is internal for now, so it may
+        change.
+      type: improved
