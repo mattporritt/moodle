@@ -32,13 +32,14 @@ use core_ltix\local\lticore\message\substitution\pipeline\variable_resolver;
 final readonly class calculated_user_variable_resolver implements variable_resolver {
     #[\Override]
     public function resolve(string $str, substitution_context $resolvecontext): ?string {
+        if ($str !== '$Moodle.Person.userGroupIds') {
+            return null;
+        }
+
         $launchcontext = $resolvecontext->require(launch_context::class);
         $user = $launchcontext->require(user_context::class)->user;
         $course = $launchcontext->require(course_context::class)->course;
 
-        return match ($str) {
-            '$Moodle.Person.userGroupIds' => implode(",", groups_get_user_groups($course->id, $user->id)[0]),
-            default => null
-        };
+        return implode(",", groups_get_user_groups($course->id, $user->id)[0]);
     }
 }

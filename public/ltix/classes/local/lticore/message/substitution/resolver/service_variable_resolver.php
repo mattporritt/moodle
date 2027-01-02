@@ -32,10 +32,10 @@ final readonly class service_variable_resolver implements variable_resolver {
     /**
      * Ctor.
      *
-     * @param plugin_substitution_service_interface $pluginsubservice a service handling substitution by ltixservice plugins.
+     * @param plugin_substitution_service_interface $pluginsubservice a service handling substitution by service plugins.
      */
     public function __construct(
-        /** @var plugin_substitution_service_interface A service handling substitution by ltixservice plugins. */
+        /** @var plugin_substitution_service_interface A service handling substitution by service plugins. */
         private plugin_substitution_service_interface $pluginsubservice,
     ) {
     }

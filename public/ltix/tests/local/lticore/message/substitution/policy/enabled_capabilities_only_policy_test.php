@@ -169,6 +169,48 @@ final class enabled_capabilities_only_policy_test extends \basic_testcase {
     }
 
     /**
+     * Data provider for variables declared in the tool's parameter field.
+     *
+     * @return array test cases.
+     */
+    public static function parameter_field_provider(): array {
+        return [
+            'Variable declared in parameter but not in enabled capabilities' => ['uid=$User.id', '$User.id', true],
+            'Variable on a later line with Windows line endings' => ["a=b\r\nuid= \$User.id ", '$User.id', true],
+            'Enabled capability still applies alongside parameter' => ['uid=$User.id', '$User.username', true],
+            'Value without $ does not enable the variable' => ['uid=User.id', '$User.id', false],
+            'Line without a name does not enable the variable' => ['=$User.id', '$User.id', false],
+            'Variable declared nowhere' => ['uid=$User.id', '$Context.id', false],
+        ];
+    }
+
+    /**
+     * Variables declared in the tool's parameter field are enabled too, as for current launches.
+     *
+     * @param string $parameter the tool's parameter field.
+     * @param string $variable the variable to test.
+     * @param bool $shouldsubstitute expected result.
+     */
+    #[DataProvider('parameter_field_provider')]
+    public function test_should_substitute_variables_declared_in_parameter(
+        string $parameter,
+        string $variable,
+        bool $shouldsubstitute,
+    ): void {
+        $toolconfig = $this->get_tool_config_stub('User.username');
+        $toolconfig->tool->parameter = $parameter;
+
+        $launchcontext = launch_context::instance(
+            new message_context(\core\di::get(message_type_factory::class)->from_string('basic-lti-launch-request')),
+            new tool_context($toolconfig)
+        );
+        $substitutioncontext = substitution_context::for_parameter_pipeline([], $launchcontext);
+
+        $policy = new enabled_capabilities_only_policy();
+        $this->assertSame($shouldsubstitute, $policy->should_substitute($variable, $substitutioncontext));
+    }
+
+    /**
      * Test processing without required tool context.
      *
      * @return void

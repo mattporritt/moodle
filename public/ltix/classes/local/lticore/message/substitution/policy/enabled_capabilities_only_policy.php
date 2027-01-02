@@ -33,8 +33,8 @@ class enabled_capabilities_only_policy implements substitution_policy {
     public function should_substitute(string $str, substitution_context $context): bool {
 
         $launchcontext = $context->require(launch_context::class);
-        $enabledcapabilities = $launchcontext->require(tool_context::class)->toolconfig->tool->enabledcapability ?? '';
-        $enabledcapabilities = explode("\n", $enabledcapabilities);
+        $tool = $launchcontext->require(tool_context::class)->toolconfig->tool;
+        $enabledcapabilities = \core_ltix\helper::get_enabled_capabilities($tool);
 
         return str_starts_with($str, '$') && in_array(substr($str, 1), $enabledcapabilities);
     }

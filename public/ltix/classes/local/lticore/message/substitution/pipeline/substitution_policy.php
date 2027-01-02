@@ -22,7 +22,7 @@ use core_ltix\local\lticore\message\context\collection\substitution_context;
  * Interface defining substitution policy behaviour.
  *
  * Policies control whether a variable is eligible for resolving, not the resolving process itself which
- * {@see core_ltix\local\lticore\message\substitution\resolver\variable_resolver} defines.
+ * {@see \core_ltix\local\lticore\message\substitution\pipeline\variable_resolver} defines.
  *
  * @internal
  * @package    core_ltix

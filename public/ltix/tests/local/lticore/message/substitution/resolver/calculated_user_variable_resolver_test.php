@@ -105,6 +105,20 @@ final class calculated_user_variable_resolver_test extends \advanced_testcase {
     }
 
     /**
+     * Variables the resolver doesn't handle need no user or course context.
+     */
+    public function test_unhandled_variable_needs_no_user_or_course_context(): void {
+        $resolver = new calculated_user_variable_resolver();
+        $launchcontext = launch_context::instance(
+            new message_context(\core\di::get(message_type_factory::class)->from_string('basic-lti-launch-request'))
+        );
+
+        $context = substitution_context::for_parameter_pipeline([], $launchcontext);
+
+        $this->assertNull($resolver->resolve('$Unknown.Variable', $context));
+    }
+
+    /**
      * Test that missing user context throws an exception.
      *
      * @return void

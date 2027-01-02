@@ -16,10 +16,8 @@
 
 namespace core_ltix\local\ltiservice;
 
-use core_component;
-
 /**
- * Simple injectable registry for ltixservice plugins, wrapping the core component registry.
+ * Simple injectable registry for service plugins, including those of the deprecated ltiservice type.
  *
  * @package    core_ltix
  * @copyright  2026 Jake Dallimore <jrhdallimore@gmail.com>
@@ -27,14 +25,11 @@ use core_component;
  */
 final class service_plugin_registry {
     /**
-     * Gets all ltixservice plugin instances.
+     * Gets all service plugin instances.
      *
      * @return service_base[]
      */
     public function get_all(): array {
-        return array_map(function ($name) {
-            $classname = "\\ltixservice_{$name}\\local\\service\\{$name}";
-            return new $classname();
-        }, array_keys(core_component::get_plugin_list('ltixservice')));
+        return \core_ltix\helper::get_services();
     }
 }

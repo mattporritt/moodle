@@ -26,9 +26,9 @@ namespace core_ltix\local\lticore\message\substitution;
  * Mapping a variable, e.g. Context.title in the above, to a key in sourcedata.
  *
  * Sourcedata is of the form:
- * ['context_title' = 'An example context']
+ * ['context_title' => 'An example context']
  *
- * Thus, if resolve() were called with $str='Context.id', the resolved value would be 'An example context'.
+ * Thus, if resolve() were called with $str='Context.title', the resolved value would be 'An example context'.
  *
  * If the $str does not exist in map, or the resulting key does not exist in sourcedata, then null would be returned.
  *

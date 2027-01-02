@@ -7,5 +7,6 @@ notes:
         activity. Get a substitutor from
         `\core_ltix\local\lticore\message\substitution\factory\variable_substitutor_factory`.
         Service plugins resolve their own variables through `parse_val()`.
-        Launches do not use it yet.
+        Launches do not use it yet, and the API is internal for now, so it may
+        change.
       type: improved

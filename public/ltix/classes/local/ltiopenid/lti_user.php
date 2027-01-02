@@ -67,6 +67,6 @@ readonly class lti_user {
             'lis_person_contact_email_primary' => $this->email,
             'lis_person_sourcedid' => $this->idnumber,
             'ext_user_username' => $this->username,
-        ]);
+        ], fn(?string $value): bool => $value !== null && $value !== '');
     }
 }
