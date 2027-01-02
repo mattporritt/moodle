@@ -39,14 +39,14 @@ final class pii_policy_test extends \basic_testcase {
      * Helper returning a tool config stub.
      *
      * @param string $ltiversion the LTI version to set.
-     * @param int $sendname the sendname setting.
-     * @param int $sendemailaddr the sendemailaddr setting.
+     * @param int|string $sendname the sendname setting.
+     * @param int|string $sendemailaddr the sendemailaddr setting.
      * @return \stdClass the object stub.
      */
     protected function get_tool_config_stub(
         string $ltiversion = '1.3.0',
-        int $sendname = constants::LTI_SETTING_ALWAYS,
-        int $sendemailaddr = constants::LTI_SETTING_ALWAYS
+        int|string $sendname = constants::LTI_SETTING_ALWAYS,
+        int|string $sendemailaddr = constants::LTI_SETTING_ALWAYS
     ): \stdClass {
         return (object) [
             'tool' => (object) [
@@ -120,6 +120,48 @@ final class pii_policy_test extends \basic_testcase {
                 'shouldkeepnames' => false,
                 'shouldkeepemails' => false,
             ],
+            'LTI 1.0 stored string settings always' => [
+                'ltiversion' => lti_version::LTI_VERSION_1->value,
+                'sendname' => '1',
+                'sendemailaddr' => '1',
+                'shouldkeepnames' => true,
+                'shouldkeepemails' => true,
+            ],
+            'LTI 1.0 stored string settings never' => [
+                'ltiversion' => lti_version::LTI_VERSION_1->value,
+                'sendname' => '0',
+                'sendemailaddr' => '0',
+                'shouldkeepnames' => false,
+                'shouldkeepemails' => false,
+            ],
+            'LTI 1.0 stored string settings delegate' => [
+                'ltiversion' => lti_version::LTI_VERSION_1->value,
+                'sendname' => '2',
+                'sendemailaddr' => '2',
+                'shouldkeepnames' => false,
+                'shouldkeepemails' => false,
+            ],
+            'LTI 1.3.0 stored string settings always' => [
+                'ltiversion' => lti_version::LTI_VERSION_1P3->value,
+                'sendname' => '1',
+                'sendemailaddr' => '1',
+                'shouldkeepnames' => true,
+                'shouldkeepemails' => true,
+            ],
+            'LTI 1.3.0 stored string settings never' => [
+                'ltiversion' => lti_version::LTI_VERSION_1P3->value,
+                'sendname' => '0',
+                'sendemailaddr' => '0',
+                'shouldkeepnames' => false,
+                'shouldkeepemails' => false,
+            ],
+            'LTI 1.3.0 stored string settings delegate' => [
+                'ltiversion' => lti_version::LTI_VERSION_1P3->value,
+                'sendname' => '2',
+                'sendemailaddr' => '2',
+                'shouldkeepnames' => false,
+                'shouldkeepemails' => false,
+            ],
             'LTI 2.0 sendname never sendemailaddr never' => [
                 'ltiversion' => lti_version::LTI_VERSION_2->value,
                 'sendname' => constants::LTI_SETTING_NEVER,
@@ -134,8 +176,8 @@ final class pii_policy_test extends \basic_testcase {
      * Test processing with different PII policy scenarios.
      *
      * @param string $ltiversion the LTI version to test.
-     * @param int $sendname the sendname setting.
-     * @param int $sendemailaddr the sendemailaddr setting.
+     * @param int|string $sendname the sendname setting.
+     * @param int|string $sendemailaddr the sendemailaddr setting.
      * @param bool $shouldkeepnames whether name parameters should be preserved.
      * @param bool $shouldkeepemails whether email parameters should be preserved.
      * @return void
@@ -143,8 +185,8 @@ final class pii_policy_test extends \basic_testcase {
     #[DataProvider('pii_policy_provider')]
     public function test_process_pii_policy(
         string $ltiversion,
-        int $sendname,
-        int $sendemailaddr,
+        int|string $sendname,
+        int|string $sendemailaddr,
         bool $shouldkeepnames,
         bool $shouldkeepemails
     ): void {

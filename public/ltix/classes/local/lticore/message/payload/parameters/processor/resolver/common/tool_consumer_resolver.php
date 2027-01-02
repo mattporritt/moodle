@@ -38,7 +38,7 @@ class tool_consumer_resolver implements parameters_processor {
         if (!empty($CFG->ltix_institution_name)) {
             $name = trim(html_to_text($CFG->ltix_institution_name, 0));
         } else if (!empty($CFG->mod_lti_institution_name)) {
-            // TODO final removal of the mod_lti_institution_name fallback code in Moodle 6.0.
+            // TODO MDL-90295: remove the mod_lti_institution_name fallback when its deprecation period ends.
             debugging('mod_lti_institution_name is deprecated. Please use ltix_institution_name instead.', DEBUG_DEVELOPER);
             $name = trim(html_to_text($CFG->mod_lti_institution_name, 0));
         } else {

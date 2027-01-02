@@ -101,6 +101,8 @@ final class exclude_user_params_policy_test extends \basic_testcase {
             'lis_person_name_given' => 'John',
             'lis_person_name_family' => 'Doe',
             'lis_person_contact_email_primary' => 'john@example.com',
+            'lis_person_sourcedid' => 'S1',
+            'ext_user_username' => 'johndoe',
             'context_id' => '456',
         ];
 
@@ -112,6 +114,8 @@ final class exclude_user_params_policy_test extends \basic_testcase {
             $this->assertArrayNotHasKey('lis_person_name_given', $finalparams);
             $this->assertArrayNotHasKey('lis_person_name_family', $finalparams);
             $this->assertArrayNotHasKey('lis_person_contact_email_primary', $finalparams);
+            $this->assertArrayNotHasKey('lis_person_sourcedid', $finalparams);
+            $this->assertArrayNotHasKey('ext_user_username', $finalparams);
         } else {
             $this->assertEquals(count($params), count($finalparams));
             $this->assertArrayHasKey('user_id', $finalparams);
@@ -199,6 +203,8 @@ final class exclude_user_params_policy_test extends \basic_testcase {
             'lis_person_name_given' => 'John',
             'lis_person_name_family' => 'Doe',
             'lis_person_contact_email_primary' => 'john@example.com',
+            'lis_person_sourcedid' => 'S1',
+            'ext_user_username' => 'johndoe',
         ];
 
         $finalparams = $policy->process($params, $launchcontext);

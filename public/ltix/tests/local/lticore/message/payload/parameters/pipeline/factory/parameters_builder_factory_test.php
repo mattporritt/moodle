@@ -25,6 +25,7 @@ use core_ltix\local\lticore\message\payload\parameters\pipeline\registry\paramet
 use core_ltix\local\lticore\message\payload\parameters\processor\converter\jwt_claim_converter;
 use core_ltix\local\lticore\message\payload\parameters\processor\policy\exclude_user_params_policy;
 use core_ltix\local\lticore\message\payload\parameters\processor\policy\lis_bo_policy;
+use core_ltix\local\lticore\message\payload\parameters\processor\policy\lti2_capability_policy;
 use core_ltix\local\lticore\message\payload\parameters\processor\policy\pii_policy;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\context_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\ext_resolver;
@@ -33,6 +34,7 @@ use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\lis_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\ltixservice_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\tool_consumer_resolver;
+use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\tool_proxy_custom_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\user_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\custom\resource_link_launch_custom_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\transformer\custom_param_substitutor;
@@ -145,6 +147,7 @@ final class parameters_builder_factory_test extends \basic_testcase {
                 'expectedcomposition' => [
                     context_resolver::class,
                     resource_link_launch_custom_resolver::class,
+                    tool_proxy_custom_resolver::class,
                     custom_parameter_normaliser::class,
                     user_resolver::class,
                     lis_resolver::class,
@@ -153,6 +156,7 @@ final class parameters_builder_factory_test extends \basic_testcase {
                     tool_consumer_resolver::class,
                     launch_presentation_resolver::class,
                     custom_param_substitutor::class,
+                    lti2_capability_policy::class,
                 ],
             ],
         ];

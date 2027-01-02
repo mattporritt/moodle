@@ -62,7 +62,7 @@ class lis_bo_resolver implements parameters_processor {
             if (!empty($CFG->ltix_forcessl)) {
                 $forcessl = true;
             } else if (!empty($CFG->mod_lti_forcessl)) {
-                // TODO: final removal of mod_lti_forcessl in Moodle 6.0.
+                // TODO MDL-90295: remove the mod_lti_forcessl fallback when its deprecation period ends.
                 debugging('mod_lti_forcessl is deprecated. Please use ltix_forcessl instead.', DEBUG_DEVELOPER);
                 $forcessl = true;
             }

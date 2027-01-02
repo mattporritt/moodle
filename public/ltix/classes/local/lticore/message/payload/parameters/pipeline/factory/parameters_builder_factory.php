@@ -23,6 +23,7 @@ use core_ltix\local\lticore\message\payload\parameters\pipeline\registry\paramet
 use core_ltix\local\lticore\message\payload\parameters\processor\converter\jwt_claim_converter;
 use core_ltix\local\lticore\message\payload\parameters\processor\policy\exclude_user_params_policy;
 use core_ltix\local\lticore\message\payload\parameters\processor\policy\lis_bo_policy;
+use core_ltix\local\lticore\message\payload\parameters\processor\policy\lti2_capability_policy;
 use core_ltix\local\lticore\message\payload\parameters\processor\policy\pii_policy;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\context_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\ext_resolver;
@@ -31,6 +32,7 @@ use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\lis_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\ltixservice_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\tool_consumer_resolver;
+use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\tool_proxy_custom_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\user_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\custom\resource_link_launch_custom_resolver;
 use core_ltix\local\lticore\message\type\message_type;
@@ -82,7 +84,8 @@ class parameters_builder_factory {
      */
     private function register_default(): void {
         // There are numerous minor differences in the parameters included in launches across versions, such as:
-        // - LTI1p3 AND LTI2 includes both the to_lowercase() version of custom param keys, as well as the non-normalized version - in helper::split_custom_parameters
+        // - LTI1p3 AND LTI2 include both the normalised and the non-normalised custom param keys.
+        // See helper::split_custom_parameters().
         // - LTI2 adds lti_tool_settings as part of helper::build_custom_parameters()
         // - LTI2 adds capabilities, via helper::build_request_lti2()
         // - LTI2 unconditionally includes the following in helper::lti_build_request():
@@ -155,6 +158,8 @@ class parameters_builder_factory {
             [
                 context_resolver::class,
                 resource_link_launch_custom_resolver::class,
+                // V2p0 also includes the parameters registered by the tool proxy.
+                tool_proxy_custom_resolver::class,
                 // V2p0: both lowercase-normalised and non-normalised custom param keys are included.
                 fn(lti_version $ltiversion) => $this->normaliserfactory->get_for_version($ltiversion),
                 user_resolver::class,
@@ -166,6 +171,8 @@ class parameters_builder_factory {
                 // Note: Unconditionally includes bo params in v2p0, so no lis_bo_policy here.
                 // Note: Unconditionally includes user params in v2p0, so no pii_policy here.
                 fn(lti_version $ltiversion) => $this->substitutorfactory->get_for_version($ltiversion),
+                // V2p0 only sends what the enabled capabilities allow, once substitution has used the parameters.
+                lti2_capability_policy::class,
             ]
         );
     }
@@ -175,7 +182,8 @@ class parameters_builder_factory {
      *
      * @param lti_version $version the LTI version.
      * @param message_type $messagetype the message type.
-     * @param string[] $compositionkeys the keys of the processors to use in the pipeline.
+     * @param (string|\Closure)[] $compositionkeys the processors to use in the pipeline, in order. Each is either a registry key,
+     *     or a closure which takes the LTI version and returns a processor.
      */
     public function register_pipeline(lti_version $version, message_type $messagetype, array $compositionkeys): void {
         $this->registry["$version->value:{$messagetype->value()}"] = $compositionkeys;

@@ -41,6 +41,8 @@ final readonly class exclude_user_params_policy implements parameters_processor 
         'lis_person_name_given',
         'lis_person_name_family',
         'lis_person_contact_email_primary',
+        'lis_person_sourcedid',
+        'ext_user_username',
     ];
 
     #[\Override]

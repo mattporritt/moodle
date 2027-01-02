@@ -22,6 +22,7 @@ use core_ltix\local\lticore\message\payload\parameters\pipeline\registry\paramet
 use core_ltix\local\lticore\message\payload\parameters\processor\converter\jwt_claim_converter;
 use core_ltix\local\lticore\message\payload\parameters\processor\policy\exclude_user_params_policy;
 use core_ltix\local\lticore\message\payload\parameters\processor\policy\lis_bo_policy;
+use core_ltix\local\lticore\message\payload\parameters\processor\policy\lti2_capability_policy;
 use core_ltix\local\lticore\message\payload\parameters\processor\policy\pii_policy;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\context_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\ext_resolver;
@@ -31,6 +32,7 @@ use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\ltixservice_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\tool_consumer_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\tool_custom_resolver;
+use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\tool_proxy_custom_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\common\user_resolver;
 use core_ltix\local\lticore\message\payload\parameters\processor\resolver\custom\resource_link_launch_custom_resolver;
 use core_ltix\local\lticore\message\type\message_type_definition;
@@ -97,6 +99,7 @@ class hook_listener {
                     exclude_user_params_policy::class => $container->get(exclude_user_params_policy::class),
                     lis_bo_policy::class => $container->get(lis_bo_policy::class),
                     pii_policy::class => $container->get(pii_policy::class),
+                    lti2_capability_policy::class => $container->get(lti2_capability_policy::class),
                     context_resolver::class => $container->get(context_resolver::class),
                     ext_resolver::class => $container->get(ext_resolver::class),
                     launch_presentation_resolver::class => $container->get(launch_presentation_resolver::class),
@@ -105,6 +108,7 @@ class hook_listener {
                     ltixservice_resolver::class => $container->get(ltixservice_resolver::class),
                     tool_consumer_resolver::class => $container->get(tool_consumer_resolver::class),
                     tool_custom_resolver::class => $container->get(tool_custom_resolver::class),
+                    tool_proxy_custom_resolver::class => $container->get(tool_proxy_custom_resolver::class),
                     user_resolver::class => $container->get(user_resolver::class),
                     resource_link_launch_custom_resolver::class => $container->get(resource_link_launch_custom_resolver::class),
                 ]);

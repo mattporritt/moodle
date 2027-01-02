@@ -50,13 +50,14 @@ final readonly class pii_policy implements parameters_processor {
         $toolconfig = $data->require(tool_context::class)->toolconfig;
 
         if (in_array($toolconfig->tool->ltiversion, [lti_version::LTI_VERSION_1->value, lti_version::LTI_VERSION_1P3->value])) {
-            if ($toolconfig->config->sendname !== constants::LTI_SETTING_ALWAYS) {
+            // Tool configuration values are stored as strings.
+            if ((int) $toolconfig->config->sendname !== constants::LTI_SETTING_ALWAYS) {
                 foreach (self::USER_NAME_KEYS as $key) {
                     unset($parameters[$key]);
                 }
             }
 
-            if ($toolconfig->config->sendemailaddr !== constants::LTI_SETTING_ALWAYS) {
+            if ((int) $toolconfig->config->sendemailaddr !== constants::LTI_SETTING_ALWAYS) {
                 foreach (self::USER_EMAIL_KEYS as $key) {
                     unset($parameters[$key]);
                 }
